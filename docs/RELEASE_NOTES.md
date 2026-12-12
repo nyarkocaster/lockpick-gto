@@ -8,6 +8,7 @@
 - **Things answer the pointer, and the page blinks once.** Ink soaks across a button from the left as the pointer comes over it, and a gold line draws itself under a menu item. Changing page gives one short blink that is never brighter than the page: a dark patch in the light look, and in the dark look only a brief press with no dark or light step. A solve in progress shows a lock of five pins, one for each fifth of the work, each setting gold as its part finishes, above a progress line laid down in small blocks. The About page opens with the name forming from grains of ink. Every colour is flat: no gradients, glows or shadows on gold, panels or the practice table. With "reduce motion" set in the system, none of this moves.
 - **The practice table** is graphite printed in halftone with a gold line round it, in place of green felt, and range charts drawn in one colour are now shades of ink.
 - **Heads-up charts: the 30 and 40 bb charts with the ante are the finished runs.** 30 bb is round 30 and 40 bb is round 37, replacing the earlier rounds shipped as soon as they passed.
+- **The 30 bb chart without an ante.** Twelve heads-up charts in all. By its own values it gives up 0.0051 bb a hand over every decision, inside the 0.0075 mark (20 rounds).
 - **Settings, in one place.** A Settings button in the menu bar replaces the four separate buttons (Pro, sound, colours, light or dark). It holds the look (light page or night page), the chart colours, Pro view, and the sound for a finished solve.
 - **Chart colours: three warm sets and the colour-blind-safe one.** Moss and clay is the new default: check and call in a mossy green, bets from clay to rust, darker as they grow. Sand and brick, and Straw and wine, are the other two. None of them uses gold, which is kept for what is chosen. The colour-blind-safe set is unchanged and still switches the card suits too.
 - **A lock opening, as a finished-solve sound.** Three pins click and the bolt turns. Choose it, the chime, or silence in Settings; picking one plays it.
@@ -254,7 +255,7 @@ The first public release with ready-made downloads. Free and open source (AGPL-3
 
 ## Known limits
 
-- Preflop: all-in or fold is solved exactly, heads-up and three-handed. Heads-up limps and raises are solved charts at 10, 15, 20, 25, 30 and 40 bb with the ante and at 10, 15, 20 and 25 bb without; at other stacks, and with more players, limps and raises are an estimate, not a solution. The charts are for chips: no prize money, bounties or rake.
+- Preflop: all-in or fold is solved exactly, heads-up and three-handed. Heads-up limps and raises are solved charts at 10, 15, 20, 25, 30 and 40 bb with the ante and at 10, 15, 20, 25 and 30 bb without; at other stacks, and with more players, limps and raises are an estimate, not a solution. The charts are for chips: no prize money, bounties or rake.
 - Three-player flop spots use a sample of later cards.
 - Practice, bounties, the difference view and the other additions of 0.15.0 were checked by the engines' own tests and in the browser development build. They have not yet been tried by a person in the Windows app.
 - Bounties count the money a knockout pays; they do not value a bigger stack for winning bounties in later hands. For a progressive knockout, what the half added to the winner's own bounty is worth is a setting (0 unless changed).
