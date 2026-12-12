@@ -19,14 +19,24 @@
         <!-- line so far -->
         <ActionBar class="mt-1 shrink-0" :start="['Flop', 'Turn', 'River'][startLen - 3]" :board="node.board" :compact="narrow" :pre="spotTitle" pre-title="Three players" :pre-lines="startLines" :steps="steps" :now="nowText" :pot="money(node.pot)" @goto="goto">
           <template #before>
-            <button v-if="!narrow" class="btn-quiet shrink-0 self-center" @click="newSpot">New spot</button>
-            <button v-if="!summary.icm || summary.icm.pct_per_chip" class="btn-quiet shrink-0 self-center" title="Play hands through this solve: the other two players play as the solve does, and every decision is priced" :disabled="relocking" @click="startPot = rootPot(); practiceOn = true">Practice</button>
+            <div class="stack self-center shrink-0">
+            <button v-if="!narrow" class="btn-quiet stk" @click="newSpot">New spot</button>
+            <button v-if="!summary.icm || summary.icm.pct_per_chip" class="btn-quiet stk" title="Play hands through this solve: the other two players play as the solve does, and every decision is priced" :disabled="relocking" @click="startPot = rootPot(); practiceOn = true">Practice</button>
+            </div>
             <h1 class="sr-only" :title="spotTitle">{{ spotTitle }}</h1>
           </template>
           <template #after>
             <div class="self-center text-right leading-tight text-xs text-muted">
               <div class="whitespace-nowrap cursor-help" :title="`${summary.cancelled ? 'Stopped early, accurate' : 'Accurate'} to within ${worstGain.toFixed(2)}% of the pot: the most any one player could gain by changing only their own play. Solved in ${(which === 'base' ? summary.base_secs : summary.locked_secs).toFixed(0)}s.`"><b class="text-ink">±{{ worstGain.toFixed(2) }}%</b> · {{ (which === "base" ? summary.base_secs : summary.locked_secs).toFixed(0) }}s<template v-if="summary.cancelled"> · stopped</template></div>
-              <div v-if="furthering" class="font-bold whitespace-nowrap" role="status">further: step {{ progress[1] }}</div>
+              <template v-if="furthering">
+                <div class="font-bold whitespace-nowrap" role="status">step {{ progress[1] }}<template v-if="progress[3] < 100"> · ±{{ progress[3].toFixed(2) }}%</template></div>
+                <button class="underline font-bold text-accent" @click="api.mwCancel()">Stop</button>
+              </template>
+              <template v-else-if="summary.can_continue && !relocking">
+                <button v-if="!furtherOpen" class="underline font-bold text-accent whitespace-nowrap" title="Carry the normal solve on to a tighter accuracy, from where it stopped" data-further-top @click="openFurther">Solve further</button>
+                <span v-else class="inline-flex items-center gap-1 whitespace-nowrap">to ±<input v-model.number="furtherPct" type="number" min="0.02" step="0.05" class="input !w-14 !py-0 !px-1 text-xs" aria-label="Accuracy to reach, percent of the pot" @keyup.enter="solveFurther" />% <button class="underline font-bold text-accent" :disabled="!(furtherPct > 0)" @click="solveFurther">Go</button> <button class="underline" @click="furtherOpen = false">×</button></span>
+              </template>
+              <div v-if="furtherNote" class="font-bold max-w-[12rem]" :class="furtherBad ? 'text-danger' : 'text-accent'" role="status">{{ furtherNote }}</div>
             </div>
             <div class="self-center flex flex-col items-stretch gap-1 relative">
               <button class="btn-mini" :disabled="saveState === 'busy'" title="Keeps this solve, so it opens again without solving." @click="saveSpot">{{ saveState === "done" ? "Saved ✓" : "Save to library" }}</button>
@@ -239,6 +249,15 @@
                 <button v-for="t in sideTabs" :key="t.id" role="tab" :aria-selected="sideTab === t.id" :class="sideTab === t.id ? 'tab-on' : ''" @click="sideTab = t.id">{{ t.label }}</button>
               </div>
               <div v-show="sideTab === 'overview'" class="space-y-2 mt-2">
+                <div v-if="!introDismissed" class="explain bg-surface border border-rule rounded-xl px-3 py-2 flex gap-3">
+                  <div class="text-[13px] leading-snug max-w-[90ch]">
+                    <b>How to read this.</b> Each decision shows what the player does and how often. Click an action to follow
+                    that line; click a turn or river card when one is dealt. The chart colours every starting hand by what it
+                    does here; split colours mean the solver mixes. Type your own hand under <b>Your hand</b> to see exactly what
+                    to do with it at each step.
+                  </div>
+                  <button class="btn-quiet self-start shrink-0" @click="dismissIntro">Got it</button>
+                </div>
                 <div>
                   <button class="text-xs text-muted underline" :aria-expanded="tableOn" @click="toggleTable">{{ tableOn ? "Hide the table" : "Show the table" }}</button>
         <TableView3 v-if="tableOn" class="mt-1" :board="node.board" :pot="node.pot" :invested="node.invested" :stacks="node.stacks" :folded="node.folded" :acting="node.kind === 'player' ? node.player : -1" :names="players.map((p) => p.name)" :hero="heroSolved" :hero-hand="myHand" :ev="node.ev" :equity="node.equity" :has-ev="node.has_ev" :fmt="money" :fmt-ev="money1" />
@@ -317,21 +336,14 @@
                   </ul>
                 </div>
             <div v-if="node.kind === 'player'" class="panel">
-              <h3 class="font-bold">By hand strength</h3>
-              <table class="w-full text-[13px] mt-1">
-                <thead><tr class="text-left text-xs text-muted"><th class="font-normal">Group</th><th class="font-normal text-right">Share</th><th class="font-normal pl-3">What they do</th></tr></thead>
-                <tbody>
-                  <tr v-for="b in node.buckets" :key="b.name" class="border-t border-rule">
-                    <td class="py-1">{{ b.name }}</td>
-                    <td class="text-right tabular-nums">{{ pct(b.share) }}</td>
-                    <td class="pl-3">
-                      <div class="flex h-3 rounded overflow-hidden bg-paper" :title="mixText(b.freqs)">
-                        <div v-for="(f, a) in b.freqs" :key="a" :style="{ width: f * 100 + '%', background: colors[a] }"></div>
-                      </div>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <h3 class="font-bold">By hand strength <InfoTip text="Strength is the chance to win at showdown against the other two players' ranges right now." /></h3>
+              <div v-for="b in node.buckets" :key="b.name" class="mt-1 flex items-center gap-2 text-[13px]">
+                <span class="w-40 shrink-0 truncate">{{ b.name }}</span>
+                <div class="flex-1 flex h-2.5 rounded-full overflow-hidden bg-paper" :title="mixText(b.freqs)">
+                  <span v-for="(f, a) in b.freqs" :key="a" :style="{ width: f * 100 + '%', background: colors[a] }"></span>
+                </div>
+                <span class="w-24 shrink-0 text-right text-muted tabular-nums">{{ pct(b.share) }} of hands</span>
+              </div>
             </div>
             <div v-if="node.kind === 'chance'" class="panel text-sm">
               <h3 class="font-bold">Ranges going to the {{ node.street === "flop" ? "turn" : "river" }}</h3>
@@ -413,11 +425,7 @@
                 Solved in {{ (which === "base" ? summary.base_secs : summary.locked_secs).toFixed(0) }}s<template v-if="summary.cancelled">, stopped early</template>.
               </p>
               <p v-if="furthering" class="mt-1.5 font-bold" role="status">Solving further: step {{ progress[1] }}<template v-if="progress[3] < 100">, {{ progress[3].toFixed(2) }}% of the pot left<template v-if="progress[4] > 0 && progress[1] - progress[4] >= 5"> at step {{ progress[4] }}</template></template>. <button class="underline text-accent" @click="api.mwCancel()">Stop</button></p>
-              <p v-else-if="summary.can_continue && !relocking" class="mt-1.5">
-                <button v-if="!furtherOpen" class="underline font-bold text-accent" title="Carry the normal solve on from where it stopped" @click="openFurther">Solve further</button>
-                <span v-else class="inline-flex flex-wrap items-center gap-1.5">Solve further, until no player can gain more than <input v-model.number="furtherPct" type="number" min="0.02" step="0.05" class="input !w-20 !py-0.5 text-sm" aria-label="Accuracy to reach, percent of the pot" @keyup.enter="solveFurther" />% of the pot <button class="btn-quiet !py-0.5" :disabled="!(furtherPct > 0)" @click="solveFurther">Go</button> <button class="underline text-xs" @click="furtherOpen = false">Cancel</button></span>
-              </p>
-              <p v-if="furtherNote" class="mt-1 font-bold" :class="furtherBad ? 'text-danger' : 'text-accent'" role="status">{{ furtherNote }}</p>
+              <p v-else-if="summary.can_continue && !relocking" class="mt-1.5">To make it more accurate, use <b>Solve further</b> at the top right of the page.</p>
               <p v-if="node.exact && exactSummary" class="mt-1.5">
                 This turn card was then solved exactly: <b>{{ Math.max(0, ...(exactSummary.locked ? exactSummary.locked_gain_pct : exactSummary.base_gain_pct)).toFixed(2) }}% of the pot</b> left, in {{ (exactSummary.base_secs + exactSummary.locked_secs).toFixed(0) }}s.
               </p>
@@ -1009,6 +1017,9 @@ const removeLock = (i: number) => { manualLocks.value = manualLocks.value.filter
 const removeAllLocks = () => { manualLocks.value = []; return locksChanged(); };
 const toggleLock = (i: number) => { manualLocks.value = manualLocks.value.map((l, j) => (j === i ? { ...l, off: !l.off } : l)); return locksChanged(); };
 // ---- carry the normal solve on; price a simpler way of playing; copy the range or the chart
+// the short guide at the top of the overview: shown until "Got it", and the two-player page shares the answer
+const introDismissed = ref((() => { try { return localStorage.getItem("ns-intro") === "1"; } catch { return false; } })());
+const dismissIntro = () => { introDismissed.value = true; try { localStorage.setItem("ns-intro", "1"); } catch { /* not remembered */ } };
 const furthering = ref(false); const furtherOpen = ref(false); const furtherPct = ref(0.25); const furtherNote = ref(""); const furtherBad = ref(false);
 function openFurther() { const now = Math.max(0, ...(summary.value?.base_gain_pct ?? [0.5])); furtherPct.value = Math.max(0.02, Math.round((now / 2) * 100) / 100); furtherNote.value = ""; furtherOpen.value = true; }
 async function solveFurther() {
@@ -1574,6 +1585,8 @@ onMounted(() => {
 .action-row { @apply w-full flex items-center gap-3 rounded-lg border border-rule px-3 py-1.5 hover:border-felt hover:bg-felt-light/40 transition-colors; }
 .action-row.action-row-kbd { @apply border-felt ring-2 ring-felt/40; }
 /* the chart column is as wide as the chart can be tall, so nothing is lost beside it; the rest goes to the other columns */
+.stack { @apply grid grid-rows-2 grid-flow-col gap-1; }
+.stk { @apply !px-2 !py-0.5 !text-xs whitespace-nowrap; }
 .btn-mini { @apply px-2 py-0.5 rounded-md border border-rule bg-surface text-xs font-bold whitespace-nowrap hover:border-felt disabled:opacity-50; }
 .info { @apply inline-flex items-center justify-center w-4 h-4 ml-1 rounded-full border border-rule text-[10px] font-bold text-muted cursor-help align-middle; }
 .res-grid { display: grid; gap: 0.5rem; grid-template-columns: clamp(25rem, calc(100vh - 16.4rem), 50%) minmax(0, 1fr); }

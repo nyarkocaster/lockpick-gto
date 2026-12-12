@@ -51,10 +51,13 @@
         <!-- line -->
         <ActionBar class="mt-1 shrink-0" :start="['Flop', 'Turn', 'River'][Math.max(0, board.length - 3)] ?? 'Flop'" :board="displayBoard" :compact="tight" :pre="built.description" :steps="steps" :now="nowText" :pot="node ? fmt(node.pot) : ''" @goto="goTo">
           <template #before>
-            <button v-if="!tight" class="btn-quiet shrink-0 self-center" @click="newSpot">New spot</button>
-            <button v-if="!showBeside && (!summary?.icm || summary.icm.pct_per_chip)" class="btn-quiet shrink-0 self-center" title="Play hands through this solve: the other player plays as the solve does, and every decision is priced" :disabled="busy || relocking" @click="openPractice()">Practice</button>
-            <button v-if="!showBeside" class="btn-quiet shrink-0 self-center" title="What changes at this decision in another result (another bet size, stack or range), or in this result with its locks" :disabled="busy || relocking" @click="diffOn = true">Difference</button>
-            <button v-if="!showBeside" class="btn-quiet shrink-0 self-center" title="Questions on how to play against the player the locks describe: fold more or less, bet more or less. Needs a solve with a lock or a habit." :disabled="busy || relocking" data-adjust-open @click="adjustOn = true">Adjust</button>
+            <!-- the page's own buttons, two by two, so the line of play gets the width -->
+            <div class="stack self-center shrink-0">
+            <button v-if="!tight" class="btn-quiet stk" @click="newSpot">New spot</button>
+            <button v-if="!showBeside && (!summary?.icm || summary.icm.pct_per_chip)" class="btn-quiet stk" title="Play hands through this solve: the other player plays as the solve does, and every decision is priced" :disabled="busy || relocking" @click="openPractice()">Practice</button>
+            <button v-if="!showBeside" class="btn-quiet stk" title="What changes at this decision in another result (another bet size, stack or range), or in this result with its locks" :disabled="busy || relocking" @click="diffOn = true">Difference</button>
+            <button v-if="!showBeside" class="btn-quiet stk" title="Questions on how to play against the player the locks describe: fold more or less, bet more or less. Needs a solve with a lock or a habit." :disabled="busy || relocking" data-adjust-open @click="adjustOn = true">Adjust</button>
+            </div>
             <h1 class="sr-only" :title="built.description">{{ built.description }}</h1>
           </template>
           <template #after>
@@ -1788,6 +1791,8 @@ const saveTakeaway = () => {
 .res-right > .res-col { overflow: visible; flex-shrink: 0; padding-right: 0; }
 .res-right-2 { display: grid; gap: 0.5rem; grid-template-columns: minmax(420px, 0.85fr) minmax(0, 1.15fr); overflow: hidden; padding-right: 0; }
 .res-right-2 > .res-col { overflow-y: auto; height: 100%; padding-right: 0.125rem; }
+.stack { @apply grid grid-rows-2 grid-flow-col gap-1; }
+.stk { @apply !px-2 !py-0.5 !text-xs whitespace-nowrap; }
 .btn-mini { @apply px-2 py-0.5 rounded-md border border-rule bg-surface text-xs font-bold whitespace-nowrap hover:border-felt disabled:opacity-50; }
 .info { @apply inline-flex items-center justify-center w-4 h-4 ml-1 rounded-full border border-rule text-[10px] font-bold text-muted cursor-help align-middle; }
 .chip { @apply inline-flex items-center px-2 py-0.5 rounded-full border border-rule bg-surface font-bold hover:border-felt; }

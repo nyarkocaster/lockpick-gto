@@ -190,12 +190,28 @@ html.is-busy, html.is-busy button:not(:disabled) { cursor: progress; }
 .lockpins i.now { background: rgb(var(--ink)); animation: pin-work 0.7s ease-in-out infinite alternate; }
 @keyframes pin-work { from { transform: none; } to { transform: translateY(-3px); } }
 
+/* a progress bar in blocks: 32 small blocks that come on one at a time, so it moves like a counter and not a slide */
+.blockbar { display: grid; grid-template-columns: repeat(32, 1fr); gap: 2px; height: 12px; }
+.blockbar i { background: rgb(var(--ink) / 0.14); }
+.blockbar i.on { background: rgb(var(--ink)); }
+/* the big lock shown in the setup page's side column while a solve runs: the same five pins as the small one, large */
+.biglock { display: none; margin: 6px auto 14px; width: 210px; text-align: center; }
+@media (min-height: 820px) { .biglock { display: block; } .biglock ~ div > .lockpins { display: none; } }
+.bl-pins { display: flex; justify-content: center; align-items: flex-end; gap: 12px; height: 116px; }
+.bl-pin { position: relative; width: 24px; height: 100px; }
+.bl-pin i { position: absolute; left: 0; right: 0; bottom: 0; height: 50px; background: rgb(var(--ink)); transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.6s ease; }
+.bl-pin u { position: absolute; left: 0; right: 0; bottom: 54px; height: 28px; background: rgb(var(--muted)); transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.6s ease; }
+.bl-pin.set i, .bl-pin.set u { transform: translateY(-18px); background: rgb(var(--gold-hi)); }
+.bl-pin.now i, .bl-pin.now u { animation: bl-feel 0.7s ease-in-out infinite alternate; }
+@keyframes bl-feel { from { transform: none; } to { transform: translateY(-8px); } }
+.bl-line { height: 2px; background: rgb(var(--ink)); margin-top: -71px; margin-bottom: 69px; position: relative; }
+
 /* content being replaced: held, slightly dimmed, not clickable */
 .stale { opacity: 0.55; pointer-events: none; transition: opacity 0.15s; }
 
 @media (prefers-reduced-motion: reduce) {
   .busy-bar::before { animation-duration: 5s; }
-  .lockpins i.now { animation: none; }
+  .lockpins i.now, .bl-pin.now i, .bl-pin.now u { animation: none; }
   .page-turn::after { display: none; }
   .bg-paper button, .metal-bar > .grid button::after { transition: none !important; }
   .thinking i { animation: none; transform: translateY(-4px); background: rgb(232 198 110); opacity: 1; }

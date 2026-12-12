@@ -564,7 +564,7 @@
             </li>
           </ol>
           <p v-if="spot.players.length" class="hint mt-1">Listed in the order they act after the flop.</p>
-          <div v-if="spot.players.length" class="mt-3 grid gap-3" :class="spot.players.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'">
+          <div v-if="spot.players.length" class="mt-3 mx-1 grid gap-3" :class="spot.players.length >= 3 ? 'grid-cols-3' : 'grid-cols-2'">
             <button v-for="p in spot.players" :key="p.seat" type="button" class="mini text-left" :title="`Edit ${p.name}'s range on a grid`" @click="paintSeat = p.seat">
               <span class="block text-xs font-bold truncate">{{ p.name }}</span>
               <span class="grid gap-px w-full aspect-square mt-0.5" style="grid-template-columns: repeat(13, 1fr)" aria-hidden="true">
@@ -616,13 +616,18 @@
             <label class="flex items-start gap-2 mt-1.5 font-bold cursor-pointer"><input v-model="memory.allowSlow" type="checkbox" class="mt-1" /> Solve anyway; it may take a long time</label>
           </div>
           <div v-if="solving" class="mt-2 rounded-lg border border-felt bg-felt-light p-3" role="status" aria-live="polite">
+            <!-- the lock, large, when the window is tall enough to spare the room; otherwise the small pins in the line below -->
+            <div class="biglock" aria-hidden="true" data-biglock>
+              <div class="bl-pins"><span v-for="k in 5" :key="k" class="bl-pin" :class="solvePct >= k * 20 ? 'set' : solvePct >= (k - 1) * 20 ? 'now' : ''"><u></u><i></i></span></div>
+              <div class="bl-line"></div>
+            </div>
             <div class="flex items-center gap-2">
               <span class="lockpins" aria-hidden="true"><i v-for="k in 5" :key="k" :class="solvePct >= k * 20 ? 'set' : solvePct >= (k - 1) * 20 ? 'now' : ''"></i></span>
               <b class="flex-1 min-w-0">{{ phaseText }}</b>
               <span class="text-sm tabular-nums font-bold">{{ elapsedText }}</span>
             </div>
-            <div class="h-3 bg-paper rounded-sm mt-2 overflow-hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(solvePct)">
-              <div class="h-full bg-felt bar-live rounded-full" style="transition: width 0.5s" :style="{ width: Math.max(3, solvePct) + '%' }"></div>
+            <div class="blockbar mt-2" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(solvePct)">
+              <i v-for="k in 32" :key="k" :class="k <= Math.max(1, Math.round(solvePct / 100 * 32)) ? 'on' : ''"></i>
             </div>
             <p class="text-sm mt-1.5 fact">{{ stageText }}</p>
             <button class="btn-quiet w-full mt-2" :disabled="stopping" @click="stopNow">{{ stopping ? "Stopping…" : "Stop early" }}</button>
