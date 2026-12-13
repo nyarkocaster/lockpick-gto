@@ -14,6 +14,7 @@
 - **The three-player result page lines up with the two-player one.** "Solve further" sits under the accuracy figure at the top right on both. "By hand strength" is drawn the same way on both, and the three-player page has the short "How to read this" guide too.
 - **The progress bar fills block by block,** 32 blocks, and on a tall window the solve panel shows the lock large: five pins that set one by one.
 - Fixed: on the setup page with three players, the highlight round the first small range picture was cut off at the left.
+- **The 40 bb chart without an ante, and a better 25 bb one.** Thirteen heads-up charts in all: 10 to 40 bb with the ante and without (40 bb without: 0.0050 bb a hand over every decision, 26 rounds; 25 bb without is now round 25, 0.0030).
 - **The 30 bb chart without an ante.** Twelve heads-up charts in all. By its own values it gives up 0.0051 bb a hand over every decision, inside the 0.0075 mark (20 rounds).
 - **Settings, in one place.** A Settings button in the menu bar replaces the four separate buttons (Pro, sound, colours, light or dark). It holds the look (light page or night page), the chart colours, Pro view, and the sound for a finished solve.
 - **Chart colours: three warm sets and the colour-blind-safe one.** Moss and clay is the new default: check and call in a mossy green, bets from clay to rust, darker as they grow. Sand and brick, and Straw and wine, are the other two. None of them uses gold, which is kept for what is chosen. The colour-blind-safe set is unchanged and still switches the card suits too.
@@ -261,7 +262,7 @@ The first public release with ready-made downloads. Free and open source (AGPL-3
 
 ## Known limits
 
-- Preflop: all-in or fold is solved exactly, heads-up and three-handed. Heads-up limps and raises are solved charts at 10, 15, 20, 25, 30 and 40 bb with the ante and at 10, 15, 20, 25 and 30 bb without; at other stacks, and with more players, limps and raises are an estimate, not a solution. The charts are for chips: no prize money, bounties or rake.
+- Preflop: all-in or fold is solved exactly, heads-up and three-handed. Heads-up limps and raises are solved charts at 10, 15, 20, 25, 30 and 40 bb with the ante and at 10, 15, 20, 25, 30 and 40 bb without; at other stacks, and with more players, limps and raises are an estimate, not a solution. The charts are for chips: no prize money, bounties or rake.
 - Three-player flop spots use a sample of later cards.
 - Practice, bounties, the difference view and the other additions of 0.15.0 were checked by the engines' own tests and in the browser development build. They have not yet been tried by a person in the Windows app.
 - Bounties count the money a knockout pays; they do not value a bigger stack for winning bounties in later hands. For a progressive knockout, what the half added to the winner's own bounty is worth is a setting (0 unless changed).
