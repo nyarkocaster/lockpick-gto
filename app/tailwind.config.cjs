@@ -21,7 +21,8 @@ module.exports = {
         mine: { DEFAULT: "rgb(var(--mine) / <alpha-value>)", light: "rgb(var(--mine-light) / <alpha-value>)" },
       },
       fontFamily: {
-        body: ['"Atkinson Hyperlegible"', "system-ui", "sans-serif"],
+        body: ['"Source Serif 4"', "Georgia", '"Times New Roman"', "serif"],
+        sans: ['"Source Serif 4"', "Georgia", '"Times New Roman"', "serif"],
         display: ['"Literata"', "Georgia", '"Times New Roman"', "serif"],
       },
     },
