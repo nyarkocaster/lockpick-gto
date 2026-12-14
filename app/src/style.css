@@ -224,3 +224,10 @@ html.is-busy, html.is-busy button:not(:disabled) { cursor: progress; }
 .bg-paper button:not(:disabled):hover, .bg-paper [role="tab"]:hover { background-size: 100% 100%; }
 .bg-paper button.bg-felt:not(:disabled), .bg-paper .btn-solve, .bg-paper .btn-go, .bg-paper .p-go, .bg-paper .cd-go, .bg-paper .q-go { background-image: linear-gradient(rgb(var(--gold-lo) / 0.3), rgb(var(--gold-lo) / 0.3)); }
 .bg-paper button.bg-felt:not(:disabled) { background-image: linear-gradient(rgb(var(--gold) / 0.35), rgb(var(--gold) / 0.35)); }
+
+/* Sharp corners. Panels, buttons, fields, pills, tags and bars are square. What stays round is round by nature:
+   dots, switches, the "i" marks, the practice table, playing cards, chips and the lock's pins. */
+.pill, .chip, .chips, .me-btn, .solve-pill, .pot, .q-pot, .set-chip, .key-btn, .drag-ghost, .info-note, .d-cell,
+.step-num, .q-num, .d-num, .logomark, .rounded-\[3px\],
+.rounded-full.overflow-hidden, .rounded-full.overflow-hidden > *, .block.h-full.rounded-full,
+.rounded-full.px-1, .rounded-full.px-3 { border-radius: 0 !important; }

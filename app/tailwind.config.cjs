@@ -3,6 +3,8 @@ module.exports = {
   darkMode: "class",
   content: ["src/**/*.ts", "src/**/*.vue"],
   theme: {
+    // sharp corners everywhere: only "full" (dots, switches, the practice table) stays round
+    borderRadius: { none: "0", sm: "0", DEFAULT: "0", md: "0", lg: "0", xl: "0", "2xl": "0", "3xl": "0", full: "9999px" },
     extend: {
       colors: {
         // theme colours live in style.css as variables, one set for light and one for dark
