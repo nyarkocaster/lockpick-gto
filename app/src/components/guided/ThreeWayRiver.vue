@@ -10,7 +10,11 @@
 
       <!-- ================= RESULTS: laid out like the two-player result; the page never scrolls, each column scrolls on its own ================= -->
       <Practice v-if="step === 'results' && node && summary && practiceOn" :engine="pEngine" :story="spotTitle" :session-key="`3:${spotTitle}:${startPot}`" :which="which === 'locked' && summary.locked ? 'locked' : 'base'" :locked-name="summary.locked ? (setRows.find((x) => x.id === curSet)?.name || 'the locked solve') : ''" :locked-accuracy-pct="Math.max(0, ...(summary.locked_gain_pct ?? [0]))" :accuracy-pct="Math.max(0, ...(summary.base_gain_pct ?? [0]))" :start="history" :can-start-here="node.kind === 'player' && history.length > 0" :names="players.map((p) => p.name)" :hero-default="hero" :fmt="money" :cost-fmt="prizeCost ?? money1" :basis="summary.icm ? 'Solved for prize money: a play is graded by what it does to the share of the prize pool, not to chips.' : ''" :chips-per-bb="solvedScale > 1 ? solvedScale : 1" :start-pot="startPot" :narrow="narrow" :active="active" :hand="myHand" @close="practiceOn = false" />
-      <div v-if="step === 'results' && node && summary && !practiceOn" class="flex-1 min-h-0 flex flex-col">
+      <div v-if="step === 'results' && node && summary && !practiceOn && (diffOn || adjustOn)" class="flex-1 min-h-0 min-w-0 flex flex-col">
+        <DiffView v-if="diffOn" :api="nodeApi" :other-api="otherNodeApi" :others="others ?? []" :locked-name="summary.locked ? (setRows.find((x) => x.id === curSet)?.name || 'the locks') : ''" :which="which === 'locked' && summary.locked ? 'locked' : 'base'" :history="history" :names="players.map((p) => p.name)" :fmt="money" :narrow="narrow" @close="diffOn = false" />
+        <AdjustQuiz v-else :api="nodeApi" :other-api="otherNodeApi" :others="others ?? []" :locked-name="summary.locked ? (setRows.find((x) => x.id === curSet)?.name || 'the locks') : ''" :read="summary.locked ? (currentSet?.what ?? '') : ''" :names="players.map((p) => p.name)" :fmt="money" :narrow="narrow" :active="active" @show="showFromAdjust" @close="adjustOn = false" />
+      </div>
+      <div v-if="step === 'results' && node && summary && !practiceOn && !diffOn && !adjustOn" class="flex-1 min-h-0 flex flex-col">
         <!-- which solve is on screen -->
         <div v-if="summary.locked || lockSets.length" class="shrink-0 rounded-lg border border-mine bg-mine-light px-3 py-1.5">
           <LockSetBar :sets="setRows" :cur="curSet" :view="which" :busy="setsBusy || relocking" :can-add="!setsFull" @normal="setWhich('base')" @pick="pickSet" @add="newSet" />
@@ -22,6 +26,8 @@
             <div class="stack self-center shrink-0">
             <button v-if="!narrow" class="btn-quiet stk" @click="newSpot">New spot</button>
             <button v-if="!summary.icm || summary.icm.pct_per_chip" class="btn-quiet stk" title="Play hands through this solve: the other two players play as the solve does, and every decision is priced" :disabled="relocking" @click="startPot = rootPot(); practiceOn = true">Practice</button>
+            <button class="btn-quiet stk" title="What changes at this decision in another three-player result (another bet size, stack or range), or in this result with its locks" :disabled="relocking" data-diff-open3 @click="diffOn = true">Difference</button>
+            <button class="btn-quiet stk" title="Questions on how to play against the player the locks describe: fold more or less, bet more or less. Needs a solve with a lock or a habit." :disabled="relocking" data-adjust-open3 @click="adjustOn = true">Adjust</button>
             </div>
             <h1 class="sr-only" :title="spotTitle">{{ spotTitle }}</h1>
           </template>
@@ -72,6 +78,16 @@
                 <span v-if="copied" class="text-accent font-bold" role="status">{{ copied }}</span>
               </div>
               <p v-if="typeOn" class="hint fact mt-2">{{ typeText }} <button class="underline text-accent font-bold" @click="typePick = {}">Show all hands</button></p>
+                <details v-if="otherGrids.length" class="mt-2 rounded-lg border border-rule px-3 py-1" :open="otherOn" data-others3 @toggle="setOther(($event.target as HTMLDetailsElement).open)">
+                  <summary class="cursor-pointer font-bold text-sm">What {{ otherGrids.map((o) => players[o.player].name).join(" and ") }} hold{{ otherGrids.length === 1 && !/^You\b/.test(players[otherGrids[0].player].name) ? "s" : "" }} here</summary>
+                  <div v-if="otherOn" class="mt-2 grid gap-3" :class="otherGrids.length > 1 ? 'grid-cols-2' : 'max-w-sm'">
+                    <div v-for="o in otherGrids" :key="o.player" data-other>
+                      <div class="text-xs font-bold mb-1">{{ players[o.player].name }} <span class="font-normal text-muted">· {{ Math.round(o.hands) }} hands · wins {{ pct(node.equity[o.player]) }}</span></div>
+                      <HandGrid :grid="o.grid" :colors="['#8792a8']" :selected="null" :mode="node.has_ev ? chartMode : chartMode === 'ev' ? 'strategy' : chartMode" :fmt-ev="money" />
+                    </div>
+                  </div>
+                  <p v-if="otherOn" class="hint fact mt-1.5">The range each other player still in the hand has at this point. The fill height is how much of each hand is left; the chart buttons above switch these charts too.</p>
+                </details>
                 </div>
               </template>
               <template v-else-if="node.kind === 'chance'">
@@ -241,6 +257,15 @@
                 <div v-else-if="node.kind === 'player'" class="panel mt-2 text-[13px] leading-snug text-muted">
                   <b class="text-ink">One hand, suit by suit.</b> Click any square in the chart: that hand opens here with what each suit combination does and what it is worth. Squares with a dot play their suits differently.
                 </div>
+                <!-- what each kind of hand does here; click a kind to light it in the chart (the same panel, in the same place, as on the two-player page) -->
+                <section v-if="node.kind === 'player'" class="panel mt-2" data-types3>
+                  <div class="flex items-baseline justify-between gap-2">
+                    <h3 class="font-bold text-sm">By type of hand <InfoTip text="Click types to show only those hands in the chart and in the list of every hand. Ctrl-click (or Shift-click) a type to hide it. Click any square in the chart to open that one hand, suit by suit." /></h3>
+                    <button v-if="typeOn" class="text-xs underline text-accent font-bold" @click="typePick = {}">Show every hand</button>
+                    <span v-else class="text-xs text-muted">click a type, or a square in the chart</span>
+                  </div>
+                  <HandTypes class="mt-1" :combos="node.combos" :board="node.board" :actions="node.actions.map((x) => actionText(x))" :colors="colors" :picked="typePick" @pick="typePick = $event" />
+                </section>
             </div>
 
             <!-- right: everything else, one tab at a time -->
@@ -496,12 +521,15 @@
               <h3 class="font-bold">Who has the stronger range</h3>
               <EquityGraph class="mt-2" :curves="node.curves" :names="players.map((p) => p.name)" />
             </div>
-            <div v-if="node.kind === 'player'" class="panel">
-              <h3 class="font-bold">{{ players[node.player].name }}'s play by type of hand</h3>
-              <p class="text-xs text-muted mt-1">Click types to show only those hands in the chart. Ctrl-click (or Shift-click) a type to hide it. <button v-if="typeOn" class="underline text-accent font-bold" @click="typePick = {}">Show all hands</button></p>
-              <HandTypes class="mt-2" :combos="node.combos" :board="node.board" :actions="node.actions.map((x) => actionText(x))" :colors="colors" :picked="typePick" @pick="typePick = $event" />
-            </div>
-                <p v-if="!(node.curves && node.curves.some((c) => c.length)) && node.kind !== 'player'" class="hint">Nothing to show about the ranges at this point.</p>
+                <p v-if="!(node.curves && node.curves.some((c) => c.length))" class="hint">Nothing to show about the ranges at this point.</p>
+              </div>
+              <div v-show="sideTab === 'hands'" class="mt-3" data-hands3>
+                <section v-if="node.kind === 'player' && node.combos.length" class="panel">
+                  <h3 class="font-bold">Every hand {{ players[node.player].name }} can hold</h3>
+                  <HandsTable class="mt-2" :combos="node.combos" :actions="node.actions.map((x) => actionText(x))" :colors="colors" :pot="node.pot" :selected="selected" :fmt-ev="money1" :only="typeHands" :act="soloAct" :no-ev="!node.has_ev" @select="selected = $event" />
+                  <p v-if="typeOn" class="hint fact mt-1">{{ typeText }} <button class="underline text-accent font-bold" @click="typePick = {}">Show all hands</button></p>
+                </section>
+                <p v-else class="text-sm text-muted">The list of every hand shows at a decision. Pick a card or go back a step.</p>
               </div>
             </div>
           </div>
@@ -536,6 +564,9 @@ import SuitBreakdown from "./SuitBreakdown.vue";
 import EquityGraph from "./EquityGraph.vue";
 import ChartMode from "./ChartMode.vue";
 import HandTypes from "./HandTypes.vue";
+import HandsTable from "./HandsTable.vue";
+import DiffView from "./DiffView.vue";
+import AdjustQuiz from "./AdjustQuiz.vue";
 import { classify } from "../../guided/handClass";
 import CardReport, { type CardRow } from "./CardReport.vue";
 import PlayingCard from "./PlayingCard.vue";
@@ -565,7 +596,7 @@ const RANKS_DESC = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
 const step = ref<"setup" | "results">("setup");
 const emit = defineEmits<{ (e: "new"): void }>();
 // `slot`: which backend solve this screen shows (one per result tab)
-const props = withDefaults(defineProps<{ slot?: number; active?: boolean; narrow?: boolean; /** solves a spot in a new result tab (the simpler tree) */ openNew?: (p: Custom3, title: string) => Promise<{ ok: boolean; error: string }> }>(), { slot: 0, active: true, narrow: false, openNew: undefined });
+const props = withDefaults(defineProps<{ slot?: number; active?: boolean; narrow?: boolean; /** the other three-player results that are open, for Difference and Adjust */ others?: { id: number; title: string }[]; /** solves a spot in a new result tab (the simpler tree) */ openNew?: (p: Custom3, title: string) => Promise<{ ok: boolean; error: string }> }>(), { slot: 0, active: true, narrow: false, openNew: undefined });
 const sapi = api.api3For(props.slot); const sapi2 = api2.apiFor(props.slot);
 const fromBuilder = ref(false);
 const newSpot = () => emit("new"); // the result stays open in its tab
@@ -1217,6 +1248,11 @@ const suitMarks = computed(() => {
 });
 const cellCombos = computed(() => (node.value?.combos ?? []).filter((c) => c.cell === selected.value && (!typeHands.value || typeHands.value.has(c.hand))).sort((a, b) => b.ev - a.ev));
 // a type of hand picked in "play by type of hand": the chart fades every square that holds none of it
+// the other players' ranges at this decision, each as a chart with one neutral bar per square (as on the two-player page)
+const otherOn = ref(false);
+try { otherOn.value = localStorage.getItem("pontiac.other") === "on"; } catch { /* no storage */ }
+function setOther(open: boolean) { if (open === otherOn.value) return; otherOn.value = open; try { localStorage.setItem("pontiac.other", open ? "on" : "off"); } catch { /* not remembered */ } }
+const otherGrids = computed(() => (node.value?.kind === "player" ? (node.value.other_grids ?? []).filter((o) => o.grid.length === 169).map((o) => ({ player: o.player, hands: o.grid.reduce((a, c) => a + c.weight, 0), grid: o.grid.map((c) => ({ ...c, freqs: c.weight > 0 ? [1] : [] })) })) : []));
 const typePick = ref<Record<string, "show" | "hide">>({});
 const typeOn = computed(() => Object.keys(typePick.value).length > 0);
 const typeText = computed(() => {
@@ -1316,10 +1352,10 @@ const onResize = () => { wideNow.value = window.innerWidth >= 1240; };
 onMounted(() => window.addEventListener("resize", onResize));
 onBeforeUnmount(() => window.removeEventListener("resize", onResize));
 const wide = computed(() => wideNow.value && !props.narrow);
-type SideTab = "overview" | "ranges" | "tools" | "review";
+type SideTab = "overview" | "ranges" | "hands" | "tools" | "review";
 const sideTab = ref<SideTab>("overview");
 const sideTabs = computed<{ id: SideTab; label: string }[]>(() => [
-  { id: "overview", label: "Overview" }, { id: "ranges", label: "Range details" }, { id: "tools", label: "Simplify & notes" },
+  { id: "overview", label: "Overview" }, { id: "ranges", label: "Range details" }, { id: "hands", label: "Every hand" }, { id: "tools", label: "Simplify & notes" },
   ...(review.value || reviewError.value ? [{ id: "review" as SideTab, label: "Hand review" }] : []),
 ]);
 
@@ -1403,7 +1439,28 @@ const prizeCost = computed(() => { const k = summary.value?.icm?.pct_per_chip; r
 const startPot = ref(0);
 /** the pot when the spot began: the pot on screen less what has gone in since */
 const rootPot = () => { const v = node.value; return v ? v.pot - v.invested.reduce((a, b) => a + b, 0) : pot.value; };
+// Difference and Adjust take the place of the result while open. They read decisions through the same few fields the
+// two-player pages use, which the three-player decision carries under the same names.
+const diffOn = ref(false); const adjustOn = ref(false);
+type NodeLike = api2.NodeView & { other_grids?: { player: number; grid: api2.Cell[] }[] };
+const asNodeApi = (a: typeof api) => ({ studyNode: (w: "base" | "locked", h: number[]) => a.mwNode(w, h, true).then((v) => v as unknown as NodeLike) });
+const nodeApi = asNodeApi(sapi);
+const otherNodeApi = (id: number) => asNodeApi(api.api3For(id));
+/** Goes straight to a point of the tree, writing the line of play that leads there. */
+async function jumpTo(h: number[]) {
+  const steps: typeof line.value = []; let p = 1;
+  for (let k = 0; k < h.length; k++) {
+    const v = await sapi.mwNode(which.value, h.slice(0, k), false);
+    if (v.kind === "player") { p *= v.action_freqs[h[k]] ?? 0; steps.push({ player: v.player, label: actionText(v.actions[h[k]]), p }); }
+    else if (v.kind === "chance") { const c = cardStr(h[k]); steps.push({ player: -1, label: `${v.street === "flop" ? "Turn" : "River"} ${c[0] === "T" ? "10" : c[0]}${SUIT_SYMBOL[c[1]]}`, p }); }
+    else return;
+  }
+  history.value = [...h]; line.value = steps; selected.value = null;
+  await load();
+}
+async function showFromAdjust(h: number[]) { adjustOn.value = false; if (summary.value?.locked && which.value !== "locked") await setWhich("locked"); await jumpTo(h); }
 function onKey(ev: KeyboardEvent) {
+  if (diffOn.value || adjustOn.value) { if (ev.key === "Escape" && props.active) { diffOn.value = false; adjustOn.value = false; } return; }
   if (practiceOn.value) return;
   if (!props.active || step.value !== "results" || relocking.value || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const t = ev.target as HTMLElement | null;

@@ -152,16 +152,18 @@ import * as api from "../../guided/api";
 import { actionColors } from "../../guided/coach";
 
 const props = defineProps<{
-  /** this result's own functions and number */
-  api: typeof api;
-  /** the other two-player results that are open */
+  /** this result's own functions: reads a decision of either of its solves */
+  api: NodeApi;
+  /** the other results of the same kind that are open */
   others: { id: number; title: string }[];
+  /** reads a decision of another open result (left out: the two-player results) */
+  otherApi?: (id: number) => NodeApi;
   /** whether this result has a solve with locks, and what it is called */
   lockedName: string;
   /** which of this result's solves is on screen */
   which: "base" | "locked";
   history: number[];
-  names: [string, string];
+  names: string[];
   fmt: (chips: number) => string;
   narrow?: boolean;
   /** whether the result is shown beside this page, and whether that can be asked for */
@@ -169,6 +171,7 @@ const props = defineProps<{
   canBeside?: boolean;
 }>();
 defineEmits<{ (e: "close"): void; (e: "beside"): void }>();
+type NodeApi = { studyNode: (which: "base" | "locked", history: number[]) => Promise<api.NodeView> };
 
 const GROUPS = [
   { id: "raise", word: "Bets and raises", verb: "bets or raises" },
@@ -263,7 +266,7 @@ const movers = computed(() => {
 });
 
 /** The same line in another tree: cards by the card, plays by their kind and then by the nearest size against the pot. */
-async function sameLine(theirs: typeof api, which: "base" | "locked"): Promise<{ history: number[]; notes: string[] }> {
+async function sameLine(theirs: NodeApi, which: "base" | "locked"): Promise<{ history: number[]; notes: string[] }> {
   const out: number[] = []; const notes: string[] = [];
   for (let k = 0; k < props.history.length; k++) {
     const mine = await props.api.studyNode(props.which, props.history.slice(0, k));
@@ -294,7 +297,7 @@ async function load() {
   busy.value = true;
   try {
     const own = pick.value === "own";
-    const theirs = own ? props.api : api.apiFor(Number(pick.value.slice(4)));
+    const theirs: NodeApi = own ? props.api : (props.otherApi ?? api.apiFor)(Number(pick.value.slice(4)));
     const which: "base" | "locked" = own ? (props.which === "locked" ? "base" : "locked") : "base";
     const a = await props.api.studyNode(props.which, props.history);
     if (a.kind !== "player") throw new Error("Go to a decision first: there is nothing to compare at a card or at the end of a hand.");

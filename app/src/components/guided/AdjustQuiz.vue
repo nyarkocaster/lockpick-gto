@@ -141,17 +141,20 @@ import { apiFor } from "../../guided/api";
 import { actionColors } from "../../guided/coach";
 import PlayingCard from "./PlayingCard.vue";
 
-type NodeView = apiT.NodeView;
+type NodeView = apiT.NodeView & { /** three players: each other player's range at a decision */ other_grids?: { player: number; grid: apiT.Cell[] }[] };
+type NodeApi = { studyNode: (which: "base" | "locked", history: number[]) => Promise<NodeView> };
 const props = defineProps<{
   /** this result's own functions */
-  api: Pick<typeof apiT, "studyNode">;
+  api: NodeApi;
+  /** reads a decision of another open result (left out: the two-player results) */
+  otherApi?: (id: number) => NodeApi;
   /** the name of the locked solve on screen ("" when the result has none) */
   lockedName: string;
   /** one line saying what the locks are, for the read */
   read?: string;
   /** the other two-player results that are open: a result of the same spot with a different range is a read too */
   others?: { id: number; title: string }[];
-  names: [string, string];
+  names: string[];
   fmt: (chips: number) => string;
   narrow?: boolean;
   beside?: boolean;
@@ -264,7 +267,8 @@ async function scan() {
   if (!choices.value.some((c) => c.key === src.value)) src.value = choices.value[0]?.key ?? "";
   if (!src.value) return;
   const range = src.value.startsWith("tab:");
-  const theirs = range ? apiFor(Number(src.value.slice(4))) : props.api;
+  const theirs: NodeApi = range ? (props.otherApi ?? apiFor)(Number(src.value.slice(4))) : props.api;
+  const seats = props.names.map((_n, i) => i);
   const thereWhich: "base" | "locked" = range ? "base" : "locked";
   scanning.value = true;
   try {
@@ -303,14 +307,17 @@ async function scan() {
       });
     }
     // the player to adjust is the one the locks are not on; with locks on both, any decision that is not itself locked
-    let heroSeats = [0, 1].filter((p) => !lockedSeats.has(p));
+    let heroSeats = seats.filter((p) => !lockedSeats.has(p));
+    let readSeat = -1;
     if (range) {
       // a range read: the player whose starting range differs between the two results is the one being read
       const grids = (p: number): [apiT.Cell[], apiT.Cell[]] | null => {
         const own = found.find((f) => f.a.player === p && f.h.length <= 1), opp = found.find((f) => f.a.player !== p && f.a.other_grid && f.b.other_grid && f.h.length <= 1);
-        return own ? [own.a.grid, own.b.grid] : opp ? [opp.a.other_grid!, opp.b.other_grid!] : null;
+        // three players: the first decision of the hand carries every other player's starting range
+        const first = found.find((f) => f.h.length === 0); const ga = first?.a.other_grids?.find((o) => o.player === p)?.grid, gb = first?.b.other_grids?.find((o) => o.player === p)?.grid;
+        return own ? [own.a.grid, own.b.grid] : ga && gb ? [ga, gb] : opp && seats.length === 2 ? [opp.a.other_grid!, opp.b.other_grid!] : null;
       };
-      const moved = [0, 1].map((p) => {
+      const moved = seats.map((p) => {
         const g = grids(p); if (!g) return { p, gone: [] as string[], added: [] as string[], kept: [] as string[], counted: false, share: 1, size: 0 };
         // a square's own combos where the engine gives them (`reach`); its `weight` also counts the other player's hands,
         // so without `reach` only the shape of the range can be compared, each as shares of itself
@@ -327,9 +334,10 @@ async function scan() {
         for (let i = 0; i < 169; i++) { size += Math.abs(wa[i] - wb[i]); if (fa[i] >= 0.3 && fb[i] < 0.25 * fa[i]) gone.push(label(i)); else if (fb[i] >= 0.3 && fa[i] < 0.25 * fb[i]) added.push(label(i)); }
         return { p, gone, added, kept, counted, share: ta > 0 ? tb / ta : 1, size: ta > 0 ? size / ta : 0 };
       });
-      const foe = moved[0].size >= moved[1].size ? moved[0] : moved[1];
+      const foe = [...moved].sort((x, y) => y.size - x.size)[0];
+      readSeat = foe.p;
       if (foe.size < 0.03) throw new Error(`The two results start from the same ranges, so there is no range read to adjust to. Solve the spot again with the other player's range changed, and pick that result here.`);
-      heroSeats = moved[1 - foe.p].size > foe.size * 0.5 ? [0, 1] : [1 - foe.p];
+      heroSeats = moved.some((m) => m.p !== foe.p && m.size > foe.size * 0.5) ? seats : seats.filter((p) => p !== foe.p);
       const parts: string[] = [];
       if (foe.counted && Math.abs(foe.share - 1) >= 0.05) parts.push(`${foe.share < 1 ? "a narrower range" : "a wider range"}, ${Math.max(1, Math.round(foe.share * 100))}% as many hands as usual`);
       // a range cut right down is told by what is left; a range with a few hands missing, by what is missing
@@ -338,7 +346,9 @@ async function scan() {
       if (foe.added.length) parts.push(`with ${listOf(foe.added)} added`);
       rangeRead.value = parts.join(", ") || "the same hands in different amounts";
     }
-    heroNames.value = heroSeats.length === 1 ? props.names[heroSeats[0]] : "either player";
+    heroNames.value = heroSeats.length === 1 ? props.names[heroSeats[0]] : seats.length > 2 && heroSeats.length < seats.length ? heroSeats.map((p) => props.names[p]).join(" or ") : seats.length > 2 ? "any player" : "either player";
+    // the player the read is about, as seen from a decision: the one whose range changed, or the one the locks are on
+    const foeOf = (hero: number) => (readSeat >= 0 && readSeat !== hero ? readSeat : [...lockedSeats].find((p) => p !== hero) ?? seats.find((p) => p !== hero) ?? 0);
     const out: Q[] = [];
     for (const f of found) {
       if (f.b.locked || (heroSeats.length && !heroSeats.includes(f.a.player))) continue;
@@ -351,10 +361,10 @@ async function scan() {
       // ask about the kind of play that moves most; with a fold on offer, folding is the plainest way to ask it
       const fold = diffs.find((x) => x.g === "fold");
       const ask = fold && Math.abs(fold.d) >= Math.abs(diffs[0].d) * 0.6 ? fold : diffs[0];
-      out.push({ history: f.h, line: f.line, here: f.a, there: f.b, hero: f.a.player, foe: 1 - f.a.player, group: ask.g, verb: verbFor(f.a, ask.g), d: ask.d, reach: f.reach });
+      out.push({ history: f.h, line: f.line, here: f.a, there: f.b, hero: f.a.player, foe: foeOf(f.a.player), group: ask.g, verb: verbFor(f.a, ask.g), d: ask.d, reach: f.reach });
       // every so often the honest answer is "about the same": a second kind of play at the same decision that barely moves
       const flat = diffs.find((x) => Math.abs(x.d) < EDGE * 0.6 && x.g !== ask.g && total(f.a, x.g) > 0.1);
-      if (flat && out.length % 3 === 0) out.push({ history: f.h, line: f.line, here: f.a, there: f.b, hero: f.a.player, foe: 1 - f.a.player, group: flat.g, verb: verbFor(f.a, flat.g), d: flat.d, reach: f.reach });
+      if (flat && out.length % 3 === 0) out.push({ history: f.h, line: f.line, here: f.a, there: f.b, hero: f.a.player, foe: foeOf(f.a.player), group: flat.g, verb: verbFor(f.a, flat.g), d: flat.d, reach: f.reach });
     }
     // biggest changes on lines that are really played come first
     out.sort((x, y) => Math.abs(y.d) * Math.sqrt(y.reach) - Math.abs(x.d) * Math.sqrt(x.reach));
@@ -439,16 +449,16 @@ watch(() => [props.lockedName, src.value, (props.others ?? []).map((o) => o.id).
 .q-row { @apply relative z-10 flex items-end justify-center gap-2.5; }
 .q-top { margin-bottom: -1.9rem; }
 .q-bottom { margin-top: -1.4rem; }
-.q-plate { @apply rounded-xl border border-rule px-3.5 py-1.5 bg-surface flex flex-col text-sm leading-tight min-w-[10rem] text-center shadow-md; }
+.q-plate { @apply rounded-xl border border-rule px-3.5 py-1.5 bg-surface flex flex-col text-sm leading-tight min-w-[10rem] text-center; }
 .q-plate b { @apply text-[0.95rem]; }
 .q-plate span { @apply text-muted; }
-.q-plate-on { @apply border-felt; box-shadow: 0 0 0 2px rgb(var(--felt)), 0 0 18px rgb(var(--felt) / 0.55); }
+.q-plate-on { @apply border-felt; box-shadow: 0 0 0 2px rgb(var(--felt)); }
 .q-felt { @apply w-full rounded-[999px] px-6 pt-11 pb-9; border: 10px solid; }
-.q-pot { @apply rounded-full px-4 py-1 text-white font-bold text-base; background: rgba(0, 0, 0, 0.38); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.q-pot { @apply rounded-full px-4 py-1 text-white font-bold text-base; background: rgba(0, 0, 0, 0.38); border: 1px solid rgba(255, 255, 255, 0.14); }
 .q-story { @apply mt-1 text-center text-base text-muted leading-snug min-h-[3rem]; }
 .q-now { @apply text-lg font-bold text-ink; }
 .q-dock { @apply border-t border-rule px-4 py-3; background: rgb(var(--paper) / 0.5); }
-.q-act { @apply relative flex flex-col items-center justify-center min-w-[11rem] min-h-[4.25rem] rounded-xl border-2 border-rule bg-surface px-5 py-2 transition-transform; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
+.q-act { @apply relative flex flex-col items-center justify-center min-w-[11rem] min-h-[4.25rem] rounded-xl border-2 border-rule bg-surface px-5 py-2 transition-transform; }
 .q-act:hover { @apply border-felt; transform: translateY(-2px); }
 .q-act .q-key { @apply absolute top-1.5 left-1.5; }
 .q-key { @apply inline-block text-[10px] leading-none font-bold text-muted border border-rule rounded px-1 py-0.5; }

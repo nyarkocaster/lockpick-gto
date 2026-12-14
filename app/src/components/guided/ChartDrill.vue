@@ -248,12 +248,12 @@ onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
 .cd-row { @apply relative z-10 flex items-end justify-center gap-2.5; }
 .cd-top { margin-bottom: -1.9rem; }
 .cd-bottom { margin-top: -2.6rem; }
-.cd-plate { @apply rounded-xl border border-rule px-3.5 py-1.5 bg-surface flex flex-col text-sm leading-tight min-w-[9.5rem] text-center shadow-md; }
-.cd-plate-on { @apply border-felt; box-shadow: 0 0 0 2px rgb(var(--felt)), 0 0 18px rgb(var(--felt) / 0.55); }
+.cd-plate { @apply rounded-xl border border-rule px-3.5 py-1.5 bg-surface flex flex-col text-sm leading-tight min-w-[9.5rem] text-center; }
+.cd-plate-on { @apply border-felt; box-shadow: 0 0 0 2px rgb(var(--felt)); }
 .cd-felt { @apply w-full rounded-[999px] px-8 pt-14 pb-16 text-center; border: 10px solid; }
 .cd-dock { @apply border-t border-rule px-4 py-3 max-h-[50%] overflow-y-auto; background: rgb(var(--paper) / 0.5); }
-.cd-act { @apply relative flex flex-col items-center justify-center min-w-[9.5rem] min-h-[4rem] rounded-xl border-2 bg-surface px-5 py-2 transition-transform; border-color: var(--act); box-shadow: inset 0 -4px 0 var(--act), 0 2px 6px rgba(0, 0, 0, 0.25); }
-.cd-act:hover { transform: translateY(-2px); box-shadow: inset 0 -4px 0 var(--act), 0 6px 14px rgba(0, 0, 0, 0.35); }
+.cd-act { @apply relative flex flex-col items-center justify-center min-w-[9.5rem] min-h-[4rem] rounded-xl border-2 bg-surface px-5 py-2 transition-transform; border-color: var(--act); box-shadow: inset 0 -4px 0 var(--act); }
+.cd-act:hover { transform: translateY(-2px); box-shadow: inset 0 -4px 0 var(--act); }
 .cd-act .cd-key { @apply absolute top-1.5 left-1.5; }
 .cd-key { @apply inline-block text-[10px] leading-none font-bold text-muted border border-rule rounded px-1 py-0.5; }
 .cd-go .cd-key { @apply text-white border-white/60; }

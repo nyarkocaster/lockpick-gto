@@ -123,7 +123,7 @@ defineEmits<{ (e: "goto", n: number): void }>();
 <style scoped>
 .action-bar { @apply -mx-2 px-2 pt-0 pb-0.5 border-b border-rule; }
 .board { @apply shrink-0 sticky left-0 z-10 flex flex-col justify-center gap-0.5 pl-1 pr-3 mr-1 bg-paper border-r border-rule; }
-.bcard { @apply inline-flex items-center justify-center w-8 h-9 rounded-md bg-surface border border-rule font-display font-extrabold text-base leading-none shadow-sm; }
+.bcard { @apply inline-flex items-center justify-center w-8 h-9 rounded-md bg-surface border border-rule font-display font-extrabold text-base leading-none; }
 .bcard-empty { @apply bg-transparent border-dashed shadow-none; }
 .board-2 { @apply gap-1 pr-2; }
 .board-2 .bcard { @apply w-6 h-6 text-sm rounded; }

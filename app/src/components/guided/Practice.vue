@@ -597,20 +597,20 @@ onBeforeUnmount(() => { window.removeEventListener("keydown", onKey); stopClock(
 .ptable-narrow .prow-top { margin-bottom: -1.4rem; }
 .ptable-narrow .prow-bottom { margin-top: -2rem; }
 .pseat { @apply flex items-end gap-2.5; }
-.plate { @apply rounded-xl border border-rule px-3.5 py-1.5 bg-surface flex flex-col text-sm leading-tight min-w-[9.5rem] text-center shadow-md; }
+.plate { @apply rounded-xl border border-rule px-3.5 py-1.5 bg-surface flex flex-col text-sm leading-tight min-w-[9.5rem] text-center; }
 .plate b { @apply text-[0.95rem]; }
-.plate-on { @apply border-felt; box-shadow: 0 0 0 2px rgb(var(--felt)), 0 0 18px rgb(var(--felt) / 0.55); }
+.plate-on { @apply border-felt; box-shadow: 0 0 0 2px rgb(var(--felt)); }
 .felt { @apply w-full rounded-[999px] px-6 pt-10 pb-12; border: 10px solid; }
 .ptable-narrow .felt { @apply px-4 pt-8 pb-10; border-width: 8px; }
-.pot { @apply rounded-full px-4 py-1 text-white font-bold text-base; background: rgba(0, 0, 0, 0.38); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+.pot { @apply rounded-full px-4 py-1 text-white font-bold text-base; background: rgba(0, 0, 0, 0.38); border: 1px solid rgba(255, 255, 255, 0.14); }
 .chips-row { @apply flex justify-center gap-10 min-h-[1.5rem] mb-1.5; }
 .chips { @apply inline-flex items-center gap-1.5 rounded-full pl-1 pr-2.5 py-0.5 text-sm font-bold text-white tabular-nums; background: rgba(0, 0, 0, 0.38); }
-.chips i { @apply inline-block w-4 h-4 rounded-full; background: radial-gradient(circle, #e8c66e 0 35%, #a67c1f 36% 60%, #e8c66e 61% 100%); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5); }
+.chips i { @apply inline-block w-4 h-4 rounded-full; background: #e8c66e; border: 3px solid #a67c1f; }
 .story { @apply mt-1.5 text-center text-base text-muted leading-snug min-h-[3rem]; }
 .story-now { @apply text-lg font-bold text-ink; }
 .dock { @apply border-t border-rule px-3 py-3 overflow-y-auto; background: rgb(var(--paper) / 0.5); }
-.act { @apply relative flex flex-col items-center justify-center min-w-[9.5rem] min-h-[4.25rem] rounded-xl border-2 bg-surface px-5 py-2 disabled:opacity-50 transition-transform; border-color: var(--act); box-shadow: inset 0 -4px 0 var(--act), 0 2px 6px rgba(0, 0, 0, 0.25); }
-.act:hover:not(:disabled) { transform: translateY(-2px); box-shadow: inset 0 -4px 0 var(--act), 0 6px 14px rgba(0, 0, 0, 0.35); }
+.act { @apply relative flex flex-col items-center justify-center min-w-[9.5rem] min-h-[4.25rem] rounded-xl border-2 bg-surface px-5 py-2 disabled:opacity-50 transition-transform; border-color: var(--act); box-shadow: inset 0 -4px 0 var(--act); }
+.act:hover:not(:disabled) { transform: translateY(-2px); box-shadow: inset 0 -4px 0 var(--act); }
 .act .key { @apply absolute top-1.5 left-1.5; }
 .key { @apply inline-block text-[10px] leading-none font-bold text-muted border border-rule rounded px-1 py-0.5; }
 .p-go .key { @apply text-white border-white/60; }

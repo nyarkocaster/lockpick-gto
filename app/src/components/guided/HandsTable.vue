@@ -23,9 +23,9 @@
             </td>
             <td class="py-1 px-2 text-right">{{ pct(r.weight) }}</td>
             <td v-for="(f, a) in r.freqs" :key="a" class="py-1 px-2 text-right" :style="f >= 0.005 ? { background: tint(colors[a], f) } : {}">{{ f >= 0.005 ? pct(f) : "" }}</td>
-            <td class="py-1 px-2 text-right">{{ fmtEv(Math.round(r.ev * 10) / 10) }}</td>
+            <td class="py-1 px-2 text-right">{{ noEv ? "…" : fmtEv(Math.round(r.ev * 10) / 10) }}</td>
             <td class="py-1 px-2 text-right">{{ pct(r.equity) }}</td>
-            <td class="py-1 px-2 text-right">{{ r.realised === null ? "–" : pct(r.realised) }}</td>
+            <td class="py-1 px-2 text-right">{{ noEv || r.realised === null ? "–" : pct(r.realised) }}</td>
           </tr>
         </tbody>
       </table>
@@ -45,7 +45,7 @@ import { computed, ref, watch } from "vue";
 import { SUIT_COLOR, SUIT_SYMBOL } from "../../guided/data";
 
 interface Combo { hand: string; cell: number; weight: number; freqs: number[]; equity: number; ev: number }
-const props = defineProps<{ combos: Combo[]; actions: string[]; colors: string[]; pot: number; selected: number | null; fmtEv: (chips: number) => string; /** when given, only these exact hands are listed */ only?: Set<string> | null; /** when set, only hands that take this action are listed, most often first */ act?: number | null }>();
+const props = defineProps<{ combos: Combo[]; actions: string[]; colors: string[]; pot: number; selected: number | null; fmtEv: (chips: number) => string; /** when given, only these exact hands are listed */ only?: Set<string> | null; /** when set, only hands that take this action are listed, most often first */ act?: number | null; /** the values are still being worked out: the value columns show a dash */ noEv?: boolean }>();
 const emit = defineEmits<{ (e: "select", cell: number): void }>();
 
 const filter = ref(""); const CAP = 60;

@@ -226,7 +226,12 @@ pub struct NodeView3 {
     pub edit_line: String,
     /// chips in at the start of this street by the player who has most in (a raise "to" counts from here)
     pub street_base: f64,
+    /// decisions only: the range of each other player still in the hand, as a chart (how much of each square is
+    /// left, its chance to win and its value; no strategy, since it is not that player's turn)
+    pub other_grids: Vec<OtherGrid3>,
 }
+#[derive(Serialize, Default, Clone)]
+pub struct OtherGrid3 { pub player: usize, pub grid: Vec<Cell3> }
 
 #[derive(Default)]
 pub struct State3 {
@@ -1274,6 +1279,18 @@ pub fn node_view_tracked(game: &Game, history: &[usize], with_ev: bool, track: O
     for b in buckets.iter_mut() { if b.share > 0.0 { for f in b.freqs.iter_mut() { *f /= b.share; } } b.share = if total > 0.0 { b.share / total } else { 0.0 }; }
     if total > 0.0 { for f in v.action_freqs.iter_mut() { *f /= total; } }
     v.grid = grid; v.buckets = buckets;
+    for p in 0..3 {
+        if p == player || folded[p] { continue; }
+        let (w, evh, eq) = &per_hand[p];
+        let mut g: Vec<Cell3> = (0..169).map(|i| Cell3 { full: v.grid[i].full, ..Default::default() }).collect();
+        for (k, &h) in game.hands[p].iter().enumerate() {
+            let wt = w[k]; if wt <= 1e-9 { continue; }
+            let c = &mut g[grid_index(game.deck.cards[h as usize])];
+            c.weight += wt; c.equity += eq[k] as f64 * wt; c.ev += evh[k] as f64 * wt;
+        }
+        for c in g.iter_mut() { if c.weight > 0.0 { c.equity /= c.weight; c.ev /= c.weight; } }
+        v.other_grids.push(OtherGrid3 { player: p, grid: g });
+    }
     Ok(v)
 }
 

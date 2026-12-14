@@ -14,7 +14,7 @@
   </div>
   <div
     v-else
-    class="relative inline-flex flex-col justify-between bg-surface border border-rule rounded-[10%/7%] shadow-[0_1px_0_#c9d0db,0_2px_6px_rgba(23,32,51,0.08)] select-none font-display"
+    class="relative inline-flex flex-col justify-between bg-surface border border-rule rounded-[10%/7%] select-none font-display"
     :class="[sizeClass, colorClass, empty ? '!bg-paper border-dashed shadow-none' : '']"
     :aria-label="empty ? 'empty card slot' : name"
   >
@@ -45,14 +45,14 @@ const tableSize = computed(() => `tcard-${props.size}`);
 <style scoped>
 .tcard { box-sizing: border-box; position: relative; display: inline-block; flex: none; border-radius: 0.5em; font-size: var(--tc, 1rem); width: 3.5em; height: 4.9em; }
 .tcard-sm { --tc: 0.6rem; } .tcard-md { --tc: 0.86rem; } .tcard-lg { --tc: 1.12rem; } .tcard-xl { --tc: 1.4rem; }
-.tcard-face { background: linear-gradient(160deg, #ffffff 0%, #f4f2ec 60%, #e7e4db 100%); border: 1px solid rgba(0, 0, 0, 0.28); box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.35), 0 0.3em 0.7em rgba(0, 0, 0, 0.35); }
+.tcard-face { background: #f4f2ec; border: 1px solid rgba(0, 0, 0, 0.45); }
 .tcard-face { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.12em; }
 .tcard-rank { font-size: 2em; line-height: 1; font-weight: 800; letter-spacing: -0.04em; }
 .tcard-suit { width: 1.75em; height: 1.75em; fill: currentColor; display: block; }
 /* four colours, chosen to read on a light face */
 .tc-s { color: #14161b; } .tc-h { color: #cf2a27; } .tc-d { color: #1f67d2; } .tc-c { color: #177a3c; }
 html.cb .tc-h { color: #c25400; } html.cb .tc-d { color: #0072b2; } html.cb .tc-c { color: #008762; }
-.tcard-back { border: 0.22em solid #f4f2ec; box-shadow: 0 0.12em 0 rgba(0, 0, 0, 0.35), 0 0.3em 0.7em rgba(0, 0, 0, 0.35);
+.tcard-back { border: 0.22em solid #f4f2ec;
   background: repeating-linear-gradient(45deg, rgb(166 124 31 / 0.55) 0 0.08em, transparent 0.08em 0.5em), repeating-linear-gradient(-45deg, rgb(166 124 31 / 0.55) 0 0.08em, transparent 0.08em 0.5em), rgb(34 33 30); background-blend-mode: multiply; }
 .tcard-slot { border: 0.1em dashed rgba(255, 255, 255, 0.28); background: rgba(0, 0, 0, 0.12); }
 </style>

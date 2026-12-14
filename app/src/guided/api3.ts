@@ -59,6 +59,8 @@ export interface NodeView3 {
   invested: number[]; folded: boolean[]; stack: number; actions: string[]; action_amounts: number[];
   action_freqs: number[]; grid: Cell3[]; buckets: Bucket3[]; combos: Combo3[]; ev: number[]; equity: number[];
   range_combos: number[]; locked: boolean; has_ev: boolean; cards_possible: number; stacks: number[]; exact: boolean; curves: [number, number][][];
+  /** decisions only: the range of each other player still in the hand, as a chart without a strategy */
+  other_grids?: { player: number; grid: Cell3[] }[];
 }
 
 export const mwSolve = (spec: Spec3) => call<Summary3>("mw_solve", { spec });
