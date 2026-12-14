@@ -33,6 +33,14 @@ const mk = (t: TableSetup, acts: Record<string, [Act, number?]>): SeatInput[] =>
   const p = buildPreflop(t, mk(t, { HJ: ["raise", 35], BTN: ["raise", 120] }), "HJ");
   ok("3-bet pot 120 + 120 + 2 + 5", p.pot === 247 && p.raises === 2, [p.pot, p.raises]);
 }
+// button straddle with the under-the-gun-first rule: the blinds act just before the button
+{
+  const t: TableSetup = { game: "cash", size: 6, sb: 2, bb: 5, ante: "none", startStack: 500, straddles: [{ seat: "BTN", amt: 10 }], btnStraddleFirst: "utg" };
+  ok("button straddle, under the gun first", actingOrder(t).join() === "LJ,HJ,CO,SB,BB,BTN", actingOrder(t).join());
+  const p = buildPreflop(t, mk(t, { CO: ["raise", 30], BB: ["call"], BTN: ["call"] }), "CO");
+  ok("three-way pot 30 x 3 + 2", p.pot === 92 && p.players.map((x) => x.seat).join() === "BB,CO,BTN", [p.pot, p.players.map((x) => x.seat)]);
+  ok("the big blind's call is a call of the raise", p.players[0].role === "calls", p.players[0].role);
+}
 // double straddle: 6 then 12
 {
   const t: TableSetup = { game: "cash", size: 9, sb: 1, bb: 3, ante: "none", startStack: 300, straddles: [{ seat: "UTG", amt: 6 }, { seat: "UTG+1", amt: 12 }] };

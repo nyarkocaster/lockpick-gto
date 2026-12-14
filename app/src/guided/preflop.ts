@@ -12,7 +12,9 @@ export interface TableSetup { game: Game; size: number; sb: number; bb: number; 
   /** cash games: the ante's size in dollars (one player's, when each pays). Tournaments use the usual sizes. */
   anteAmt?: number;
   /** cash games, three players or more: straddles in the order they were posted */
-  straddles?: Straddle[] }
+  straddles?: Straddle[];
+  /** with a button straddle, who acts first before the flop: the small blind (the usual rule, when left out) or under the gun, the blinds then acting just before the button */
+  btnStraddleFirst?: "sb" | "utg" }
 
 export const TABLE_SIZES = [
   { n: 9, label: "9-handed" }, { n: 8, label: "8-handed" }, { n: 6, label: "6-max" }, { n: 3, label: "3-handed" }, { n: 2, label: "Heads-up" },
@@ -39,6 +41,7 @@ export function liveStraddles(table: TableSetup): Straddle[] {
 export function actingOrder(table: TableSetup): string[] {
   const order = seatsFor(table.size); const st = liveStraddles(table);
   if (!st.length) return order;
+  if (st[st.length - 1].seat === "BTN" && table.btnStraddleFirst === "utg") return [...order.filter((s) => s !== "BTN"), "BTN"];
   const at = order.indexOf(st[st.length - 1].seat);
   return [...order.slice(at + 1), ...order.slice(0, at + 1)];
 }

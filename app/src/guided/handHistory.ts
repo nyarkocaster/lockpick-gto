@@ -152,10 +152,13 @@ export function parseHandHistory(pasted: string, asPlayer?: string): ParsedHand 
 
   const stacks = order.map((p) => r1(p.stack)).sort((a, b) => a - b);
   const onePaid = antes.size === 1 ? seatOf.get([...antes.keys()][0]) : "";
+  // a button straddle: who acted first tells which rule the game used
+  const firstActor = pre.map((l) => l.match(/^(.+?):?\s+(folds|checks|calls|raises|bets|is all-?in|all-?in)\b/i)).find((m) => m && nameOf(m[1]))?.[1];
+  const utgFirst = straddles.length === 1 && straddles[0].seat === "BTN" && order.length > 3 && !!firstActor && nameOf(firstActor)?.name === order[0].name;
   const anteKind: AnteKind = !antes.size ? "none" : antes.size > 1 ? "each" : !tourney && onePaid === "BTN" ? "btn" : "bb";
   if (!tourney && antes.size === 1 && onePaid !== "BTN" && onePaid !== "BB") notes.push("One player paid an ante from a seat other than the big blind or the button; it is set up as paid by the big blind.");
   const table: TableSetup = { game: tourney ? "tourney" : "cash", size, sb: tourney ? Math.round((sb / bb) * 100) / 100 : sb, bb: tourney ? 1 : bb, ante: anteKind, startStack: stacks[Math.floor(stacks.length / 2)],
-    anteAmt: !tourney && antes.size ? Math.max(...antes.values()) : undefined, straddles };
+    anteAmt: !tourney && antes.size ? Math.max(...antes.values()) : undefined, straddles, btnStraddleFirst: utgFirst ? "utg" : undefined };
   // seats the table has but the hand did not use
   const all = seatsFor(size).map((s) => [...inputs.values()].find((x) => x.seat === s) ?? { seat: s, act: "fold" as Act, raiseTo: 0, reply: "call" as const, stack: table.startStack, type: "solid" as const });
   if (board.length > 3) {
