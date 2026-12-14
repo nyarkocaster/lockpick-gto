@@ -2,7 +2,7 @@
 // preflop action, the board, and the hero's cards. handFormats.ts first rewrites whatever layout
 // was pasted into the PokerStars text layout, which is what this file reads.
 import { splitHands, toStarsLayout } from "./handFormats";
-import { seatsFor, type Act, type SeatInput, type TableSetup } from "./preflop";
+import { seatsFor, type Act, type AnteKind, type SeatInput, type Straddle, type TableSetup } from "./preflop";
 
 export interface ParsedHand {
   table: TableSetup; seats: SeatInput[]; hero: string; heroHand: string; board: number[];
@@ -44,11 +44,12 @@ export function parseHandHistory(pasted: string, asPlayer?: string): ParsedHand 
   const nameOf = (raw: string) => seated.find((s) => s.name === raw) ?? seated.find((s) => raw.startsWith(s.name));
 
   // blinds and antes
-  let sb = 0, bb = 0; let sbName = "", bbName = ""; const antes = new Set<string>();
+  let sb = 0, bb = 0; let sbName = "", bbName = ""; const antes = new Map<string, number>(); const strPosts: { name: string; amt: number }[] = [];
   for (const l of head) {
     let m = l.match(/^(.+?):?\s+posts (?:the )?small blind\s+[$€£]?([\d,.]+)/i); if (m) { sb = num(m[2]); sbName = nameOf(m[1])?.name ?? ""; continue; }
     m = l.match(/^(.+?):?\s+posts (?:the )?big blind\s+[$€£]?([\d,.]+)/i); if (m && !bb) { bb = num(m[2]); bbName = nameOf(m[1])?.name ?? ""; continue; }
-    m = l.match(/^(.+?):?\s+posts (?:the )?ante\s+[$€£]?([\d,.]+)/i); if (m) antes.add(nameOf(m[1])?.name ?? m[1]);
+    m = l.match(/^(.+?):?\s+posts (?:the )?ante\s+[$€£]?([\d,.]+)/i); if (m) { antes.set(nameOf(m[1])?.name ?? m[1], num(m[2])); continue; }
+    m = l.match(/^(.+?):?\s+posts (?:a |the )?straddle\s+[$€£]?([\d,.]+)/i); if (m) strPosts.push({ name: nameOf(m[1])?.name ?? m[1], amt: num(m[2]) });
   }
   if (!bb) { const m = head.join(" ").match(/[$€£]?([\d,.]+)\s*\/\s*[$€£]?([\d,.]+)/); if (m) { sb = num(m[1]); bb = num(m[2]); } }
   if (!bb) throw new Error("Could not find the blinds.");
@@ -77,7 +78,16 @@ export function parseHandHistory(pasted: string, asPlayer?: string): ParsedHand 
   const inputs = new Map<string, SeatInput>(order.map((p) => [p.name, { seat: seatOf.get(p.name)!, act: "fold" as Act, raiseTo: 0, reply: "call" as const, stack: r1(p.stack), type: "solid" as const }]));
   const flopAt = rest.findIndex((l) => /^\*+\s*FLOP/i.test(l));
   const pre = flopAt < 0 ? rest : rest.slice(0, flopAt);
-  let raises = 0; const acted = new Set<string>(); let heroName = "", heroHand = "";
+  // straddles: the first seat to act and the one after it, or the button, are set up as straddles; any other is read as a raise
+  const straddles: Straddle[] = []; let raises = 0;
+  for (const x of strPosts) {
+    const seat = seatOf.get(x.name); const at = order.findIndex((p) => p.name === x.name);
+    const fits = !tourney && order.length >= 3 && seat && x.amt > (straddles.length ? straddles[straddles.length - 1].amt : bb)
+      && (straddles.length ? at === 1 && straddles[0].seat === names[0] : at === 0 || seat === "BTN");
+    if (fits) straddles.push({ seat: seat!, amt: x.amt });
+    else if (seat) { const inp = inputs.get(x.name)!; inp.act = "raise"; inp.raiseTo = r1(x.amt); raises++; notes.push(`${seat} straddled from a seat the setup has no straddle for; it is read as a raise to that amount.`); }
+  }
+  const acted = new Set<string>(strPosts.filter((x) => !straddles.some((s) => s.seat === seatOf.get(x.name))).map((x) => x.name)); let heroName = "", heroHand = "";
   for (const l of pre) {
     const d = l.match(/^Dealt to (.+?)\s*\[\s*([2-9TJQKA][cdhs])\s*([2-9TJQKA][cdhs])\s*\]/i);
     if (d && asPlayer && d[1].trim() !== asPlayer) continue;
@@ -141,9 +151,11 @@ export function parseHandHistory(pasted: string, asPlayer?: string): ParsedHand 
   }
 
   const stacks = order.map((p) => r1(p.stack)).sort((a, b) => a - b);
-  const anteKind = !antes.size ? "none" : antes.size === 1 ? "bb" : "each";
-  if (!tourney && antes.size) notes.push("This cash hand had antes; they are not added to the pot here.");
-  const table: TableSetup = { game: tourney ? "tourney" : "cash", size, sb: tourney ? Math.round((sb / bb) * 100) / 100 : sb, bb: tourney ? 1 : bb, ante: tourney ? anteKind : "none", startStack: stacks[Math.floor(stacks.length / 2)] };
+  const onePaid = antes.size === 1 ? seatOf.get([...antes.keys()][0]) : "";
+  const anteKind: AnteKind = !antes.size ? "none" : antes.size > 1 ? "each" : !tourney && onePaid === "BTN" ? "btn" : "bb";
+  if (!tourney && antes.size === 1 && onePaid !== "BTN" && onePaid !== "BB") notes.push("One player paid an ante from a seat other than the big blind or the button; it is set up as paid by the big blind.");
+  const table: TableSetup = { game: tourney ? "tourney" : "cash", size, sb: tourney ? Math.round((sb / bb) * 100) / 100 : sb, bb: tourney ? 1 : bb, ante: anteKind, startStack: stacks[Math.floor(stacks.length / 2)],
+    anteAmt: !tourney && antes.size ? Math.max(...antes.values()) : undefined, straddles };
   // seats the table has but the hand did not use
   const all = seatsFor(size).map((s) => [...inputs.values()].find((x) => x.seat === s) ?? { seat: s, act: "fold" as Act, raiseTo: 0, reply: "call" as const, stack: table.startStack, type: "solid" as const });
   if (board.length > 3) {

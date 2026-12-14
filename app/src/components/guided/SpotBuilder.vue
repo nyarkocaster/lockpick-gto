@@ -245,6 +245,24 @@
                   <label class="field"><span>Small blind ($)</span><input v-model.number="table.sb" type="number" min="0" step="any" class="input w-24" /></label>
                   <label class="field"><span>Big blind ($)</span><input v-model.number="table.bb" type="number" min="0" step="any" class="input w-24" /></label>
                 </template>
+                <label v-if="table.size > 2" class="field" title="A straddle is a third blind, posted before the cards are dealt. The player who posts it acts last before the flop, and the first raise is made over it."><span>Straddle</span>
+                  <select v-model="straddleId" class="input w-44" data-straddle>
+                    <option value="none">None</option>
+                    <option v-if="table.size > 3" value="utg">Under the gun</option>
+                    <option value="btn">Button</option>
+                    <option v-if="table.size > 4" value="double">Double (two seats)</option>
+                  </select>
+                </label>
+                <label v-if="straddleId !== 'none'" class="field"><span>Straddle ($)</span><input v-model.number="straddleAmt" type="number" min="0" step="any" class="input w-24" data-straddle-amt /></label>
+                <label class="field"><span>Ante</span>
+                  <select v-model="table.ante" class="input w-44" data-cash-ante @change="onCashAnte">
+                    <option value="none">None</option>
+                    <option value="bb">Big blind pays</option>
+                    <option value="btn">Button pays</option>
+                    <option value="each">Each player</option>
+                  </select>
+                </label>
+                <label v-if="table.ante !== 'none'" class="field"><span>Ante ($)</span><input v-model.number="table.anteAmt" type="number" min="0" step="any" class="input w-24" data-ante-amt /></label>
               </template>
               <label v-else class="field"><span>Antes</span>
                 <select v-model="table.ante" class="input w-56">
@@ -259,6 +277,7 @@
               </div>
               <div v-else class="text-sm text-muted pb-2">{{ Math.round(table.startStack / table.bb) }} big blinds deep</div>
             </div>
+            <p v-if="straddleId !== 'none' && table.game === 'cash' && table.size > 2" class="hint mt-3" data-straddle-note>With a straddle, play before the flop starts with the seat after it and the straddle acts last. The starting ranges in step 3 are the ones for a game without a straddle; players usually enter a straddled pot with more hands, so widen them on the grid if that fits the game.</p>
           </section>
 
           <!-- 2 preflop action -->
@@ -275,11 +294,12 @@
               <PreflopHU embedded :start-stack="Math.round(table.startStack / table.bb)" :start-ante="table.game === 'tourney' ? (table.ante === 'bb' ? 0.5 : table.ante === 'each' ? 0.125 : 0) : 0" :start-rake="table.game === 'cash' && adv.rakePct > 0" @flop="onPreflopLine" @chart-setup="useChartSetup" />
             </div>
             <div v-show="!headsUpFlow" class="grid gap-2.5 mt-3" style="grid-template-columns: repeat(auto-fill, minmax(178px, 1fr))">
-              <div v-for="st in seats" :key="st.seat" class="seat" :class="[inHand(st.seat) ? 'seat-in' : 'seat-out', hero === st.seat ? 'seat-me' : '']">
+              <div v-for="st in seatsShown" :key="st.seat" class="seat" :class="[inHand(st.seat) ? 'seat-in' : 'seat-out', hero === st.seat ? 'seat-me' : '']">
                 <div class="flex items-center justify-between gap-2">
                   <div class="min-w-0">
                     <div class="font-display font-extrabold leading-tight">{{ st.seat }}</div>
-                    <div class="text-[11px] text-muted truncate">{{ SEAT_NAME[st.seat] }}</div>
+                    <div v-if="straddleOf(st.seat)" class="text-[11px] font-bold text-accent truncate" data-straddle-seat>Straddle {{ amt(straddleOf(st.seat)) }}</div>
+                    <div v-else class="text-[11px] text-muted truncate">{{ SEAT_NAME[st.seat] }}</div>
                   </div>
                   <button class="me-btn" :class="hero === st.seat ? 'me-on' : ''" :aria-pressed="hero === st.seat" :title="hero === st.seat ? 'Click to unmark: the spot is then solved with no seat called yours' : 'Optional: mark this seat as yours'" @click="hero = hero === st.seat ? '' : st.seat">{{ hero === st.seat ? "You" : "This is me" }}</button>
                 </div>
@@ -690,7 +710,7 @@ import { studyCancel, studyProgress } from "../../guided/api";
 import type { StudySpec } from "../../guided/api";
 import TreeLines from "./TreeLines.vue";
 import { mwCancel, mwProgress } from "../../guided/api3";
-import { PLAYER_TYPES, SEAT_NAME, TABLE_SIZES, buildPreflop, fmtAmt, routeFor, seatsFor, spotFor, type Act, type SeatInput, type TableSetup, type TypeId } from "../../guided/preflop";
+import { PLAYER_TYPES, SEAT_NAME, TABLE_SIZES, actingOrder, buildPreflop, fmtAmt, liveStraddles, routeFor, seatsFor, spotFor, type Act, type SeatInput, type TableSetup, type TypeId } from "../../guided/preflop";
 
 type Outcome = { ok: boolean; error: string };
 type Preview = { text: string; problem: string; slow?: string; /** memory the solve needs, in MB */ mb?: number };
@@ -734,7 +754,25 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 let practiceNext = false;
 const seats = reactive<SeatInput[]>([]);
 const hero = ref("BTN");
-const openTo = () => (table.game === "tourney" ? (table.size === 2 ? 2 : 2.2) : table.bb * (table.bb <= 3 ? 5 : 3));
+const topBlind = () => { const s = liveStraddles(table); return s.length ? s[s.length - 1].amt : table.bb; };
+const openTo = () => (table.game === "tourney" ? (table.size === 2 ? 2 : 2.2) : liveStraddles(table).length ? topBlind() * 3 : table.bb * (table.bb <= 3 ? 5 : 3));
+// straddles: none, the first seat, the button, or the first two seats (the second posts double the first)
+const straddleId = computed({
+  get: () => { const s = liveStraddles(table); return !s.length ? "none" : s.length > 1 ? "double" : s[0].seat === "BTN" ? "btn" : "utg"; },
+  set: (v: string) => { setStraddle(v, v === "none" ? 0 : straddleAmt.value || table.bb * 2); },
+});
+const straddleAmt = computed({
+  get: () => liveStraddles(table)[0]?.amt ?? table.straddles?.[0]?.amt ?? 0,
+  set: (v: number) => { if (table.straddles?.length) setStraddle(table.straddles.length > 1 ? "double" : table.straddles[0].seat === "BTN" ? "btn" : "utg", v, false); },
+});
+function setStraddle(kind: string, to: number, quick = true) {
+  const o = seatsFor(table.size);
+  table.straddles = kind === "none" ? [] : kind === "btn" ? [{ seat: "BTN", amt: to }] : kind === "double" ? [{ seat: o[0], amt: to }, { seat: o[1], amt: to * 2 }] : [{ seat: o[0], amt: to }];
+  if (quick) resetSeats();
+}
+const straddleOf = (s: string) => liveStraddles(table).find((x) => x.seat === s)?.amt ?? 0;
+const seatsShown = computed(() => actingOrder(table).map((s) => seats.find((x) => x.seat === s)).filter((x): x is SeatInput => !!x));
+function onCashAnte() { if (table.ante !== "none" && !((table.anteAmt ?? 0) > 0)) table.anteAmt = table.bb; }
 function resetSeats(quick = "open_call") {
   seats.splice(0, seats.length, ...seatsFor(table.size).map((s) => ({ seat: s, act: "fold" as Act, raiseTo: 0, reply: "call" as const, stack: table.startStack, type: "solid" as TypeId })));
   applyQuick(quick);
@@ -766,28 +804,36 @@ function applyQuick(id: string) {
   else if (id === "open_two") { set(opener === "BTN" ? "BTN" : "CO", "raise", open); if (opener !== "BTN") set("BTN", "call"); else set("SB", "call"); set("BB", "call"); hero.value = opener === "BTN" ? "BTN" : "CO"; }
   else if (id === "threebet") { set(opener === "BTN" ? "BTN" : "CO", "raise", open); set(opener === "BTN" ? "BB" : "BTN", "raise", open * 3.2); hero.value = opener === "BTN" ? "BTN" : "CO"; }
   else if (id === "fourbet") { const a = opener === "BTN" ? "BTN" : "CO", b = opener === "BTN" ? "BB" : "BTN"; set(a, "raise", open); set(b, "raise", open * 3.2); again(a, open * 3.2 * 2.3); hero.value = b; }
+  else if (id === "squeeze" && liveStraddles(table).some((x) => x.seat === "BTN") && o.includes("LJ")) {
+    // with a button straddle the button acts last, so the squeeze comes from there
+    set("LJ", "raise", open); set("CO", "call"); set("BTN", "raise", open * 4.5);
+    const cx = seat("CO"); if (cx) cx.reply = "fold"; hero.value = "BTN";
+  }
   else if (id === "squeeze") {
     const a = opener === "BTN" ? "BTN" : "CO", c = opener === "BTN" ? "SB" : "BTN";
     set(a, "raise", open); set(c, "call"); set("BB", "raise", open * 4.5);
     const cx = seat(c); if (cx) cx.reply = "fold"; hero.value = "BB";
   }
   else if (id === "bvb") { set("SB", "raise", open); set("BB", "call"); hero.value = "BB"; }
-  else { if (o.includes("LJ")) { set("LJ", "limp"); set("CO", "limp"); } set("BTN", "limp"); set("SB", "limp"); set("BB", "limp"); hero.value = "BTN"; }
+  else { if (o.includes("LJ")) { set("LJ", "limp"); set("CO", "limp"); } set("BTN", "limp"); set("SB", "limp"); set("BB", "limp"); liveStraddles(table).forEach((x) => set(x.seat, "limp")); hero.value = "BTN"; }
 }
 function setGame(g: "cash" | "tourney") {
   table.game = g;
+  table.straddles = []; table.anteAmt = undefined;
   if (g === "tourney") { table.sb = 0.5; table.bb = 1; table.ante = "bb"; table.startStack = 25; }
   else { setBlinds(); table.ante = "none"; }
   resetSeats();
 }
-function setSize(n: number) { table.size = n; resetSeats(); }
+function setSize(n: number) { const k = straddleId.value; table.size = n; if (k !== "none") setStraddle(n < 3 ? "none" : (k === "utg" && n < 4) || (k === "double" && n < 5) ? "btn" : k, straddleAmt.value, false); resetSeats(); }
 function setBlinds() {
   const b = BLINDS.find((x) => x.id === blindId.value);
   if (b) { table.sb = b.sb; table.bb = b.bb; }
+  if (table.straddles?.length) setStraddle(straddleId.value === "none" ? (table.straddles.length > 1 ? "double" : table.straddles[0].seat === "BTN" ? "btn" : "utg") : straddleId.value, table.bb * 2, false);
+  if (table.ante !== "none") table.anteAmt = table.bb;
   table.startStack = table.bb * 100; resetSeats();
 }
 function setAllStacks() { seats.forEach((s) => { s.stack = table.startStack; }); }
-function onAct(st: SeatInput) { if (st.act === "raise" && !(st.raiseTo > (pre.value.options[st.seat]?.facing ?? 0))) st.raiseTo = pre.value.raises > 1 || (pre.value.options[st.seat]?.facing ?? 0) > table.bb ? Math.round((pre.value.options[st.seat]?.facing ?? table.bb) * 3.2 * 10) / 10 : openTo(); }
+function onAct(st: SeatInput) { if (st.act === "raise" && !(st.raiseTo > (pre.value.options[st.seat]?.facing ?? 0))) st.raiseTo = pre.value.raises > 1 || (pre.value.options[st.seat]?.facing ?? 0) > topBlind() ? Math.round((pre.value.options[st.seat]?.facing ?? table.bb) * 3.2 * 10) / 10 : openTo(); }
 resetSeats();
 
 const pre = computed(() => buildPreflop(table, seats, hero.value));
@@ -795,9 +841,9 @@ const inHand = (s: string) => pre.value.players.some((p) => p.seat === s);
 const actLabel = (s: string, a: Act) => {
   const o = pre.value.options[s];
   if (a === "fold") return "Folds";
-  if (a === "limp") return s === "BB" ? "Checks" : s === "SB" ? "Completes" : "Limps";
+  if (a === "limp") return s === pre.value.lastBlind ? "Checks" : s === "SB" || s === "BB" || straddleOf(s) ? "Completes" : pre.value.base > table.bb && table.game === "cash" ? `Calls ${amt(pre.value.base)}` : "Limps";
   if (a === "call") return `Calls ${amt(o?.facing ?? 0)}`;
-  return (o?.facing ?? 0) > (table.game === "tourney" ? 1 : table.bb) ? "Re-raises" : "Raises";
+  return (o?.facing ?? 0) > pre.value.base ? "Re-raises" : "Raises";
 };
 const typeHelp = (t: TypeId) => PLAYER_TYPES.find((x) => x.id === t)?.help ?? "";
 const profileLabel = (t: TypeId) => { const p = PLAYER_TYPES.find((x) => x.id === t)?.profile; return p ? PROFILES.find((x) => x.id === p)?.label ?? "habits" : "no habit set (solid regular)"; };
@@ -1136,7 +1182,7 @@ async function loadHistory(text: string) {
   hhError.value = ""; hhNotes.value = []; hhDone.value = false;
   try {
     const h = parseHandHistory(text, asPlayer.value || undefined);
-    Object.assign(table, h.table);
+    Object.assign(table, { straddles: [], anteAmt: undefined }, h.table);
     blindId.value = table.game === "cash" ? BLINDS.find((b) => b.sb === h.table.sb && b.bb === h.table.bb)?.id ?? "custom" : blindId.value;
     seats.splice(0, seats.length, ...h.seats);
     hero.value = h.hero;
@@ -1173,7 +1219,7 @@ async function restore(d: unknown): Promise<boolean> {
   if (!x || x.v !== 1 || !x.table || !Array.isArray(x.seats) || !x.seats.length || x.seats.some((q) => !q || typeof q.seat !== "string" || typeof q.act !== "string")) return false;
   restoring = true;
   try {
-    Object.assign(table, x.table); blindId.value = x.blindId ?? blindId.value;
+    Object.assign(table, { straddles: [], anteAmt: undefined }, x.table); blindId.value = x.blindId ?? blindId.value;
     seats.splice(0, seats.length, ...x.seats); hero.value = x.hero ?? hero.value;
     // every player needs a range before the next draw, also when this runs before the page is first shown
     for (const p of pre.value.players) { if (edits[p.seat] === undefined) edits[p.seat] = x.edits?.[p.seat] ?? p.range; }

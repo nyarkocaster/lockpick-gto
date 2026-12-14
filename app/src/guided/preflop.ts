@@ -4,8 +4,15 @@
 import { formatRange, parseRange, rangePercent, resize, topPercent, without, type RangeKind } from "./rangeTools";
 
 export type Game = "cash" | "tourney";
-export type AnteKind = "none" | "bb" | "each";
-export interface TableSetup { game: Game; size: number; sb: number; bb: number; ante: AnteKind; startStack: number }
+/** "bb" and "btn": one player (the big blind, or the button) pays the whole ante */
+export type AnteKind = "none" | "bb" | "each" | "btn";
+/** A blind posted on top of the big blind. The seat acts last before the flop; a second one sits on top of the first. */
+export interface Straddle { seat: string; amt: number }
+export interface TableSetup { game: Game; size: number; sb: number; bb: number; ante: AnteKind; startStack: number;
+  /** cash games: the ante's size in dollars (one player's, when each pays). Tournaments use the usual sizes. */
+  anteAmt?: number;
+  /** cash games, three players or more: straddles in the order they were posted */
+  straddles?: Straddle[] }
 
 export const TABLE_SIZES = [
   { n: 9, label: "9-handed" }, { n: 8, label: "8-handed" }, { n: 6, label: "6-max" }, { n: 3, label: "3-handed" }, { n: 2, label: "Heads-up" },
@@ -21,6 +28,20 @@ export const SEAT_NAME: Record<string, string> = {
   UTG: "Under the gun", "UTG+1": "Under the gun +1", MP: "Middle position", LJ: "Lojack", HJ: "Hijack", CO: "Cutoff", BTN: "Button", SB: "Small blind", BB: "Big blind",
 };
 export const seatsFor = (size: number) => SEAT_ORDER[size] ?? SEAT_ORDER[9];
+/** The straddles that count: cash, three or more players, each bigger than the blind before it. */
+export function liveStraddles(table: TableSetup): Straddle[] {
+  if (table.game !== "cash" || table.size < 3) return [];
+  const order = seatsFor(table.size); const out: Straddle[] = []; let top = table.bb;
+  for (const x of table.straddles ?? []) { if (order.includes(x.seat) && x.seat !== "BB" && x.seat !== "SB" && x.amt > top && !out.some((o) => o.seat === x.seat)) { out.push(x); top = x.amt; } }
+  return out;
+}
+/** Seats in the order they act before the flop: the seat after the last blind first, the last blind last. */
+export function actingOrder(table: TableSetup): string[] {
+  const order = seatsFor(table.size); const st = liveStraddles(table);
+  if (!st.length) return order;
+  const at = order.indexOf(st[st.length - 1].seat);
+  return [...order.slice(at + 1), ...order.slice(0, at + 1)];
+}
 
 export type TypeId = "solid" | "rec" | "station" | "nit" | "maniac";
 export const PLAYER_TYPES: { id: TypeId; label: string; help: string; open: number; call: number; reraise: number; profile: string | null }[] = [
@@ -46,6 +67,10 @@ export interface Preflop {
   story: string;
   players: FlopPlayer[];   // in the order they act after the flop
   pot: number; dead: number; raises: number; lastBet: number;
+  /** the bet everyone faces before anyone acts: the big blind, or the biggest straddle */
+  base: number;
+  /** the seat that posted it, which acts last and may check */
+  lastBlind: string;
   /** seats that folded before the flop, with the stack each has left (for prize-money solves) */
   out: { seat: string; name: string; behind: number }[];
   /** per seat: what the seat may do now, and whether it has to answer a later raise */
@@ -66,8 +91,13 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
   const bb = table.game === "tourney" ? 1 : table.bb;
   const sb = table.game === "tourney" ? 0.5 : table.sb;
   const headsUp = table.size === 2;
+  const sbSeat0 = headsUp ? "BTN" : "SB";
   const errors: string[] = [];
-  const seats = order.map((s) => inputs.find((i) => i.seat === s) ?? { seat: s, act: "fold" as Act, raiseTo: 0, reply: "call" as const, stack: table.startStack, type: "solid" as TypeId });
+  const straddles = liveStraddles(table); const acting = actingOrder(table);
+  const base = straddles.length ? straddles[straddles.length - 1].amt : bb;
+  const lastBlind = straddles.length ? straddles[straddles.length - 1].seat : "BB";
+  const posted = (s: string) => s === "BB" || s === sbSeat0 || straddles.some((x) => x.seat === s);
+  const seats = acting.map((s) => inputs.find((i) => i.seat === s) ?? { seat: s, act: "fold" as Act, raiseTo: 0, reply: "call" as const, stack: table.startStack, type: "solid" as TypeId });
 
   const put: Record<string, number> = {}; const inHand: Record<string, boolean> = {}; const role: Record<string, string> = {};
   const kind: Record<string, string> = {}; // open | iso | reraise | coldcall | bbcall | limp | complete | check | callraise | call3
@@ -76,29 +106,35 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
   // blinds: heads-up the button posts the small blind
   const sbSeat = headsUp ? "BTN" : "SB";
   put[sbSeat] = sb; put.BB = bb;
-  const perAnte = table.ante === "each" ? 0.125 * bb : 0;
-  const dead = table.ante === "bb" ? bb : perAnte * table.size;
+  straddles.forEach((x) => { put[x.seat] = x.amt; });
+  const own = table.game === "cash" && (table.anteAmt ?? 0) > 0 ? table.anteAmt! : 0;
+  const perAnte = table.ante === "each" ? own || 0.125 * bb : 0;
+  const onePays = table.ante === "bb" ? "BB" : table.ante === "btn" ? "BTN" : "";
+  const oneAnte = onePays ? own || bb : 0;
+  const anteOf = (s: string) => perAnte + (s === onePays ? oneAnte : 0);
+  const dead = onePays ? oneAnte : perAnte * table.size;
 
-  let bet = bb, raises = 0, lastRaiser = -1, limpers = 0, callers = 0, firstRaiser = "";
+  let bet = base, raises = 0, lastRaiser = -1, limpers = 0, callers = 0, firstRaiser = "";
   const story: string[] = [];
+  straddles.forEach((x, i) => story.push(`${SEAT_NAME[x.seat] ?? x.seat} ${i ? "straddles again" : "straddles"} to ${fmtAmt(table, x.amt)}`));
   seats.forEach((st, i) => {
     const s = st.seat;
-    const acts: Act[] = bet > bb ? ["fold", "call", "raise"] : ["fold", "limp", "raise"];
-    options[s] = { acts, needsReply: false, minRaise: r2(bet > bb ? bet * 2 : bb * 2), facing: bet };
+    const acts: Act[] = bet > base ? ["fold", "call", "raise"] : ["fold", "limp", "raise"];
+    options[s] = { acts, needsReply: false, minRaise: r2(bet > base ? bet * 2 : base * 2), facing: bet };
     let act = st.act;
-    if (act === "call" && bet <= bb) act = "limp";
-    if (act === "limp" && bet > bb) act = "call";
+    if (act === "call" && bet <= base) act = "limp";
+    if (act === "limp" && bet > base) act = "call";
     const name = SEAT_NAME[s] ?? s;
     if (act === "fold") return;
     inHand[s] = true;
     if (act === "limp") {
-      put[s] = bb; limpers++;
-      kind[s] = s === "BB" ? "check" : s === sbSeat ? "complete" : "limp";
-      role[s] = s === "BB" ? "checks" : s === sbSeat && !headsUp ? "completes" : "limps";
+      put[s] = base; limpers++;
+      kind[s] = s === lastBlind ? "check" : posted(s) ? "complete" : "limp";
+      role[s] = s === lastBlind ? "checks" : posted(s) && !headsUp ? "completes" : straddles.length ? "calls the straddle" : "limps";
       story.push(`${name} ${role[s]}`);
     } else if (act === "call") {
       put[s] = bet; callers++;
-      kind[s] = raises >= 2 ? "call3" : s === "BB" ? "bbcall" : "coldcall";
+      kind[s] = raises >= 2 ? "call3" : s === lastBlind ? "bbcall" : "coldcall";
       role[s] = raises >= 2 ? `calls the ${raises === 2 ? "3-bet" : "4-bet"}` : "calls";
       story.push(`${name} calls`);
     } else {
@@ -158,7 +194,7 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
 
   const pot = r2(order.reduce((a, s) => a + put[s], 0) + dead);
   const short = table.game === "tourney" && table.startStack < 23;
-  const openOf = (s: string, t: TypeId) => (headsUp && s === "BTN" ? 80 : BASE_OPEN[s] ?? 20) * typeOf(t).open * (short ? 0.85 : 1);
+  const openOf = (s: string, t: TypeId) => (headsUp && s === "BTN" ? 80 : s === lastBlind ? BASE_OPEN.BB : BASE_OPEN[s] ?? 20) * typeOf(t).open * (short ? 0.85 : 1);
   const lastRaiserSeat = lastRaiser >= 0 ? seats[lastRaiser].seat : "";
   const others = order.filter((s) => inHand[s]).length;
 
@@ -170,8 +206,8 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
       case "iso": return { text: raising(openOf(s, st.type) * 0.6), rk: "open" };
       case "reraise": {
         const vs = firstRaiser; const late = ["CO", "BTN", "SB"].includes(vs);
-        const base = raises >= 3 ? 2.4 : s === "BB" || s === "SB" ? (late ? 9 : 5) : late ? 7 : 4.5;
-        return { text: raising(base * t.reraise), rk: "open" };
+        const pct = raises >= 3 ? 2.4 : posted(s) ? (late ? 9 : 5) : late ? 7 : 4.5;
+        return { text: raising(pct * t.reraise), rk: "open" };
       }
       case "callraise": {
         // an earlier raiser who calls a re-raise: the better part of their range, without the hands that would raise again
@@ -206,8 +242,7 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
   const viewFrom = marked ? hero : [...post].reverse().find((s) => inHand[s]) ?? "";
   const players: FlopPlayer[] = post.filter((s) => inHand[s]).map((s) => {
     const st = seats.find((x) => x.seat === s)!;
-    const anteCost = perAnte + (s === "BB" && table.ante === "bb" ? bb : 0);
-    const behind = r2(st.stack - put[s] - anteCost);
+    const behind = r2(st.stack - put[s] - anteOf(s));
     const name = SEAT_NAME[s] ?? s;
     if (behind <= 0) errors.push(`${name} would be all-in before the flop. For all-in spots use the Push / Fold tab.`);
     const { text, rk } = rangeFor(st);
@@ -230,9 +265,9 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
   });
   const out = order.filter((s) => !inHand[s]).map((s) => {
     const st = seats.find((x) => x.seat === s)!;
-    return { seat: s, name: SEAT_NAME[s] ?? s, behind: Math.max(0, r2(st.stack - put[s] - perAnte - (s === "BB" && table.ante === "bb" ? bb : 0))) };
+    return { seat: s, name: SEAT_NAME[s] ?? s, behind: Math.max(0, r2(st.stack - put[s] - anteOf(s))) };
   });
-  return { story: story.length ? story.join(". ") + "." : "Nobody has entered the pot yet.", players, pot, dead, raises, lastBet: bet, options, errors, out };
+  return { story: story.length ? story.join(". ") + "." : "Nobody has entered the pot yet.", players, pot, dead, raises, lastBet: bet, base, lastBlind, options, errors, out };
 }
 
 export const fmtAmt = (t: { game: Game }, x: number) => (t.game === "tourney" ? `${r2(x)} bb` : `$${r2(x)}`);

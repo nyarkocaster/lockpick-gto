@@ -54,10 +54,9 @@ function emit(h: Hand): Normalised {
   h.players.forEach((p, i) => out.push(`Seat ${i + 1}: ${p.name} (${show(p.stack)} in chips)`));
   const left = new Map(h.players.map((p) => [p.name, p.stack])), put = new Map<string, number>();
   const pay = (name: string, amt: number, live: number) => { left.set(name, (left.get(name) ?? 0) - amt); put.set(name, (put.get(name) ?? 0) + live); };
-  const straddles: Post[] = [];
   for (const p of h.posts) {
-    if (p.kind === "straddle") { straddles.push(p); continue; }
     pay(p.name, p.amt, p.live);
+    if (p.kind === "straddle") { out.push(`${p.name}: posts straddle ${show(p.amt)}`); continue; }
     if (p.kind === "ante") out.push(`${p.name}: posts the ante ${show(p.amt)}`);
     else if (p.kind === "sb") out.push(`${p.name}: posts small blind ${show(p.amt)}`);
     else if (p.kind === "bb") out.push(`${p.name}: posts big blind ${show(p.amt)}`);
@@ -65,12 +64,6 @@ function emit(h: Hand): Normalised {
   out.push("*** HOLE CARDS ***");
   if (h.hero && h.heroCards?.length === 2) out.push(`Dealt to ${h.hero} [${h.heroCards.join(" ")}]`);
   const allIn = (name: string) => ((left.get(name) ?? 0) <= 0.005 ? " and is all-in" : "");
-  for (const p of straddles) {
-    const max = Math.max(0, ...put.values());
-    pay(p.name, p.amt, p.live);
-    out.push(`${p.name}: raises ${show(p.amt - max)} to ${show(p.amt)}`);
-    notes.push("This hand had a straddle, which the setup does not have; it is read as a raise to that amount.");
-  }
   const b3 = h.board;
   for (let si = 0; si < 4; si++) {
     if (si === 1) { if (b3.length < 3) break; out.push(`*** FLOP *** [${b3.slice(0, 3).join(" ")}]`); }
