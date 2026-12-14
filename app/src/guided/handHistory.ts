@@ -78,14 +78,14 @@ export function parseHandHistory(pasted: string, asPlayer?: string): ParsedHand 
   const inputs = new Map<string, SeatInput>(order.map((p) => [p.name, { seat: seatOf.get(p.name)!, act: "fold" as Act, raiseTo: 0, reply: "call" as const, stack: r1(p.stack), type: "solid" as const }]));
   const flopAt = rest.findIndex((l) => /^\*+\s*FLOP/i.test(l));
   const pre = flopAt < 0 ? rest : rest.slice(0, flopAt);
-  // straddles: the first seat to act and the one after it, or the button, are set up as straddles; any other is read as a raise
+  // straddles: one from any seat without a blind, and a second from the seat after it, are set up as straddles; any other is read as a raise
   const straddles: Straddle[] = []; let raises = 0;
   for (const x of strPosts) {
     const seat = seatOf.get(x.name); const at = order.findIndex((p) => p.name === x.name);
     const fits = !tourney && order.length >= 3 && seat && x.amt > (straddles.length ? straddles[straddles.length - 1].amt : bb)
-      && (straddles.length ? at === 1 && straddles[0].seat === names[0] : at === 0 || seat === "BTN");
+      && seat !== "SB" && seat !== "BB" && (!straddles.length || (straddles.length === 1 && at === order.findIndex((p) => seatOf.get(p.name) === straddles[0].seat) + 1 && seat !== "BTN"));
     if (fits) straddles.push({ seat: seat!, amt: x.amt });
-    else if (seat) { const inp = inputs.get(x.name)!; inp.act = "raise"; inp.raiseTo = r1(x.amt); raises++; notes.push(`${seat} straddled from a seat the setup has no straddle for; it is read as a raise to that amount.`); }
+    else if (seat) { const inp = inputs.get(x.name)!; inp.act = "raise"; inp.raiseTo = r1(x.amt); raises++; notes.push(`${seat} posted a further straddle the setup has no place for; it is read as a raise to that amount.`); }
   }
   const acted = new Set<string>(strPosts.filter((x) => !straddles.some((s) => s.seat === seatOf.get(x.name))).map((x) => x.name)); let heroName = "", heroHand = "";
   for (const l of pre) {

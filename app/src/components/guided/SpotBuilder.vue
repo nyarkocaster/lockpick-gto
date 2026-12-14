@@ -245,13 +245,28 @@
                   <label class="field"><span>Small blind ($)</span><input v-model.number="table.sb" type="number" min="0" step="any" class="input w-24" /></label>
                   <label class="field"><span>Big blind ($)</span><input v-model.number="table.bb" type="number" min="0" step="any" class="input w-24" /></label>
                 </template>
-                <label v-if="table.size > 2" class="field" title="A straddle is a third blind, posted before the cards are dealt. The player who posts it acts last before the flop, and the first raise is made over it."><span>Straddle</span>
-                  <select v-model="straddleId" class="input w-60" data-straddle>
+                <label v-if="table.size > 2" class="field" title="A blind every hand has besides the small and big blind: 1/2/5 with the 5 under the gun, or a button blind. Bigger than the big blind, it acts last before the flop and raises are made over it. A straddle can still be posted on top of it."><span>Third blind</span>
+                  <select v-model="thirdId" class="input w-60" data-third>
                     <option value="none">None</option>
                     <option v-if="table.size > 3" value="utg">Under the gun</option>
                     <option value="btn">{{ table.size > 3 ? "Button, small blind first" : "Button" }}</option>
                     <option v-if="table.size > 3" value="btnutg">Button, under the gun first</option>
+                  </select>
+                </label>
+                <label v-if="thirdId !== 'none'" class="field"><span>Third blind ($)</span><input v-model.number="thirdAmt" type="number" min="0" step="any" class="input w-24" data-third-amt /></label>
+                <label v-if="table.size > 2" class="field" title="A straddle is an extra blind a player chooses to post before the cards are dealt. The player who posts it acts last before the flop, and the first raise is made over it."><span>Straddle</span>
+                  <select v-model="straddleId" class="input w-60" data-straddle>
+                    <option value="none">None</option>
+                    <option v-if="table.size > 3 && firstSeat()" value="utg">{{ firstSeat() === seatsFor(table.size)[0] ? "Under the gun" : SEAT_NAME[firstSeat()] }}</option>
+                    <option value="btn">{{ table.size > 3 ? "Button, small blind first" : "Button" }}</option>
+                    <option v-if="table.size > 3" value="btnutg">Button, under the gun first</option>
                     <option v-if="table.size > 4" value="double">Double (two seats)</option>
+                    <option v-if="otherSeats.length" value="seat">Another seat…</option>
+                  </select>
+                </label>
+                <label v-if="straddleId === 'seat'" class="field"><span>Straddle from</span>
+                  <select v-model="straddleSeat" class="input w-40" data-straddle-from>
+                    <option v-for="x in otherSeats" :key="x" :value="x">{{ SEAT_NAME[x] }}</option>
                   </select>
                 </label>
                 <label v-if="straddleId !== 'none'" class="field"><span>Straddle ($)</span><input v-model.number="straddleAmt" type="number" min="0" step="any" class="input w-24" data-straddle-amt /></label>
@@ -278,7 +293,7 @@
               </div>
               <div v-else class="text-sm text-muted pb-2">{{ Math.round(table.startStack / table.bb) }} big blinds deep</div>
             </div>
-            <p v-if="straddleId !== 'none' && table.game === 'cash' && table.size > 2" class="hint mt-3" data-straddle-note>{{ straddleId === "btnutg" ? "With this rule, play before the flop starts under the gun, passes over the button, goes to the blinds, and the button acts last." : "With a straddle, play before the flop starts with the seat after it and the straddle acts last." }} The starting ranges in step 3 are the ones for a game without a straddle; players usually enter a straddled pot with more hands, so widen them on the grid if that fits the game.</p>
+            <p v-if="liveStraddles(table).length && table.game === 'cash' && table.size > 2" class="hint mt-3" data-straddle-note>{{ table.btnStraddleFirst === "utg" && pre.lastBlind === "BTN" ? "With this rule, play before the flop starts under the gun, passes over the button, goes to the blinds, and the button acts last." : "Play before the flop starts with the seat after the last blind or straddle, and that seat acts last." }} The starting ranges in step 3 are the ones for a game with two blinds; players usually enter a pot with a third blind or a straddle with more hands, so widen them on the grid if that fits the game.</p>
           </section>
 
           <!-- 2 preflop action -->
@@ -299,7 +314,7 @@
                 <div class="flex items-center justify-between gap-2">
                   <div class="min-w-0">
                     <div class="font-display font-extrabold leading-tight">{{ st.seat }}</div>
-                    <div v-if="straddleOf(st.seat)" class="text-[11px] font-bold text-accent truncate" data-straddle-seat>Straddle {{ amt(straddleOf(st.seat)) }}</div>
+                    <div v-if="straddleOf(st.seat) || thirdOf(st.seat)" class="text-[11px] font-bold text-accent truncate" data-straddle-seat>{{ thirdOf(st.seat) ? "Third blind" : "Straddle" }} {{ amt(thirdOf(st.seat) || straddleOf(st.seat)) }}</div>
                     <div v-else class="text-[11px] text-muted truncate">{{ SEAT_NAME[st.seat] }}</div>
                   </div>
                   <button class="me-btn" :class="hero === st.seat ? 'me-on' : ''" :aria-pressed="hero === st.seat" :title="hero === st.seat ? 'Click to unmark: the spot is then solved with no seat called yours' : 'Optional: mark this seat as yours'" @click="hero = hero === st.seat ? '' : st.seat">{{ hero === st.seat ? "You" : "This is me" }}</button>
@@ -711,7 +726,7 @@ import { studyCancel, studyProgress } from "../../guided/api";
 import type { StudySpec } from "../../guided/api";
 import TreeLines from "./TreeLines.vue";
 import { mwCancel, mwProgress } from "../../guided/api3";
-import { PLAYER_TYPES, SEAT_NAME, TABLE_SIZES, actingOrder, buildPreflop, fmtAmt, liveStraddles, routeFor, seatsFor, spotFor, type Act, type SeatInput, type TableSetup, type TypeId } from "../../guided/preflop";
+import { PLAYER_TYPES, SEAT_NAME, TABLE_SIZES, actingOrder, buildPreflop, fmtAmt, liveStraddles, routeFor, seatsFor, smallThird, spotFor, type Act, type SeatInput, type TableSetup, type TypeId } from "../../guided/preflop";
 
 type Outcome = { ok: boolean; error: string };
 type Preview = { text: string; problem: string; slow?: string; /** memory the solve needs, in MB */ mb?: number };
@@ -757,23 +772,54 @@ const seats = reactive<SeatInput[]>([]);
 const hero = ref("BTN");
 const topBlind = () => { const s = liveStraddles(table); return s.length ? s[s.length - 1].amt : table.bb; };
 const openTo = () => (table.game === "tourney" ? (table.size === 2 ? 2 : 2.2) : liveStraddles(table).length ? topBlind() * 3 : table.bb * (table.bb <= 3 ? 5 : 3));
-// straddles: none, the first seat, the button, or the first two seats (the second posts double the first)
+// A third blind (every hand has it) and, on top, a straddle (a player's choice): none, the first free seat, the button,
+// the first two free seats (the second posts double the first), or any other seat.
+const liveThird = () => (table.game === "cash" && table.size > 2 && table.thirdBlind && table.thirdBlind.amt > 0 ? table.thirdBlind : null);
+const bigThird = () => { const t = liveThird(); return t && t.amt > table.bb ? t : null; };
+/** the seats a straddle goes to in turn: the first to act that has no blind, then the next */
+const freeSeats = () => seatsFor(table.size).filter((x) => x !== "SB" && x !== "BB" && x !== "BTN" && x !== liveThird()?.seat);
+const firstSeat = () => freeSeats()[0] ?? "";
+const chosen = () => liveStraddles(table).filter((x) => !x.blind);
+const kindOf = (st: { seat: string }[]) => (!st.length ? "none" : st.length > 1 ? "double" : st[0].seat === "BTN" ? (table.btnStraddleFirst === "utg" && table.size > 3 ? "btnutg" : "btn") : st[0].seat === firstSeat() ? "utg" : "seat");
+const straddleKind = () => kindOf(table.straddles ?? []);
+const straddleDefault = () => Math.max(table.bb, bigThird()?.amt ?? 0) * 2;
 const straddleId = computed({
-  get: () => { const s = liveStraddles(table); return !s.length ? "none" : s.length > 1 ? "double" : s[0].seat === "BTN" ? (table.btnStraddleFirst === "utg" && table.size > 3 ? "btnutg" : "btn") : "utg"; },
-  set: (v: string) => { setStraddle(v, v === "none" ? 0 : straddleAmt.value || table.bb * 2); },
+  get: () => kindOf(chosen()),
+  set: (v: string) => { setStraddle(v, v === "none" ? 0 : chosen()[0]?.amt || straddleDefault()); },
 });
 const straddleAmt = computed({
-  get: () => liveStraddles(table)[0]?.amt ?? table.straddles?.[0]?.amt ?? 0,
+  get: () => chosen()[0]?.amt ?? table.straddles?.[0]?.amt ?? 0,
   set: (v: number) => { if (table.straddles?.length) setStraddle(straddleKind(), v, false); },
 });
-const straddleKind = () => (!table.straddles?.length ? "none" : table.straddles.length > 1 ? "double" : table.straddles[0].seat === "BTN" ? (table.btnStraddleFirst === "utg" ? "btnutg" : "btn") : "utg");
+const otherSeats = computed(() => freeSeats().slice(1));
+const straddleSeat = computed({
+  get: () => chosen()[0]?.seat ?? "",
+  set: (v: string) => { table.straddles = [{ seat: v, amt: straddleAmt.value || straddleDefault() }]; resetSeats(); },
+});
 function setStraddle(kind: string, to: number, quick = true) {
-  const o = seatsFor(table.size);
-  table.btnStraddleFirst = kind === "btnutg" ? "utg" : undefined;
-  table.straddles = kind === "none" ? [] : kind === "btn" || kind === "btnutg" ? [{ seat: "BTN", amt: to }] : kind === "double" ? [{ seat: o[0], amt: to }, { seat: o[1], amt: to * 2 }] : [{ seat: o[0], amt: to }];
+  const f = freeSeats(); const third = liveThird();
+  const at = kind === "seat" ? (f.includes(table.straddles?.[0]?.seat ?? "") && table.straddles![0].seat !== f[0] ? table.straddles![0].seat : f.includes("CO") && f[0] !== "CO" ? "CO" : f[f.length - 1]) : "";
+  if (kind === "btn" || kind === "btnutg" || third?.seat !== "BTN") table.btnStraddleFirst = kind === "btnutg" ? "utg" : undefined;
+  table.straddles = kind === "none" ? [] : kind === "btn" || kind === "btnutg" ? [{ seat: "BTN", amt: to }] : kind === "double" ? [{ seat: f[0], amt: to }, { seat: f[1], amt: to * 2 }] : kind === "seat" ? [{ seat: at, amt: to }] : [{ seat: f[0], amt: to }];
   if (quick) resetSeats();
 }
-const straddleOf = (s: string) => liveStraddles(table).find((x) => x.seat === s)?.amt ?? 0;
+const thirdId = computed({
+  get: () => { const t = liveThird(); return !t ? "none" : t.seat === "BTN" ? (table.btnStraddleFirst === "utg" && table.size > 3 ? "btnutg" : "btn") : "utg"; },
+  set: (v: string) => {
+    const k = straddleKind(), to = straddleAmt.value, amt = liveThird()?.amt || table.bb * 2;
+    table.thirdBlind = v === "none" ? undefined : { seat: v === "utg" ? seatsFor(table.size)[0] : "BTN", amt };
+    if (v !== "utg") table.btnStraddleFirst = v === "btnutg" ? "utg" : k === "btnutg" ? "utg" : undefined;
+    // a straddle already chosen moves to the seats that are still free, and stays bigger than the third blind
+    if (k !== "none") setStraddle((k === "btn" || k === "btnutg") && v !== "none" && v !== "utg" ? "utg" : k, Math.max(to, straddleDefault()), false);
+    resetSeats();
+  },
+});
+const thirdAmt = computed({
+  get: () => liveThird()?.amt ?? 0,
+  set: (v: number) => { if (table.thirdBlind) { table.thirdBlind = { ...table.thirdBlind, amt: v }; if (table.straddles?.length && straddleAmt.value <= v) setStraddle(straddleKind(), v * 2, false); } },
+});
+const straddleOf = (s: string) => chosen().find((x) => x.seat === s)?.amt ?? 0;
+const thirdOf = (s: string) => (liveThird()?.seat === s ? liveThird()!.amt : 0);
 const seatsShown = computed(() => actingOrder(table).map((s) => seats.find((x) => x.seat === s)).filter((x): x is SeatInput => !!x));
 function onCashAnte() { if (table.ante !== "none" && !((table.anteAmt ?? 0) > 0)) table.anteAmt = table.bb; }
 function resetSeats(quick = "open_call") {
@@ -818,20 +864,30 @@ function applyQuick(id: string) {
     const cx = seat(c); if (cx) cx.reply = "fold"; hero.value = "BB";
   }
   else if (id === "bvb") { set("SB", "raise", open); set("BB", "call"); hero.value = "BB"; }
-  else { if (o.includes("LJ")) { set("LJ", "limp"); set("CO", "limp"); } set("BTN", "limp"); set("SB", "limp"); set("BB", "limp"); liveStraddles(table).forEach((x) => set(x.seat, "limp")); hero.value = "BTN"; }
+  else { if (o.includes("LJ")) { set("LJ", "limp"); set("CO", "limp"); } set("BTN", "limp"); set("SB", "limp"); set("BB", "limp"); liveStraddles(table).forEach((x) => set(x.seat, "limp")); const sm = smallThird(table); if (sm) set(sm.seat, "limp"); hero.value = "BTN"; }
 }
 function setGame(g: "cash" | "tourney") {
   table.game = g;
-  table.straddles = []; table.anteAmt = undefined; table.btnStraddleFirst = undefined;
+  table.straddles = []; table.anteAmt = undefined; table.btnStraddleFirst = undefined; table.thirdBlind = undefined;
   if (g === "tourney") { table.sb = 0.5; table.bb = 1; table.ante = "bb"; table.startStack = 25; }
   else { setBlinds(); table.ante = "none"; }
   resetSeats();
 }
-function setSize(n: number) { const k = straddleId.value; table.size = n; if (k !== "none") setStraddle(n < 3 ? "none" : (k === "utg" && n < 4) || (k === "double" && n < 5) || (k === "btnutg" && n < 4) ? "btn" : k, straddleAmt.value, false); resetSeats(); }
+function setSize(n: number) {
+  const k = straddleKind(), to = straddleAmt.value, t = thirdId.value, ta = thirdAmt.value;
+  table.size = n;
+  // what was chosen is kept where the new table has the seats for it, and otherwise moves to the button or goes
+  table.thirdBlind = t === "none" || n < 3 ? undefined : { seat: t === "utg" && n > 3 ? seatsFor(n)[0] : "BTN", amt: ta };
+  if (n < 4) table.btnStraddleFirst = undefined;
+  const room = freeSeats().length, btnFree = table.thirdBlind?.seat !== "BTN";
+  setStraddle(k === "none" || n < 3 ? "none" : (k === "btn" || k === "btnutg") && btnFree ? (n < 4 ? "btn" : k) : (k === "double" && room > 1) || (k === "seat" && room > 1) ? k : room > 0 && n > 3 ? "utg" : btnFree ? "btn" : "none", to, false);
+  resetSeats();
+}
 function setBlinds() {
   const b = BLINDS.find((x) => x.id === blindId.value);
   if (b) { table.sb = b.sb; table.bb = b.bb; }
-  if (table.straddles?.length) setStraddle(straddleKind(), table.bb * 2, false);
+  if (table.thirdBlind) table.thirdBlind = { ...table.thirdBlind, amt: table.bb * 2 };
+  if (table.straddles?.length) setStraddle(straddleKind(), straddleDefault(), false);
   if (table.ante !== "none") table.anteAmt = table.bb;
   table.startStack = table.bb * 100; resetSeats();
 }
@@ -844,7 +900,7 @@ const inHand = (s: string) => pre.value.players.some((p) => p.seat === s);
 const actLabel = (s: string, a: Act) => {
   const o = pre.value.options[s];
   if (a === "fold") return "Folds";
-  if (a === "limp") return s === pre.value.lastBlind ? "Checks" : s === "SB" || s === "BB" || straddleOf(s) ? "Completes" : pre.value.base > table.bb && table.game === "cash" ? `Calls ${amt(pre.value.base)}` : "Limps";
+  if (a === "limp") return s === pre.value.lastBlind ? "Checks" : s === "SB" || s === "BB" || straddleOf(s) || thirdOf(s) ? "Completes" : pre.value.base > table.bb && table.game === "cash" ? `Calls ${amt(pre.value.base)}` : "Limps";
   if (a === "call") return `Calls ${amt(o?.facing ?? 0)}`;
   return (o?.facing ?? 0) > pre.value.base ? "Re-raises" : "Raises";
 };
@@ -1185,7 +1241,7 @@ async function loadHistory(text: string) {
   hhError.value = ""; hhNotes.value = []; hhDone.value = false;
   try {
     const h = parseHandHistory(text, asPlayer.value || undefined);
-    Object.assign(table, { straddles: [], anteAmt: undefined, btnStraddleFirst: undefined }, h.table);
+    Object.assign(table, { straddles: [], anteAmt: undefined, btnStraddleFirst: undefined, thirdBlind: undefined }, h.table);
     blindId.value = table.game === "cash" ? BLINDS.find((b) => b.sb === h.table.sb && b.bb === h.table.bb)?.id ?? "custom" : blindId.value;
     seats.splice(0, seats.length, ...h.seats);
     hero.value = h.hero;
@@ -1222,7 +1278,7 @@ async function restore(d: unknown): Promise<boolean> {
   if (!x || x.v !== 1 || !x.table || !Array.isArray(x.seats) || !x.seats.length || x.seats.some((q) => !q || typeof q.seat !== "string" || typeof q.act !== "string")) return false;
   restoring = true;
   try {
-    Object.assign(table, { straddles: [], anteAmt: undefined, btnStraddleFirst: undefined }, x.table); blindId.value = x.blindId ?? blindId.value;
+    Object.assign(table, { straddles: [], anteAmt: undefined, btnStraddleFirst: undefined, thirdBlind: undefined }, x.table); blindId.value = x.blindId ?? blindId.value;
     seats.splice(0, seats.length, ...x.seats); hero.value = x.hero ?? hero.value;
     // every player needs a range before the next draw, also when this runs before the page is first shown
     for (const p of pre.value.players) { if (edits[p.seat] === undefined) edits[p.seat] = x.edits?.[p.seat] ?? p.range; }

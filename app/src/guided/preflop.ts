@@ -7,12 +7,17 @@ export type Game = "cash" | "tourney";
 /** "bb" and "btn": one player (the big blind, or the button) pays the whole ante */
 export type AnteKind = "none" | "bb" | "each" | "btn";
 /** A blind posted on top of the big blind. The seat acts last before the flop; a second one sits on top of the first. */
-export interface Straddle { seat: string; amt: number }
+export interface Straddle { seat: string; amt: number;
+  /** set by liveStraddles on a third blind that is bigger than the big blind, which plays as a straddle */
+  blind?: boolean }
 export interface TableSetup { game: Game; size: number; sb: number; bb: number; ante: AnteKind; startStack: number;
   /** cash games: the ante's size in dollars (one player's, when each pays). Tournaments use the usual sizes. */
   anteAmt?: number;
   /** cash games, three players or more: straddles in the order they were posted */
   straddles?: Straddle[];
+  /** cash games, three players or more: a blind every hand has besides the two usual ones. Bigger than the big blind it
+   *  plays as a straddle (acts last, raises are made over it); otherwise it is money that seat already has in. */
+  thirdBlind?: { seat: string; amt: number };
   /** with a button straddle, who acts first before the flop: the small blind (the usual rule, when left out) or under the gun, the blinds then acting just before the button */
   btnStraddleFirst?: "sb" | "utg" }
 
@@ -34,8 +39,14 @@ export const seatsFor = (size: number) => SEAT_ORDER[size] ?? SEAT_ORDER[9];
 export function liveStraddles(table: TableSetup): Straddle[] {
   if (table.game !== "cash" || table.size < 3) return [];
   const order = seatsFor(table.size); const out: Straddle[] = []; let top = table.bb;
-  for (const x of table.straddles ?? []) { if (order.includes(x.seat) && x.seat !== "BB" && x.seat !== "SB" && x.amt > top && !out.some((o) => o.seat === x.seat)) { out.push(x); top = x.amt; } }
+  const third = table.thirdBlind;
+  for (const x of [...(third && third.amt > table.bb ? [{ ...third, blind: true }] : []), ...(table.straddles ?? [])]) { if (order.includes(x.seat) && x.seat !== "BB" && x.seat !== "SB" && x.amt > top && !out.some((o) => o.seat === x.seat)) { out.push(x); top = x.amt; } }
   return out;
+}
+/** A third blind no bigger than the big blind: it changes no order, the seat just has that much in already. */
+export function smallThird(table: TableSetup): { seat: string; amt: number } | null {
+  const t = table.thirdBlind;
+  return table.game === "cash" && table.size >= 3 && t && t.amt > 0 && t.amt <= table.bb && t.seat !== "SB" && t.seat !== "BB" && seatsFor(table.size).includes(t.seat) ? t : null;
 }
 /** Seats in the order they act before the flop: the seat after the last blind first, the last blind last. */
 export function actingOrder(table: TableSetup): string[] {
@@ -99,7 +110,8 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
   const straddles = liveStraddles(table); const acting = actingOrder(table);
   const base = straddles.length ? straddles[straddles.length - 1].amt : bb;
   const lastBlind = straddles.length ? straddles[straddles.length - 1].seat : "BB";
-  const posted = (s: string) => s === "BB" || s === sbSeat0 || straddles.some((x) => x.seat === s);
+  const small = smallThird(table);
+  const posted = (s: string) => s === "BB" || s === sbSeat0 || s === small?.seat || straddles.some((x) => x.seat === s);
   const seats = acting.map((s) => inputs.find((i) => i.seat === s) ?? { seat: s, act: "fold" as Act, raiseTo: 0, reply: "call" as const, stack: table.startStack, type: "solid" as TypeId });
 
   const put: Record<string, number> = {}; const inHand: Record<string, boolean> = {}; const role: Record<string, string> = {};
@@ -110,6 +122,7 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
   const sbSeat = headsUp ? "BTN" : "SB";
   put[sbSeat] = sb; put.BB = bb;
   straddles.forEach((x) => { put[x.seat] = x.amt; });
+  if (small) put[small.seat] = small.amt;
   const own = table.game === "cash" && (table.anteAmt ?? 0) > 0 ? table.anteAmt! : 0;
   const perAnte = table.ante === "each" ? own || 0.125 * bb : 0;
   const onePays = table.ante === "bb" ? "BB" : table.ante === "btn" ? "BTN" : "";
@@ -119,7 +132,8 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
 
   let bet = base, raises = 0, lastRaiser = -1, limpers = 0, callers = 0, firstRaiser = "";
   const story: string[] = [];
-  straddles.forEach((x, i) => story.push(`${SEAT_NAME[x.seat] ?? x.seat} ${i ? "straddles again" : "straddles"} to ${fmtAmt(table, x.amt)}`));
+  if (small) story.push(`${SEAT_NAME[small.seat] ?? small.seat} posts a third blind of ${fmtAmt(table, small.amt)}`);
+  straddles.forEach((x, i) => story.push(x.blind ? `${SEAT_NAME[x.seat] ?? x.seat} posts a third blind of ${fmtAmt(table, x.amt)}` : `${SEAT_NAME[x.seat] ?? x.seat} ${straddles.slice(0, i).some((y) => !y.blind) ? "straddles again" : "straddles"} to ${fmtAmt(table, x.amt)}`));
   seats.forEach((st, i) => {
     const s = st.seat;
     const acts: Act[] = bet > base ? ["fold", "call", "raise"] : ["fold", "limp", "raise"];
@@ -133,7 +147,7 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
     if (act === "limp") {
       put[s] = base; limpers++;
       kind[s] = s === lastBlind ? "check" : posted(s) ? "complete" : "limp";
-      role[s] = s === lastBlind ? "checks" : posted(s) && !headsUp ? "completes" : straddles.length ? "calls the straddle" : "limps";
+      role[s] = s === lastBlind ? "checks" : posted(s) && !headsUp ? "completes" : straddles.some((x) => !x.blind) ? "calls the straddle" : "limps";
       story.push(`${name} ${role[s]}`);
     } else if (act === "call") {
       put[s] = bet; callers++;

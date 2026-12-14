@@ -48,6 +48,38 @@ const mk = (t: TableSetup, acts: Record<string, [Act, number?]>): SeatInput[] =>
   const p = buildPreflop(t, mk(t, { BTN: ["raise", 40], "UTG+1": ["call"] }), "BTN");
   ok("double pot 40 + 40 + 6 + 1 + 3", p.pot === 90, p.pot);
 }
+// a straddle from any seat: the cutoff straddles, the button acts first and the cutoff last
+{
+  const t: TableSetup = { game: "cash", size: 6, sb: 1, bb: 2, ante: "none", startStack: 200, straddles: [{ seat: "CO", amt: 4 }] };
+  ok("cutoff straddle order", actingOrder(t).join() === "BTN,SB,BB,LJ,HJ,CO", actingOrder(t).join());
+  const p = buildPreflop(t, mk(t, { BTN: ["raise", 12], CO: ["call"] }), "BTN");
+  ok("cutoff straddle pot 12 + 12 + 1 + 2", p.pot === 27 && p.lastBlind === "CO", p.pot);
+}
+// a third blind: 1/2/5 with the 5 under the gun plays as a straddle that every hand has
+{
+  const t: TableSetup = { game: "cash", size: 9, sb: 1, bb: 2, ante: "none", startStack: 500, thirdBlind: { seat: "UTG", amt: 5 } };
+  ok("third blind acts last", actingOrder(t)[0] === "UTG+1" && actingOrder(t)[8] === "UTG", actingOrder(t));
+  const p = buildPreflop(t, mk(t, { CO: ["raise", 15], UTG: ["call"] }), "CO");
+  ok("third blind pot 15 + 15 + 1 + 2", p.pot === 33 && p.base === 5, [p.pot, p.base]);
+  ok("the story calls it a third blind", /posts a third blind of \$5/.test(p.story) && !/straddles/.test(p.story), p.story);
+  // a straddle on top of it, from the next seat
+  const u: TableSetup = { ...t, straddles: [{ seat: "UTG+1", amt: 10 }] };
+  ok("straddle over a third blind", actingOrder(u)[0] === "MP" && actingOrder(u).slice(-2).join() === "UTG,UTG+1", actingOrder(u));
+  const q = buildPreflop(u, mk(u, { BTN: ["raise", 30], "UTG+1": ["call"] }), "BTN");
+  ok("pot 30 + 30 + 5 + 1 + 2", q.pot === 68 && q.base === 10 && /straddles to \$10/.test(q.story) && !/again/.test(q.story), [q.pot, q.story]);
+  // a straddle no bigger than the third blind does not count
+  const v: TableSetup = { ...t, straddles: [{ seat: "UTG+1", amt: 5 }] };
+  ok("a straddle has to beat the third blind", buildPreflop(v, mk(v, {}), "BB").lastBlind === "UTG");
+}
+// a button blind the size of the big blind: no change of order, the button just has it in
+{
+  const t: TableSetup = { game: "cash", size: 6, sb: 5, bb: 5, ante: "none", startStack: 500, thirdBlind: { seat: "BTN", amt: 5 } };
+  ok("small third blind keeps the usual order", actingOrder(t).join() === "LJ,HJ,CO,BTN,SB,BB", actingOrder(t).join());
+  const p = buildPreflop(t, mk(t, { HJ: ["raise", 20], BB: ["call"] }), "HJ");
+  ok("the folded button blind stays in the pot: 20 + 20 + 5 + 5", p.pot === 50, p.pot);
+  const q = buildPreflop(t, mk(t, { BTN: ["limp"], SB: ["limp"], BB: ["limp"] }), "BTN");
+  ok("the button completes for nothing more", q.pot === 15 && q.players.find((x) => x.seat === "BTN")!.behind === 495 && q.players.find((x) => x.seat === "BTN")!.role === "completes", [q.pot, q.players.map((x) => x.role)]);
+}
 // a straddle is ignored heads-up and in tournaments; a small one is ignored
 {
   const t: TableSetup = { game: "cash", size: 2, sb: 1, bb: 2, ante: "none", startStack: 200, straddles: [{ seat: "BTN", amt: 4 }] };
@@ -103,5 +135,36 @@ A: folds
   const p = buildPreflop(h.table, h.seats, h.hero);
   ok("pasted: single-raised pot of 44", p.pot === 44 && p.raises === 1, [p.pot, p.raises]);
   ok("pasted: hero is the raiser, straddle called", p.players.map((x) => x.seat).join() === "LJ,CO" && p.players[1].raisedLast, p.players.map((x) => x.seat));
+}
+// a pasted hand with a straddle from the cutoff
+{
+  const hand = `PokerStars Hand #2: Hold'em No Limit ($1/$2)
+Table 'T' Seat #4 is the button
+Seat 1: A ($200 in chips)
+Seat 2: B ($200 in chips)
+Seat 3: C ($200 in chips)
+Seat 4: D ($200 in chips)
+Seat 5: E ($200 in chips)
+Seat 6: F ($200 in chips)
+E: posts small blind $1
+F: posts big blind $2
+C: posts straddle $4
+*** HOLE CARDS ***
+Dealt to D [Ah Kd]
+D: raises $8 to $12
+E: folds
+F: folds
+A: folds
+B: folds
+C: calls $8
+*** FLOP *** [Ks 7d 2c]
+C: checks
+D: bets $15
+C: folds
+`;
+  const h = parseHandHistory(hand);
+  ok("cutoff straddle read as a straddle", h.table.straddles?.length === 1 && h.table.straddles[0].seat === "CO" && !h.notes.some((n) => /straddle/i.test(n)), [h.table.straddles, h.notes]);
+  const p = buildPreflop(h.table, h.seats, h.hero);
+  ok("pasted cutoff straddle: pot 27, one raise", p.pot === 27 && p.raises === 1 && p.players.map((x) => x.seat).join() === "CO,BTN", [p.pot, p.raises, p.players.map((x) => x.seat)]);
 }
 if (failed) { console.log(`${failed} failed`); process.exit(1); } else console.log("all passed");
