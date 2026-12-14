@@ -521,7 +521,11 @@
               <h3 class="font-bold">Who has the stronger range</h3>
               <EquityGraph class="mt-2" :curves="node.curves" :names="players.map((p) => p.name)" />
             </div>
-                <p v-if="!(node.curves && node.curves.some((c) => c.length))" class="hint">Nothing to show about the ranges at this point.</p>
+            <section v-if="node.kind === 'player' && node.actions.some((x) => /^(Bet|Raise|All-in)/.test(x))" class="panel">
+              <h3 class="font-bold">Blockers</h3>
+              <Blockers3 class="mt-2" :actor="players[node.player].name" :names="players.map((p) => p.name)" :hero="node.player" :board="node.board" :actions="node.actions" :labels="node.actions.map((x) => actionText(x))" :freqs="node.action_freqs" :combos="node.combos" :reset-key="which + ':' + history.join(',') + ':' + node.action_freqs.map((f) => f.toFixed(2)).join()" :load="loadAfter" />
+            </section>
+                <p v-if="!(node.curves && node.curves.some((c) => c.length)) && node.kind !== 'player'" class="hint">Nothing to show about the ranges at this point.</p>
               </div>
               <div v-show="sideTab === 'hands'" class="mt-3" data-hands3>
                 <section v-if="node.kind === 'player' && node.combos.length" class="panel">
@@ -565,6 +569,7 @@ import EquityGraph from "./EquityGraph.vue";
 import ChartMode from "./ChartMode.vue";
 import HandTypes from "./HandTypes.vue";
 import HandsTable from "./HandsTable.vue";
+import Blockers3 from "./Blockers3.vue";
 import DiffView from "./DiffView.vue";
 import AdjustQuiz from "./AdjustQuiz.vue";
 import { classify } from "../../guided/handClass";
@@ -1446,6 +1451,8 @@ type NodeLike = api2.NodeView & { other_grids?: { player: number; grid: api2.Cel
 const asNodeApi = (a: typeof api) => ({ studyNode: (w: "base" | "locked", h: number[]) => a.mwNode(w, h, true).then((v) => v as unknown as NodeLike) });
 const nodeApi = asNodeApi(sapi);
 const otherNodeApi = (id: number) => asNodeApi(api.api3For(id));
+/** for the Blockers panel: the decision reached from the one on screen by an action and then the plays after it */
+const loadAfter = (action: number, after: number[]) => sapi.mwNode(which.value, [...history.value, action, ...after], false);
 /** Goes straight to a point of the tree, writing the line of play that leads there. */
 async function jumpTo(h: number[]) {
   const steps: typeof line.value = []; let p = 1;
