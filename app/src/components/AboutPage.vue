@@ -130,7 +130,7 @@
           <p>Three buttons at the left of a result's top bar open pages that work on that result.</p>
           <ul>
             <li><b>Practice</b> deals hands through the solve. You play one seat and the others play as the solve does. Each play gets a grade (Best, Good, Slip, Mistake, Blunder) with what it gave up; a play the solve itself makes at least 5% of the time counts as right. The <i>Practice</i> page in the top bar also has drills on the solved preflop charts.</li>
-            <li><b>Difference</b> puts one decision from two solves side by side: this result with and without its locks, or this result and another one that is open. It shows how the whole range moved and which hands changed most.</li>
+            <li><b>Difference</b> puts one decision from two solves side by side: this result with and without its locks, or this result and another one that is open. It shows how the whole range moved and which hands changed most. On two-player results, <i>Why they differ</i> lists what is measurably different between the two spots (the other player's replies, whose range is stronger, the money behind, the board) and what usually follows from each.</li>
             <li><b>Adjust</b> is a quiz on a result that has a lock or a habit: against this player, should your range fold (or bet, or call) more or less often here?</li>
           </ul>
           <p>Esc, or <i>Back to the result</i>, returns from any of them.</p>

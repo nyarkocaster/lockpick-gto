@@ -107,7 +107,37 @@
       </section>
 
       <!-- 3. how to read it, and the hands that move most -->
-      <section class="flex gap-2" :class="narrow ? 'col-span-2 flex-row items-start' : 'flex-col min-h-0 overflow-y-auto'">
+      <section class="flex gap-2" :class="narrow ? 'col-span-2 flex-row items-start flex-wrap' : 'flex-col min-h-0 overflow-y-auto'">
+        <!-- why the two differ: measured differences between the two spots, each with what usually follows from it -->
+        <div v-if="why || whyBusy" class="d-panel" :class="narrow ? 'basis-full' : ''" data-why>
+          <div class="flex items-baseline justify-between gap-2"><h2 class="d-title">Why they differ</h2><span class="text-xs text-muted">“here”: this solve · “there”: the other</span></div>
+          <p v-if="!why" class="text-sm text-muted mt-1">Measuring the two spots…</p>
+          <template v-else>
+            <p v-for="(c, k) in why.changed" :key="'c' + k" class="text-sm" :class="k ? '' : 'mt-1'" data-why-changed>{{ c }}</p>
+            <template v-if="why.reasons.length">
+              <h3 class="mt-2.5 text-xs font-bold uppercase tracking-wide text-muted">What is different between the two spots</h3>
+              <ol class="mt-1 space-y-2">
+                <li v-for="r in why.reasons" :key="r.id + r.fact" class="d-step" data-why-reason>
+                  <span class="d-num">{{ why.reasons.indexOf(r) + 1 }}</span>
+                  <span class="text-[13px] leading-snug">
+                    <b>{{ r.fact }}</b>
+                    <span class="block text-muted">{{ r.follows }}</span>
+                    <span v-if="r.fits" class="d-fit" :class="r.fits === 'fits' ? 'd-fit-yes' : 'd-fit-no'">{{ r.fits === "fits" ? "The change in play goes this way" : "The change in play goes the other way, so something else outweighs this" }}</span>
+                  </span>
+                </li>
+              </ol>
+            </template>
+            <p v-else-if="!why.quiet" class="mt-2 text-sm text-muted" data-why-none>Nothing measured here differs by much: the ranges, the board, the money behind and the other player's replies are all close. The change is likely a near-tie tipping from one play to the other; check what each solve says the plays are worth.</p>
+            <template v-if="why.hands.length">
+              <h3 class="mt-2.5 text-xs font-bold uppercase tracking-wide text-muted">Which hands the change comes from</h3>
+              <ul class="mt-1 text-[13px] tabular-nums" data-why-hands>
+                <li v-for="h in why.hands" :key="h.name" class="flex justify-between gap-2 border-t border-rule py-0.5 first:border-t-0"><span>{{ h.name }} <span class="text-muted">({{ pc(h.share) }} of the range)</span></span><span>{{ h.what }} {{ pc(h.a) }} → <b :class="tone(h.b - h.a)">{{ pc(h.b) }}</b></span></li>
+              </ul>
+              <p v-if="why.from" class="mt-1 text-[13px]">{{ why.from }}</p>
+            </template>
+            <p class="explain mt-2 text-xs text-muted">Each line is a measured difference and what usually follows from it, biggest first. A solve balances every hand against every other at once, so these are the forces at work, not a proof that one of them caused the change.</p>
+          </template>
+        </div>
         <div v-if="!introGone" class="d-panel explain" :class="narrow ? 'flex-1' : ''" data-walk>
           <div class="flex items-start gap-3">
             <h2 class="d-title">How to read this</h2>
@@ -117,7 +147,7 @@
             <li class="d-step"><span class="d-num">1</span><span><b>Two solves, one decision.</b> “This solve” is the result you came from. “The other” is what you picked at the top. Both are at the same point in the hand.</span></li>
             <li class="d-step"><span class="d-num">2</span><span><b>Start with the two bars.</b> They show how the whole range splits its plays in each solve. The table under them gives the change in points, and what the spot is worth to the player.</span></li>
             <li class="d-step"><span class="d-num">3</span><span><b>Then the chart.</b> Green squares do the chosen play more in the other solve, red ones less. That tells you which hands the change comes from.</span></li>
-            <li class="d-step"><span class="d-num">4</span><span><b>Ask why.</b> If strong hands move, the change is about value. If weak hands move, it is about bluffs. If the middle moves, it is about protection or pot control.</span></li>
+            <li class="d-step"><span class="d-num">4</span><span><b>Ask why.</b> “Why they differ” lists what is measurably different between the two spots and what usually follows from each. If strong hands move, the change is about value. If weak hands move, it is about bluffs. If the middle moves, it is about protection or pot control.</span></li>
             <li v-if="canBeside" class="d-step"><span class="d-num">5</span><span><b>Walk the hand.</b> “Show the result beside” keeps the result open next to this page; every step you take there is compared here.</span></li>
           </ol>
           <p class="mt-2 text-xs text-muted">Pro mode hides this box.</p>
@@ -150,6 +180,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import * as api from "../../guided/api";
 import { actionColors } from "../../guided/coach";
+import { explain, type Why, type WhyPlay, type WhySide } from "../../guided/why";
 
 const props = defineProps<{
   /** this result's own functions: reads a decision of either of its solves */
@@ -289,10 +320,27 @@ async function sameLine(theirs: NodeApi, which: "base" | "locked"): Promise<{ hi
   return { history: out, notes };
 }
 
+// "Why they differ": each decision as the measures the explanation needs. The reply to a play is read from the next
+// decision of that solve, so a few more decisions are loaded after the two on screen.
+const why = ref<Why | null>(null); const whyBusy = ref(false);
+async function sideOf(v: api.NodeView, src: NodeApi, which: "base" | "locked", history: number[]): Promise<WhySide> {
+  const plays: WhyPlay[] = [];
+  for (let i = 0; i < v.actions.length; i++) {
+    const kind = groupOf(v.actions[i]); const p: WhyPlay = { label: v.actions[i], kind: kind === "raise" ? "aggressive" : kind === "call" ? "passive" : "fold", allIn: /^All-in/.test(v.actions[i]), size: kind === "raise" && v.pot > 0 ? v.action_amounts[i] / v.pot : 0, freq: v.action_freqs[i] };
+    if (kind !== "fold") {
+      const next = await src.studyNode(which, [...history, i]).catch(() => null);
+      if (next && next.kind === "player" && next.player !== v.player) p.reply = { player: next.player, fold: total(next, "fold"), passive: total(next, "call"), aggressive: total(next, "raise") };
+    }
+    plays.push(p);
+  }
+  const bets = v.bets ?? [0, 0]; const top = Math.max(bets[0], bets[1]);
+  return { pot: v.pot, board: v.board, player: v.player, names: props.names, behind: Math.max(0, (v.stack ?? 0) - bets[v.player]), toCall: Math.max(0, top - bets[v.player]), plays,
+    own: { player: v.player, combos: v.combos }, others: v.other_grid ? [{ player: 1 - v.player, cells: v.other_grid }] : [], equity: v.equity, ev: v.ev };
+}
 let run = 0;
 async function load() {
   const mine = ++run;
-  error.value = ""; approx.value = [];
+  error.value = ""; approx.value = []; why.value = null; whyBusy.value = false;
   if (!pick.value) { here.value = null; there.value = null; return; }
   busy.value = true;
   try {
@@ -306,6 +354,15 @@ async function load() {
     if (mine !== run) return;
     if (b.kind !== "player" || b.player !== a.player) throw new Error("In the other solve this line does not lead to the same player's decision.");
     here.value = a; there.value = b; approx.value = line.notes;
+    // the explanation is built for two players so far; the measures themselves take more
+    if (props.names.length === 2 && a.board.length >= 3) {
+      whyBusy.value = true; busy.value = false;
+      try {
+        const sa = await sideOf(a, props.api, props.which, props.history), sb = await sideOf(b, theirs, which, line.history);
+        if (mine === run) why.value = explain(sa, sb, { lockedName: own ? props.lockedName : "" });
+      } catch { /* the comparison still stands without it */ }
+      if (mine === run) whyBusy.value = false;
+    }
   } catch (e) { if (mine === run) { here.value = null; there.value = null; error.value = String((e as Error).message ?? e).replace(/^Error: /, ""); } }
   if (mine === run) busy.value = false;
 }
@@ -332,6 +389,9 @@ onMounted(() => { pick.value = choices.value[0]?.key ?? ""; });
 .d-down { color: #d0523f; font-weight: 700; }
 .d-num { @apply inline-flex items-center justify-center shrink-0 w-5 h-5 rounded-full bg-felt text-onfelt text-xs font-bold; }
 .d-step { @apply flex gap-2; }
+.d-fit { @apply block mt-0.5 text-xs font-bold; }
+.d-fit-yes { color: #2e9e6a; }
+.d-fit-no { color: #d0523f; }
 .d-way { @apply flex gap-2.5 rounded-lg border border-rule p-3 text-sm; }
 .d-way p { @apply mt-1 text-muted; }
 .d-mover { @apply w-full flex items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-paper; }
