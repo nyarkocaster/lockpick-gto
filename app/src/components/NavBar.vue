@@ -27,7 +27,7 @@
           <span v-if="store.proMode" class="ml-2 text-[10px] font-bold tracking-wide px-1.5 py-0.5" style="background: #c9a13d; color: #1e1d1b">PRO</span>
         </button>
         <a
-          href="https://github.com/nyarkocaster/pontiac-solver"
+          href="https://github.com/nyarkocaster/lockpick-gto"
           class="flex px-3 h-full items-center font-semibold hover:bg-slate-700" title="The project on GitHub"
           target="_blank"
         >

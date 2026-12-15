@@ -8,14 +8,14 @@ For running the solver with nobody at the keyboard: a JSON spot file goes in, a 
 - **Install** (no clone needed):
 
   ```
-  pip install "git+https://github.com/nyarkocaster/pontiac-solver"
+  pip install "git+https://github.com/nyarkocaster/lockpick-gto"
   python -m pontiac selftest          # about ten seconds; add --full for three players and prize money
   ```
 
   `selftest` solves a river spot and compares it with a stored answer, saves and queries it, and checks push/fold and prize-money values. It prints JSON with `"ok": true` when the solver is working on this machine. From Python: `pontiac.selftest()`.
 - **What gets installed:** a small Python package, `pontiac`, with a prebuilt solver program for Linux x86-64 (3 MB, no dependencies beyond glibc), the sample spots (`pontiac.examples()`, `pontiac.example("hu_sng_flop_20bb")` returns one as a dict to edit) and this guide (`pontiac.guide()`). On Windows or a Mac, download the command-line program for your machine from the project's Releases page and set the environment variable `PONTIAC_BIN` to its path; with Rust installed and a clone of the repository, the package builds it instead.
 - **Working on the code:** clone the repository, then `pip install -e ".[test]" && pytest` (30 tests, about two minutes).
-- **Where the code lives:** `github.com/nyarkocaster/pontiac-solver` (public). Saved solves (`*.pontiac`) are large and are git-ignored.
+- **Where the code lives:** `github.com/nyarkocaster/lockpick-gto` (public). Saved solves (`*.pontiac`) are large and are git-ignored.
 - **How far to trust it** (details in the project notes for 2026-11-20): on a heads-up flop spot, range EVs matched GTO Wizard to the third decimal and responses to a bet within one or two points, with and without a node lock and with prize money; three-handed all-in-or-fold with prize money matched within about one point on all six decisions. Three players after the flop has only internal checks (a full count of showdowns, and agreement between the two engines when one player has folded). Preflop beyond all-in-or-fold is an estimate, not a solution.
 
 ## 2. Headless interface

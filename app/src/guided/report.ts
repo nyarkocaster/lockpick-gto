@@ -9,7 +9,7 @@ export const DISCORD = "https://discord.gg/Fy643GuCgU";
 /** where reports go, the usual place first */
 export const REPORT_PLACES: { id: string; name: string; url: string; how: string }[] = [
   { id: "discord", name: "the Lockpick Discord", url: DISCORD, how: "Paste the report as a new post in the bug-reports channel." },
-  { id: "github", name: "GitHub Issues", url: "https://github.com/nyarkocaster/pontiac-solver/issues/new", how: "Needs a free GitHub account. Paste the report into the box and add a title." },
+  { id: "github", name: "GitHub Issues", url: "https://github.com/nyarkocaster/lockpick-gto/issues/new", how: "Needs a free GitHub account. Paste the report into the box and add a title." },
 ];
 export const reportOpen = ref(false);
 

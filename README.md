@@ -9,7 +9,7 @@ A free, open-source no-limit hold'em postflop solver with node locking, built fo
 
 ## Download
 
-Ready-made builds for Windows, macOS and Linux are on the [Releases page](https://github.com/nyarkocaster/pontiac-solver/releases): the desktop app, and the command-line program on its own.
+Ready-made builds for Windows, macOS and Linux are on the [Releases page](https://github.com/nyarkocaster/lockpick-gto/releases): the desktop app, and the command-line program on its own.
 
 - **Windows:** run the installer (`.msi` or `-setup.exe`). Windows may warn that the publisher is unknown: choose "More info", then "Run anyway".
 - **macOS:** open the `.dmg` and drag the app to Applications. The app is not signed with an Apple developer certificate, so the first time, right-click the app and choose Open, or allow it under System Settings, Privacy & Security.
@@ -18,7 +18,7 @@ Ready-made builds for Windows, macOS and Linux are on the [Releases page](https:
 ## Quick start, headless
 
 ```
-pip install "git+https://github.com/nyarkocaster/pontiac-solver"
+pip install "git+https://github.com/nyarkocaster/lockpick-gto"
 python -m pontiac selftest
 ```
 

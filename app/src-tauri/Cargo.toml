@@ -4,7 +4,7 @@ version = "0.15.0"
 description = "Pontiac Solver: free no-limit hold'em solver with node locking"
 authors = ["Wataru Inariba"]
 license = "AGPL-3.0-or-later"
-repository = "https://github.com/nyarkocaster/pontiac-solver"
+repository = "https://github.com/nyarkocaster/lockpick-gto"
 edition = "2021"
 rust-version = "1.65"
 

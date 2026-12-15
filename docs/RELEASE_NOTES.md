@@ -276,4 +276,4 @@ The first public release with ready-made downloads. Free and open source (AGPL-3
 - Practice from a reviewed decision, the difference view and plays before the flop in hand review are for two players. The leak finder's "before the flop" rows have been type-checked and not yet run on a real session.
 - Three-player solves on Apple-chip Macs run without the fast showdown code written for Intel and AMD chips, so they are slower there.
 
-Problems and suggestions: https://github.com/nyarkocaster/pontiac-solver/issues
+Problems and suggestions: https://github.com/nyarkocaster/lockpick-gto/issues
