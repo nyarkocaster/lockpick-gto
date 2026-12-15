@@ -74,7 +74,7 @@ const props = withDefaults(defineProps<{ start: string; steps: Step[]; now: stri
 // the five places of the board: one row, or the flop above the turn and river
 const boardRows = computed(() => { const five: (string | null)[] = [0, 1, 2, 3, 4].map((i) => props.board?.[i] ?? null); return props.compact ? [five.slice(0, 3), five.slice(3)] : [five]; });
 // Seats by their usual short names, so a folded street can say who did what in little room.
-const POS: Record<string, string> = { "big blind": "BB", "small blind": "SB", button: "BTN", cutoff: "CO", hijack: "HJ", lojack: "LJ", "under the gun": "UTG", "middle position": "MP" };
+const POS: Record<string, string> = { "big blind": "BB", "small blind": "SB", button: "BTN", cutoff: "CO", hijack: "HJ", lojack: "LJ", "under the gun": "UTG", "under the gun +1": "UTG+1", "middle position": "MP" };
 const seat = (who: string) => { const m = /^You \((.*)\)$/.exec(who.trim()); const name = (m ? m[1] : who).trim(); return { pos: POS[name.toLowerCase()] ?? name, you: !!m || /^you$/i.test(name) }; };
 interface Row { pos: string; you: boolean; text: string }
 /** One row a player, in the order they first acted, with everything that player did on the street. */
@@ -84,13 +84,14 @@ function byPlayer(acts: { who: string; text: string }[]): Row[] {
   return rows;
 }
 // "Button raises to 2 bb. Big blind calls." -> BTN raise 2 bb / BB call. Anything it cannot read is shown as written.
-const VERB: Record<string, string> = { "re-raises to": "re-raise", "raises to": "raise", raises: "raise", calls: "call", limps: "limp", checks: "check", folds: "fold", bets: "bet", completes: "complete", shoves: "all-in" };
+const VERB: Record<string, string> = { "straddles again to": "straddle", "straddles to": "straddle", "posts a third blind of": "third blind", "re-raises to": "re-raise", "raises to": "raise", raises: "raise", calls: "call", limps: "limp", checks: "check", folds: "fold", bets: "bet", completes: "complete", shoves: "all-in" };
 const preRows = computed<Row[] | null>(() => {
   const acts: { who: string; text: string }[] = [];
   for (const part of (props.pre ?? "").split(/\.(?:\s+|$)/).filter(Boolean)) {
-    const m = /^(.+?) (re-raises to|raises to|raises|calls|limps|checks|folds|bets|completes|shoves)\b ?(.*)$/i.exec(part.trim());
+    const m = /^(.+?) (straddles again to|straddles to|posts a third blind of|re-raises to|raises to|raises|calls|limps|checks|folds|bets|completes|shoves)\b ?(.*)$/i.exec(part.trim());
     if (!m) return null;
-    acts.push({ who: m[1], text: `${VERB[m[2].toLowerCase()]}${m[3] ? " " + m[3] : ""}` });
+    const rest = m[3] === "the straddle" ? "" : m[3];
+    acts.push({ who: m[1], text: `${VERB[m[2].toLowerCase()]}${rest ? " " + rest : ""}` });
   }
   return acts.length ? byPlayer(acts) : null;
 });
