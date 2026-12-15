@@ -138,7 +138,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: pontiac-${{ matrix.name }}
+          name: lockpick-gto-${{ matrix.name }}
           path: out/*
           if-no-files-found: error
 
