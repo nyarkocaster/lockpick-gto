@@ -109,18 +109,18 @@
                     <button class="chip" :class="painting ? '!border-ink !text-ink font-bold' : ''" :aria-pressed="painting" title="Pick squares by hand: click or drag across the chart to add them to a group, start on a picked square to take squares out. The group can then be given a node lock." @click="painting = !painting">{{ painting ? "Picking squares" : "Pick squares" }}<template v-if="pickedCells.size"> · {{ pickedCells.size }}</template></button>
                     <button v-if="pickedCells.size" class="text-xs underline text-accent font-bold" @click="pickedCells = new Set()">Clear</button>
                     <span class="font-bold" title="Copy as range text, to paste into another tool">Copy range:</span>
-                    <button class="chip" title="Every hand this player still holds here, with how much of each is left" @click="copyRange(-1)">all hands here</button>
+                    <button class="chip" title="Every hand this player still holds here, with how much of each is left" @click="copyRange(-1)">All hands here</button>
                     <button v-for="(a, i) in node.actions" :key="i" class="chip" :title="`The hands that ${shortAction(i).toLowerCase()} here, each with how often`" @click="copyRange(i)"><span class="inline-block w-2 h-2 rounded-sm mr-1" :style="{ background: colors[i] }"></span>{{ shortAction(i) }}</button>
                     <span class="font-bold ml-2" title="A picture of this chart">Picture:</span>
-                    <button class="chip" title="Copy the chart as a picture, to paste into a chat or a document" @click="chartPicture('copy')">copy</button>
-                    <button class="chip" title="Save the chart as a PNG file" @click="chartPicture('save')">save</button>
+                    <button class="chip" title="Copy the chart as a picture, to paste into a chat or a document" @click="chartPicture('copy')">Copy</button>
+                    <button class="chip" title="Save the chart as a PNG file" @click="chartPicture('save')">Save</button>
                     <span v-if="rangeCopied" class="text-accent font-bold" role="status">{{ rangeCopied }}</span>
                   </div>
                 </div>
                 <details v-if="otherGrid" class="mt-2 rounded-lg border border-rule px-3 py-1" :open="otherOn" @toggle="setOther(($event.target as HTMLDetailsElement).open)">
                   <summary class="cursor-pointer font-bold text-sm">What {{ node.player === 0 ? built.ipName : built.oopName }} holds here</summary>
                   <div v-if="otherOn" class="mt-2 max-w-sm">
-                    <HandGrid :grid="otherGrid" :colors="['#8792a8']" :selected="null" :mode="chartMode" :fmt-ev="fmt" />
+                    <HandGrid :grid="otherGrid" :colors="['#9a958a']" :selected="null" :mode="chartMode" :fmt-ev="fmt" />
                     <p class="hint fact mt-1.5">The other player's range at this point: {{ Math.round(otherCombos) }} hands, winning {{ Math.round(node.equity[1 - node.player] * 100) }}% against the range above. The fill height is how much of each hand is left; the chart buttons above switch both charts.</p>
                   </div>
                 </details>
@@ -738,11 +738,13 @@ async function previewCustom(p: Custom2): Promise<{ text: string; problem: strin
   try {
     const [mb] = await sapi.studyMemory(sp);
     const need = p.profile ? mb * 2 : mb;
-    const size = (x: number) => (x >= 1024 ? (x / 1024).toFixed(1) + " GB" : x.toFixed(0) + " MB");
+    const size = (x: number) => (x >= 1024 ? (x / 1024).toFixed(1) + " GB" : x < 1 ? "under 1 MB" : x.toFixed(0) + " MB");
+    const cards = p.board.length >= 5 ? "A river spot, with no cards to come" : p.board.length === 4 ? "Every river card" : "Every turn and river card";
+    const about = need < 1 ? "Under 1 MB" : `About ${size(need)}`;
     const free = freeMb.value;
     const how = fit(mb, free);
     const problem = how === "no" ? noFitText(mb) : "";
-    return { text: `Every turn and river card. About ${size(need)} of memory${free ? `, ${size(free)} free` : ""}. Usually seconds to a few minutes${p.profile ? ", twice over for the habit" : ""}.`, problem, slow: how === "slow" ? slowText(mb, free) : "", mb: need };
+    return { text: `${cards}. ${about} of memory${free ? `, ${size(free)} free` : ""}. Usually ${p.board.length >= 5 ? "a second or two" : p.board.length === 4 ? "seconds" : "seconds to a few minutes"}${p.profile ? ", twice over for the habit" : ""}.`, problem, slow: how === "slow" ? slowText(mb, free) : "", mb: need };
   } catch (e) { return { text: "", problem: String((e as Error).message ?? e) }; }
 }
 /** Takes a spot from the spot builder and solves it. Resolves when the solve is over. */
@@ -1512,10 +1514,10 @@ const actionLabel = (i: number) => {
 const shortAction = (i: number) => {
   const v = node.value!;
   const a = v.actions[i];
-  if (a.startsWith("Bet")) return `bet ${Math.round((v.action_amounts[i] / v.pot) * 100)}%`;
-  if (a.startsWith("Raise")) return "raise";
-  if (a.startsWith("All-in")) return "all-in";
-  return a.toLowerCase();
+  if (a.startsWith("Bet")) return `Bet ${Math.round((v.action_amounts[i] / v.pot) * 100)}%`;
+  if (a.startsWith("Raise")) return "Raise";
+  if (a.startsWith("All-in")) return "All-in";
+  return a;
 };
 const notes = computed(() => (node.value ? describeNode(node.value, actorName.value, fmt) : []));
 const compareNotes = computed(() => {

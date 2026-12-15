@@ -70,23 +70,28 @@
                 <button class="chip" :class="painting ? '!border-ink !text-ink font-bold' : ''" :aria-pressed="painting" title="Pick squares by hand: click or drag across the chart to add them to a group, start on a picked square to take squares out. The group can then be given a node lock." @click="painting = !painting">{{ painting ? "Picking squares" : "Pick squares" }}<template v-if="pickedCells.size"> · {{ pickedCells.size }}</template></button>
                     <button v-if="pickedCells.size" class="text-xs underline text-accent font-bold" @click="pickedCells = new Set()">Clear</button>
                     <span class="font-bold">Copy range:</span>
-                <button class="chip" title="Every hand this player still holds here, with how much of each is left" @click="copyRange(-1)">all hands here</button>
+                <button class="chip" title="Every hand this player still holds here, with how much of each is left" @click="copyRange(-1)">All hands here</button>
                 <button v-for="(a, i) in node.actions" :key="i" class="chip" :title="`The hands that take this action here, each with how often`" @click="copyRange(i)"><span class="inline-block w-2 h-2 rounded-sm mr-1" :style="{ background: colors[i] }"></span>{{ actionText(a) }}</button>
                 <span class="font-bold ml-2">Picture:</span>
-                <button class="chip" title="Copy the chart as a picture, to paste into a chat or a document" @click="chartPicture('copy')">copy</button>
-                <button class="chip" title="Save the chart as a PNG file" @click="chartPicture('save')">save</button>
+                <button class="chip" title="Copy the chart as a picture, to paste into a chat or a document" @click="chartPicture('copy')">Copy</button>
+                <button class="chip" title="Save the chart as a PNG file" @click="chartPicture('save')">Save</button>
                 <span v-if="copied" class="text-accent font-bold" role="status">{{ copied }}</span>
               </div>
               <p v-if="typeOn" class="hint fact mt-2">{{ typeText }} <button class="underline text-accent font-bold" @click="typePick = {}">Show all hands</button></p>
                 <details v-if="otherGrids.length" class="mt-2 rounded-lg border border-rule px-3 py-1" :open="otherOn" data-others3 @toggle="setOther(($event.target as HTMLDetailsElement).open)">
                   <summary class="cursor-pointer font-bold text-sm">What {{ otherGrids.map((o) => players[o.player].name).join(" and ") }} hold{{ otherGrids.length === 1 && !/^You\b/.test(players[otherGrids[0].player].name) ? "s" : "" }} here</summary>
-                  <div v-if="otherOn" class="mt-2 grid gap-3" :class="otherGrids.length > 1 ? 'grid-cols-2' : 'max-w-sm'">
-                    <div v-for="o in otherGrids" :key="o.player" data-other>
-                      <div class="text-xs font-bold mb-1">{{ players[o.player].name }} <span class="font-normal text-muted">· {{ Math.round(o.hands) }} hands · wins {{ pct(node.equity[o.player]) }}</span></div>
-                      <HandGrid :grid="o.grid" :colors="['#8792a8']" :selected="null" :mode="node.has_ev ? chartMode : chartMode === 'ev' ? 'strategy' : chartMode" :fmt-ev="money" />
+                  <!-- one chart at a time, at a size that can be read in a narrow column; a switch picks whose -->
+                  <div v-if="otherOn && otherShown" class="mt-2 max-w-sm">
+                    <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                      <div v-if="otherGrids.length > 1" class="seg" role="group" aria-label="Whose range to show">
+                        <button v-for="o in otherGrids" :key="o.player" :class="otherShown.player === o.player ? 'seg-on' : ''" :aria-pressed="otherShown.player === o.player" data-other-pick @click="otherPick = o.player">{{ players[o.player].name }}</button>
+                      </div>
+                      <b v-else class="text-xs">{{ players[otherShown.player].name }}</b>
+                      <span class="text-xs text-muted">{{ Math.round(otherShown.hands) }} hands · wins {{ pct(node.equity[otherShown.player]) }}</span>
                     </div>
+                    <div data-other><HandGrid :grid="otherShown.grid" :colors="['#9a958a']" :selected="null" :mode="node.has_ev ? chartMode : chartMode === 'ev' ? 'strategy' : chartMode" :fmt-ev="money" /></div>
                   </div>
-                  <p v-if="otherOn" class="hint fact mt-1.5">The range each other player still in the hand has at this point. The fill height is how much of each hand is left; the chart buttons above switch these charts too.</p>
+                  <p v-if="otherOn" class="hint fact mt-1.5">The range another player still in the hand has at this point. The fill height is how much of each hand is left; the chart buttons above switch this chart too.</p>
                 </details>
                 </div>
               </template>
@@ -1258,6 +1263,8 @@ const otherOn = ref(false);
 try { otherOn.value = localStorage.getItem("pontiac.other") === "on"; } catch { /* no storage */ }
 function setOther(open: boolean) { if (open === otherOn.value) return; otherOn.value = open; try { localStorage.setItem("pontiac.other", open ? "on" : "off"); } catch { /* not remembered */ } }
 const otherGrids = computed(() => (node.value?.kind === "player" ? (node.value.other_grids ?? []).filter((o) => o.grid.length === 169).map((o) => ({ player: o.player, hands: o.grid.reduce((a, c) => a + c.weight, 0), grid: o.grid.map((c) => ({ ...c, freqs: c.weight > 0 ? [1] : [] })) })) : []));
+const otherPick = ref(-1);
+const otherShown = computed(() => otherGrids.value.find((o) => o.player === otherPick.value) ?? otherGrids.value[0] ?? null);
 const typePick = ref<Record<string, "show" | "hide">>({});
 const typeOn = computed(() => Object.keys(typePick.value).length > 0);
 const typeText = computed(() => {

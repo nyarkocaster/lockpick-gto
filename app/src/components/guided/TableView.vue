@@ -6,7 +6,7 @@
     <!-- middle: board and pot -->
     <div class="absolute inset-0 flex flex-col items-center justify-center gap-1.5">
       <div class="flex gap-1">
-        <PlayingCard v-for="i in 5" :key="i" size="sm" :card="board[i - 1] ?? ''" :class="board[i - 1] ? '' : 'opacity-25'" />
+        <PlayingCard v-for="i in 5" :key="i" size="sm" :card="showBoard(board)[i - 1] ?? ''" :class="board[i - 1] ? '' : 'opacity-25'" />
       </div>
       <div class="text-sm font-bold text-white bg-black/35 rounded-full px-3 py-0.5 tabular-nums">Pot {{ fmt(pot) }}</div>
     </div>
@@ -30,6 +30,7 @@
 </template>
 
 <script setup lang="ts">
+import { showBoard } from "../../guided/data";
 import { computed } from "vue";
 import PlayingCard from "./PlayingCard.vue";
 

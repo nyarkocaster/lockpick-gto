@@ -1,6 +1,6 @@
 <template>
   <div class="h-full overflow-hidden bg-paper text-ink font-body">
-    <div class="h-full mx-auto px-6 pt-4 pb-3 flex flex-col" :class="tab === 'packs' ? 'max-w-[84rem]' : 'max-w-4xl'">
+    <div class="h-full mx-auto px-6 pt-4 pb-3 flex flex-col max-w-[1560px]"><div class="h-full min-h-0 flex flex-col" :class="tab === 'packs' ? 'max-w-[84rem]' : 'max-w-4xl'">
       <div class="flex items-end gap-6">
         <h1 class="font-display font-extrabold text-2xl">Library</h1>
         <div class="seg mb-0.5" role="tablist">
@@ -106,6 +106,7 @@
           </section>
         </div>
       </template>
+    </div>
     </div>
   </div>
 </template>

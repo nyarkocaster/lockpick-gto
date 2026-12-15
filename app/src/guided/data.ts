@@ -248,6 +248,12 @@ export const SUIT_CHARS = "cdhs";
 export const SUIT_SYMBOL: Record<string, string> = { c: "♣", d: "♦", h: "♥", s: "♠" };
 export const SUIT_COLOR: Record<string, string> = { c: "suit-c", d: "suit-d", h: "suit-h", s: "text-ink" };
 export const cardStr = (id: number) => RANK_CHARS[id >> 2] + SUIT_CHARS[id & 3];
+/** A board for drawing: the flop from its highest card down (spades, hearts, diamonds, clubs within a rank), then the
+ *  turn and river as dealt. Engines hand boards back in their own order; every drawing of a board uses this one. */
+export function showBoard(board: string[]): string[] {
+  const key = (c: string) => RANK_CHARS.indexOf(c[0]) * 4 + "cdhs".indexOf(c[1]);
+  return [...board.slice(0, 3).sort((a, b) => key(b) - key(a)), ...board.slice(3)];
+}
 
 export const TEXTURES: { id: string; label: string; test: (c: number[]) => boolean }[] = [
   { id: "any", label: "Any random flop", test: () => true },

@@ -9,7 +9,7 @@
           <button class="brand" title="Lockpick GTO" tabindex="-1" @pointerenter="playBrand" @click="playBrand">
             <span ref="brandBox" class="fx"><LogoMark ref="logo" data-grain-skip /><span class="chrome-text text-lg font-display font-extrabold tracking-tight">Lockpick</span><span class="gto">GTO</span></span>
           </button>
-          <span class="pl-2 font-semibold text-gray-400">beta</span>
+          <span class="gto beta">BETA</span>
         </div>
         <!-- the slot is always there, so the page buttons do not move when a solve starts -->
         <div class="solve-slot">
@@ -28,7 +28,7 @@
         </button>
         <a
           href="https://github.com/nyarkocaster/lockpick-gto"
-          class="flex px-3 h-full items-center font-semibold hover:bg-slate-700" title="The project on GitHub"
+          class="flex px-3 h-full items-center font-semibold hover:bg-white/10" title="The project on GitHub"
           target="_blank"
         >
           <img
@@ -111,8 +111,12 @@ watch(() => activity.busy || !!activity.solve, (on) => document.documentElement.
 /* a fixed width at each window size: the figures change inside it and nothing around it moves */
 .solve-slot { @apply w-[5.25rem] xl:w-[9.5rem] 2xl:w-[17rem] shrink-0; }
 .solve-pill { @apply flex items-center gap-2 px-2.5 h-7 w-full rounded-full text-sm font-semibold text-white bg-white/10 border border-white/20 hover:bg-white/20 whitespace-nowrap overflow-hidden; }
-.brand { @apply inline-flex items-center align-middle cursor-default; }
-.gto { @apply ml-1 text-[10px] font-bold; letter-spacing: 0.14em; color: #c9a13d; transform: translateY(3px); }
+.brand { @apply inline-flex items-baseline align-baseline cursor-default; }
+.brand .fx { @apply inline-flex items-baseline; }
+.brand :deep(.logomark) { align-self: center; margin-right: 0.4rem; }
+/* the two small words sit on the name's own baseline, in the same letters */
+.gto { @apply ml-1.5 text-[10px] font-bold; letter-spacing: 0.14em; color: #c9a13d; }
+.beta { color: rgb(160 156 146); }
 .tab { --bar: rgb(30 29 27); @apply relative flex items-center h-full px-2.5 xl:px-3 whitespace-nowrap; color: #cfcbc0; }
 .tab:hover, .tab.nav-on { color: #f4f1e8; }
 .lb { @apply font-semibold text-[15px]; }

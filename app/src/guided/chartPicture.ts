@@ -13,13 +13,17 @@ export function drawChart(p: ChartPicture): HTMLCanvasElement {
   const W = side + 2 * pad, H = head + side + pad;
   const cv = document.createElement("canvas"); cv.width = W * S; cv.height = H * S;
   const g = cv.getContext("2d")!; g.scale(S, S);
-  const ink = p.dark ? "#EEE9EB" : "#1B1417", muted = p.dark ? "#A89FA5" : "#6B6268", paper = p.dark ? "#110F12" : "#FAF7F8", empty = p.dark ? "#1D1A1E" : "#EFEAEC";
+  // the page's own ink, paper and lettering, so a shared chart looks like the program it came from
+  const ink = p.dark ? "#E2DED3" : "#262522", muted = p.dark ? "#A09C92" : "#5D5A54", paper = p.dark ? "#1B1A18" : "#DCD9D0", empty = p.dark ? "#252421" : "#E7E4DC";
+  const HEAD = '"Literata", Georgia, serif', TEXT = '"Source Serif 4", Georgia, serif';
   g.fillStyle = paper; g.fillRect(0, 0, W, H);
-  g.fillStyle = ink; g.font = "800 17px system-ui, sans-serif"; g.textBaseline = "top";
-  g.fillText(clip(g, p.title, side), pad, 12);
-  g.fillStyle = muted; g.font = "13px system-ui, sans-serif"; g.fillText(clip(g, p.sub, side), pad, 34);
+  g.fillStyle = ink; g.font = `800 17px ${HEAD}`; g.textBaseline = "top";
+  // the program's name, small, at the right of the title line
+  g.save(); g.font = `700 10px ${TEXT}`; g.textAlign = "right"; g.fillStyle = "#A67C1F"; g.fillText("LOCKPICK GTO", pad + side, 16); const mark = g.measureText("LOCKPICK GTO").width + 14; g.restore();
+  g.fillText(clip(g, p.title, side - mark), pad, 12);
+  g.fillStyle = muted; g.font = `13px ${TEXT}`; g.fillText(clip(g, p.sub, side), pad, 34);
   // colour key with each action's share of the whole range
-  let x = pad; g.font = "600 12px system-ui, sans-serif";
+  let x = pad; g.font = `600 12px ${TEXT}`;
   p.actions.forEach((a, i) => {
     const label = `${a} ${Math.round((p.freqs[i] ?? 0) * 100)}%`;
     const w = g.measureText(label).width + 22;
@@ -37,8 +41,8 @@ export function drawChart(p: ChartPicture): HTMLCanvasElement {
       const h = Math.max(2, cell * left); let bx = cx;
       c.freqs.forEach((f, a) => { const w = cell * f; if (w <= 0) return; g.fillStyle = p.colors[a]; g.fillRect(bx, cy + cell - h, w, h); bx += w; });
     }
-    g.font = "700 12px system-ui, sans-serif";
-    if (left > 0) { g.lineWidth = 3; g.strokeStyle = "rgba(255,255,255,0.85)"; g.strokeText(name(i), cx + cell / 2, cy + cell / 2); g.fillStyle = "#1B1417"; }
+    g.font = `700 12px ${TEXT}`;
+    if (left > 0) { g.lineWidth = 3; g.lineJoin = "round"; g.strokeStyle = "rgba(255,255,255,0.85)"; g.strokeText(name(i), cx + cell / 2, cy + cell / 2); g.fillStyle = "#262522"; }
     else g.fillStyle = muted;
     g.fillText(name(i), cx + cell / 2, cy + cell / 2);
   });

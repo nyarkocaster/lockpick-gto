@@ -2,7 +2,7 @@
 // preflop action, the board, and the hero's cards. handFormats.ts first rewrites whatever layout
 // was pasted into the PokerStars text layout, which is what this file reads.
 import { splitHands, toStarsLayout } from "./handFormats";
-import { seatsFor, type Act, type AnteKind, type SeatInput, type Straddle, type TableSetup } from "./preflop";
+import { seatLabel, seatsFor, type Act, type AnteKind, type SeatInput, type Straddle, type TableSetup } from "./preflop";
 
 export interface ParsedHand {
   table: TableSetup; seats: SeatInput[]; hero: string; heroHand: string; board: number[];
@@ -85,7 +85,7 @@ export function parseHandHistory(pasted: string, asPlayer?: string): ParsedHand 
     const fits = !tourney && order.length >= 3 && seat && x.amt > (straddles.length ? straddles[straddles.length - 1].amt : bb)
       && seat !== "SB" && seat !== "BB" && (!straddles.length || (straddles.length === 1 && at === order.findIndex((p) => seatOf.get(p.name) === straddles[0].seat) + 1 && seat !== "BTN"));
     if (fits) straddles.push({ seat: seat!, amt: x.amt });
-    else if (seat) { const inp = inputs.get(x.name)!; inp.act = "raise"; inp.raiseTo = r1(x.amt); raises++; notes.push(`${seat} posted a further straddle the setup has no place for; it is read as a raise to that amount.`); }
+    else if (seat) { const inp = inputs.get(x.name)!; inp.act = "raise"; inp.raiseTo = r1(x.amt); raises++; notes.push(`${seatLabel(size, seat)} posted a further straddle the setup has no place for; it is read as a raise to that amount.`); }
   }
   const acted = new Set<string>(strPosts.filter((x) => !straddles.some((s) => s.seat === seatOf.get(x.name))).map((x) => x.name)); let heroName = "", heroHand = "";
   for (const l of pre) {
@@ -99,16 +99,16 @@ export function parseHandHistory(pasted: string, asPlayer?: string): ParsedHand 
     const amounts = [...m[3].matchAll(/[$€£]?([\d,]*\.?\d+)/g)].map((x) => num(x[1]));
     if (verb === "folds") { if (first) inp.act = "fold"; else inp.reply = "fold"; }
     else if (verb === "checks") { if (first) inp.act = "limp"; }
-    else if (verb === "calls") { if (first) inp.act = raises ? "call" : "limp"; else if (inp.reply !== "raise") inp.reply = "call"; else notes.push(`${inp.seat} raised twice and then called a further raise; the hand is set up as far as the second raise.`); }
+    else if (verb === "calls") { if (first) inp.act = raises ? "call" : "limp"; else if (inp.reply !== "raise") inp.reply = "call"; else notes.push(`${seatLabel(size, inp.seat)} raised twice and then called a further raise; the hand is set up as far as the second raise.`); }
     else {
       raises++;
       const to = /raises/.test(verb) && amounts.length >= 2 ? amounts[amounts.length - 1] : amounts[amounts.length - 1] ?? 0;
       if (!first && inp.act === "raise" && inp.reply !== "raise") { inp.reply = "raise"; inp.replyTo = r1(to); }
       else {
-        if (!first && inp.act === "raise") notes.push(`${inp.seat} raised more than twice before the flop; the last raise size is used.`);
+        if (!first && inp.act === "raise") notes.push(`${seatLabel(size, inp.seat)} raised more than twice before the flop; the last raise size is used.`);
         if (inp.reply === "raise") inp.replyTo = r1(to); else { inp.act = "raise"; inp.raiseTo = r1(to); inp.reply = "call"; }
       }
-      if (/all-?in/i.test(l)) notes.push(`${inp.seat} was all-in before the flop. With nothing left to bet, use Push / Fold for that decision instead.`);
+      if (/all-?in/i.test(l)) notes.push(`${seatLabel(size, inp.seat)} was all-in before the flop. With nothing left to bet, use Push / Fold for that decision instead.`);
     }
   }
   if (!heroName && asPlayer) throw new Error(`${asPlayer} was not dealt into this hand.`);
@@ -221,7 +221,7 @@ export function readSession(text: string, asPlayer?: string): Session {
     put += street;
     const cards = [...p.board.map((c) => RANKS[c >> 2] + "cdhs"[c & 3]), ...p.later.filter((s): s is Extract<LaterStep, { kind: "card" }> => s.kind === "card").map((s) => s.card)];
     hands.push({
-      no: i + 1, text: part, site: p.site, hero: p.hero, heroHand: p.heroHand, board: cards.join(" "),
+      no: i + 1, text: part, site: p.site, hero: seatLabel(p.table.size, p.hero), heroHand: p.heroHand, board: cards.join(" "),
       reached: cards.length >= 5 ? "river" : cards.length === 4 ? "turn" : "flop", players: seats.size,
       heroPut: Math.round((put / (p.table.game === "cash" ? p.table.bb : 1)) * 10) / 10, kind: seats.size === 2 ? "review" : "study",
     });

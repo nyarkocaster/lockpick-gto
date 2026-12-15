@@ -6,7 +6,7 @@
         <span class="w-2.5 h-2.5 rounded-sm" :style="{ background: colors[i] }"></span>{{ a }}
       </button>
     </li>
-    <li class="flex items-center gap-1 px-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-paper border border-rule"></span>not in range</li>
+    <li class="flex items-center gap-1 px-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-paper border border-rule"></span>Not in range</li>
   </ul>
 </template>
 

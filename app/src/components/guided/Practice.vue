@@ -91,7 +91,7 @@
                   <span v-for="p in others" :key="p" class="chips" :class="streetIn(p) > 0 ? '' : 'invisible'" :title="`${names[p]} has put in ${fmt(streetIn(p))} on this street`"><i></i>{{ fmt(streetIn(p)) }}</span>
                 </div>
                 <div class="flex gap-1.5 justify-center">
-                  <PlayingCard v-for="i in 5" :key="i" look="table" :size="narrow ? 'lg' : 'xl'" :card="cur.board[i - 1] ?? ''" />
+                  <PlayingCard v-for="i in 5" :key="i" look="table" :size="narrow ? 'lg' : 'xl'" :card="showBoard(cur.board)[i - 1] ?? ''" />
                 </div>
                 <div class="mt-2.5 flex justify-center"><span class="pot tabular-nums">Pot {{ fmt(cur.pot) }}</span></div>
                 <div class="chips-row mt-1.5">
@@ -245,6 +245,7 @@
 </template>
 
 <script setup lang="ts">
+import { showBoard } from "../../guided/data";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import PlayingCard from "./PlayingCard.vue";
 import { useStore } from "../../store";

@@ -36,7 +36,7 @@
           <h1>Your first solve</h1>
           <ol>
             <li><b>The table.</b> On <i>Study a spot</i>, choose cash game or tournament, the number of players, and the usual stack.</li>
-            <li><b>What each player did.</b> Mark your own seat, then set each seat's action before the flop: fold, call, raise and so on. Give opponents a player type if you know one.</li>
+            <li><b>What each player did.</b> Mark your own seat, then set each seat's action before the flop: fold, call, raise and so on. Give opponents a player type if you know one. In a cash game, a straddle, a third blind or an ante is set beside the blinds in step 1; the seats then show in the order they act.</li>
             <li><b>Who sees the flop.</b> Each remaining player gets a starting range. Change it with the Tighter and Wider buttons, by typing (“TT+, AJs+, KQo”), by loading a built-in range, or by clicking the small grid and painting hands in and out.</li>
             <li><b>The board.</b> Click the three flop cards. Turn and river cards are all solved, and you pick them while reading the result. Click a fourth or fifth card to start on the turn or the river instead: a much smaller solve, for which the ranges should be the ones that reach that street.</li>
             <li><b>Solve.</b> The box on the right shows the pot, the stacks, how much memory the solve needs and roughly how long it takes. Press <i>Solve this spot</i>. The result opens by itself.</li>
@@ -51,8 +51,9 @@
           <ul>
             <li><b>The chart</b> colours each of the 169 starting hands by what it does at this decision. Split colours mean the hand mixes. The fill height shows how much of the hand is still in the range; a sliver means it rarely gets here. Switch the chart to show each hand's value or its chance of winning.</li>
             <li><b>The decision</b> lists the actions with how often the whole range takes each. Click an action to follow it.</li>
-            <li><b>Overview</b> has your tracked hand, the hand you clicked in the chart suit by suit, coach notes in plain words, and play by hand strength.</li>
-            <li><b>Range details</b> has the equity graph (who has the stronger range), play by type of hand (top pair, flush draw and so on) and blockers.</li>
+            <li><b>Under the chart</b>: the hand you clicked, suit by suit, then play by type of hand (top pair, flush draw and so on). Click a type to light those hands in the chart.</li>
+            <li><b>Overview</b> has the table, your tracked hand, coach notes in plain words, and play by hand strength.</li>
+            <li><b>Range details</b> has the equity graph (who has the stronger range) and blockers: which cards in your hand make a bet get more folds.</li>
             <li><b>Every hand</b> lists each exact hand with its frequencies, value and equity. Click a column to sort.</li>
           </ul>
           <p>Type your own cards under <i>Your hand</i> (like AhKd) to follow one hand through the line. At that hand's own decisions a roll from 1 to 100 picks one action in proportion to the frequencies, for playing a mix the way the solver does.</p>
@@ -92,7 +93,7 @@
         <section id="three">
           <h1>Three players</h1>
           <p>When three players see the flop, the three-player solver is chosen for you. If more than three would see it, pick the two opponents who matter most; the others' money stays in the pot.</p>
-          <p>A three-player result has the same tabs, side-by-side view, <i>Solve further</i>, range copy, chart picture and <i>less mixing</i> as a two-player one. It does not list rarely used bet sizes; choose fewer sizes in Study a spot instead.</p>
+          <p>A three-player result has the same tabs, side-by-side view, <i>Solve further</i>, range copy, chart picture, <i>less mixing</i>, Practice, Difference and Adjust as a two-player one. Its Blockers panel gives the chance that both other players fold. It does not list rarely used bet sizes; choose fewer sizes in Study a spot instead.</p>
           <p>Three-player games have no single correct answer the way two-player games do. The result is a strategy where no one player can gain much by changing alone, and the screen shows how much is left for each. On flops and turns the later cards are a sample unless you choose every card, which needs much more memory.</p>
         </section>
 
@@ -120,6 +121,19 @@
             <li><b>Save small, to share</b> keeps the flop only, in a file small enough to send to someone. When a turn card is picked, that turn is solved on the spot, usually in a few seconds.</li>
           </ul>
           <p>Add a file someone sent you with <i>Add a library file</i> on the Library page.</p>
+          <h2>Packs</h2>
+          <p>A pack is one spot solved in advance on many flops, as a folder. On the Library page, open <i>Packs</i> and add the folder: its flops are listed as cards with filters, and a click opens any of them at once. Turns and rivers are solved when you pick the card.</p>
+        </section>
+
+        <section id="practice">
+          <h1>Practice, Difference and Adjust</h1>
+          <p>Three buttons at the left of a result's top bar open pages that work on that result.</p>
+          <ul>
+            <li><b>Practice</b> deals hands through the solve. You play one seat and the others play as the solve does. Each play gets a grade (Best, Good, Slip, Mistake, Blunder) with what it gave up; a play the solve itself makes at least 5% of the time counts as right. The <i>Practice</i> page in the top bar also has drills on the solved preflop charts.</li>
+            <li><b>Difference</b> puts one decision from two solves side by side: this result with and without its locks, or this result and another one that is open. It shows how the whole range moved and which hands changed most.</li>
+            <li><b>Adjust</b> is a quiz on a result that has a lock or a habit: against this player, should your range fold (or bet, or call) more or less often here?</li>
+          </ul>
+          <p>Esc, or <i>Back to the result</i>, returns from any of them.</p>
         </section>
 
         <section id="memory">
@@ -143,8 +157,8 @@
             <dt>Left or Backspace</dt><dd>Back one step.</dd>
             <dt>Home</dt><dd>Back to the start of the hand.</dd>
           </dl>
-          <p><b>Pro</b>, at the right of the top bar, hides the explanations on every page and packs the panels tighter. <b>Light</b> and <b>Dark</b> next to it switch the look.</p>
-          <p>The <b>speaker</b> beside them sets the sound played when a solve of more than a few seconds finishes: a chime or nothing. Each click moves to the next and plays it once.</p>
+          <p><b>Settings</b>, at the right of the top bar, holds the standing choices: the light or night page, the chart colours (three warm sets and a colour-blind-safe one), <b>Pro view</b>, which hides the explanations on every page and packs the panels tighter, and the sound for a finished solve (a chime, a lock opening, or silence).</p>
+          <p><b>Report a problem</b> is there too, and under the version number on this page. It writes a report for you to copy; the program sends nothing itself.</p>
           <p>While the solver is working, a thin line moves under the top bar. A solve in progress also shows there, on every page, with how far along it is; clicking it goes to the solve.</p>
         </section>
 
@@ -166,7 +180,7 @@ import Wordmark from "./Wordmark.vue";
 const SECTIONS = [
   { id: "what", title: "What it does" }, { id: "first", title: "Your first solve" }, { id: "result", title: "Reading the result" },
   { id: "exploit", title: "Habits and node locks" }, { id: "three", title: "Three players" }, { id: "preflop", title: "Tools: preflop and equity" },
-  { id: "hands", title: "Hands you played" }, { id: "library", title: "The library and sharing" }, { id: "memory", title: "Memory and speed" },
+  { id: "hands", title: "Hands you played" }, { id: "library", title: "The library and sharing" }, { id: "practice", title: "Practice, Difference and Adjust" }, { id: "memory", title: "Memory and speed" },
   { id: "keys", title: "Keyboard and display" }, { id: "headless", title: "Scripts and AI assistants" },
 ];
 const at = ref("what");

@@ -105,7 +105,7 @@
             >
               <div class="absolute inset-0 bg-surface"></div>
               <div class="absolute inset-y-0 left-0" :style="{ width: f * 100 + '%', background: COLORS[di] }"></div>
-              <div class="absolute inset-0 flex items-center justify-center text-[10px] font-bold font-display" :class="f > 0.5 ? 'text-white' : 'text-muted'">{{ res.classes[i] }}</div>
+              <div class="absolute inset-0 flex items-center justify-center text-[10px] font-bold font-display" :class="f > 0.5 ? (COLORS[di].includes('felt') ? 'text-onfelt' : 'text-[#1e1d1b]') : 'text-muted'">{{ res.classes[i] }}</div>
             </div>
           </div>
           <p class="mt-2 text-sm min-h-[2.5rem]">
@@ -145,7 +145,8 @@ const res = ref<PushFold3 | null>(null);
 const busy = ref(false);
 const error = ref("");
 const picked = ref<{ d: number; i: number } | null>(null);
-const COLORS = ["#B4232F", "#2F5FB3", "#B4232F", "#2F5FB3", "#2F5FB3", "#7A4FB5"];
+// all-in ranges in ink, calling ranges in gold, as on the heads-up page (the order follows the engine's six decisions)
+const COLORS = ["rgb(var(--felt))", "rgb(var(--gold))", "rgb(var(--felt))", "rgb(var(--gold))", "rgb(var(--gold))", "rgb(var(--gold))"];
 
 const nums = (t: string) => t.split(/[,\s]+/).map((x) => x.trim()).filter(Boolean).map(Number);
 const stackBb = computed(() => stacks.map((x) => x / bb.value));

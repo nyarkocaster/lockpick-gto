@@ -61,7 +61,8 @@ import { useStore } from "../../store";
 const props = defineProps<{ curves: [number, number][][]; names: string[]; /** the graph alone, without the sentences under it */ brief?: boolean }>();
 const store = useStore();
 // one colour per seat, checked for colour-blind separation on each surface
-const PALETTE = { light: ["#1F6FB5", "#B25E00", "#6B4BC4"], dark: ["#3492CF", "#C47A1E", "#937BE4"] };
+// ink, gold and rust: the look's own colours, far enough apart to tell three lines from each other
+const PALETTE = { light: ["#262522", "#a67c1f", "#a8492f"], dark: ["#e7e4dc", "#d6ae48", "#d0704f"] };
 const W = 560, H = 250, L = 40, R = 74, T = 8, B = 32, N = 100;
 const x = (f: number) => L + f * (W - L - R);
 const y = (e: number) => T + (1 - e) * (H - T - B);

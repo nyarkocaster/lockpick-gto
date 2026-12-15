@@ -66,7 +66,7 @@
             >
               <div class="absolute inset-0 bg-surface"></div>
               <div class="absolute inset-y-0 left-0" :style="{ width: f * 100 + '%', background: side.color }"></div>
-              <div class="absolute inset-0 flex items-center justify-center text-[10px] font-bold font-display" :class="f > 0.5 ? 'text-white' : 'text-muted'">{{ res.classes[i] }}</div>
+              <div class="absolute inset-0 flex items-center justify-center text-[10px] font-bold font-display" :class="f > 0.5 ? (side.id === 'jam' ? 'text-onfelt' : 'text-[#1e1d1b]') : 'text-muted'">{{ res.classes[i] }}</div>
             </div>
           </div>
           <p class="mt-3 text-sm min-h-[2.5rem]">
@@ -113,7 +113,7 @@ const sides = computed(() => {
   const r = res.value; if (!r) return [];
   return [
     { id: "jam", title: "Small blind moves all-in with", help: "Everything else folds.", verb: "jams", edgeWord: "Jamming", pct: r.jam_pct, freqs: r.jam, edges: r.jam_edge_bb, color: "rgb(var(--felt))", text: text(r, r.jam) },
-    { id: "call", title: "Big blind calls the all-in with", help: "Everything else folds.", verb: "calls", edgeWord: "Calling", pct: r.call_pct, freqs: r.call, edges: r.call_edge_bb, color: "#2F5FB3", text: text(r, r.call) },
+    { id: "call", title: "Big blind calls the all-in with", help: "Everything else folds.", verb: "calls", edgeWord: "Calling", pct: r.call_pct, freqs: r.call, edges: r.call_edge_bb, color: "rgb(var(--gold))", text: text(r, r.call) },
   ];
 });
 

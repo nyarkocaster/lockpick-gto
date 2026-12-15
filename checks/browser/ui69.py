@@ -38,9 +38,11 @@ async def main():
         else:
             print("others:", flat(await O.locator("summary").inner_text()))
             await O.locator("summary").click(); await pg.wait_for_timeout(700)
-            charts = await O.locator("[data-other]").count(); print("charts:", charts, "|", flat(await O.locator("[data-other] > div").first.inner_text()))
-            if charts != 2: bad.append(f"{charts} other ranges shown, not 2")
-            await O.scroll_into_view_if_needed(); await pg.screenshot(path="/tmp/shots/three_others.png")
+            picks = O.locator("[data-other-pick]"); n = await picks.count(); print("other players offered:", [flat(await picks.nth(i).inner_text()) for i in range(n)], "| charts on screen:", await O.locator("[data-other]").count())
+            if n != 2 or await O.locator("[data-other]").count() != 1: bad.append("the other ranges are not one chart with a switch between two players")
+            first = flat(await O.locator("span.text-muted").first.inner_text()); await picks.nth(1).click(); await pg.wait_for_timeout(400)
+            if flat(await O.locator("span.text-muted").first.inner_text()) == first: bad.append("the switch does not change whose range is shown")
+            await O.scroll_into_view_if_needed(); await pg.screenshot(path="/tmp/shots/three_others.png"); await pg.set_viewport_size({"width": 860, "height": 1000}); await pg.wait_for_timeout(600); await O.scroll_into_view_if_needed(); await pg.screenshot(path="/tmp/shots/three_others_narrow.png"); await pg.set_viewport_size({"width": 1700, "height": 1000}); await pg.wait_for_timeout(400)
         # Difference with nothing to compare, then Adjust with no lock
         await pg.locator("[data-diff-open3]:visible").click(); await pg.wait_for_timeout(700)
         D = pg.locator("[data-diff]:visible"); print("difference, no second solve:", flat(await D.locator("h2").first.inner_text()))

@@ -55,7 +55,7 @@
                 <div class="q-plate"><b>{{ names[q.foe] }}</b><span>the player in the read</span></div>
               </div>
               <div class="q-felt ink-table">
-                <div class="flex gap-1.5 justify-center"><PlayingCard v-for="i in 5" :key="i" look="table" :size="narrow ? 'lg' : 'xl'" :card="q.here.board[i - 1] ?? ''" /></div>
+                <div class="flex gap-1.5 justify-center"><PlayingCard v-for="i in 5" :key="i" look="table" :size="narrow ? 'lg' : 'xl'" :card="showBoard(q.here.board)[i - 1] ?? ''" /></div>
                 <div class="mt-2.5 flex justify-center"><span class="q-pot tabular-nums">Pot {{ fmt(q.here.pot) }}</span></div>
               </div>
               <div class="q-row q-bottom">
@@ -135,6 +135,7 @@
 </template>
 
 <script setup lang="ts">
+import { showBoard } from "../../guided/data";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import type * as apiT from "../../guided/api";
 import { apiFor } from "../../guided/api";
