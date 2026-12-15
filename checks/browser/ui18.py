@@ -27,7 +27,7 @@ async def main():
         await pg.reload(); await pg.wait_for_timeout(2500); await pg.screenshot(path="/tmp/u_reload.png"); print("errs after reload", errs[:3])
         t = await pg.inner_text("body")
         ta = pg.locator("textarea[aria-label$=' range']").first
-        print("after reload: heads-up tournament kept:", await pg.locator("button.pill-on", has_text="Heads-up").count() == 1, "| painted range kept:", (await ta.input_value()) == painted, "| board cards kept:", await pg.locator(".deck-on").count())
+        print("after reload: heads-up tournament kept:", await pg.locator("button.pill-on").get_by_text("Heads-up", exact=True).count() == 1, "| painted range kept:", (await ta.input_value()) == painted, "| board cards kept:", await pg.locator(".deck-on").count())
         opts = await pg.locator("select[aria-label^='Load a saved range']").first.locator("option").all_inner_texts()
         print("saved range offered:", [o for o in opts if "Test wide" in o])
         await pg.get_by_role("button", name="My spots").click(); await pg.wait_for_timeout(300)

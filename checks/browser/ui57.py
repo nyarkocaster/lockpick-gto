@@ -74,7 +74,7 @@ async def main():
                 if await P.locator("[data-continue]").count(): await pg.keyboard.press("Enter")
                 elif await P.locator("button.act:not([disabled])").count(): await pg.keyboard.press("1")
                 await pg.wait_for_timeout(200)
-            got.append(await pg.evaluate("() => [...document.querySelectorAll('[data-practice] .seat ~ div [aria-label]')].slice(-2).map(e => e.getAttribute('aria-label')).join(' + ')"))
+            got.append(await pg.evaluate("() => [...document.querySelectorAll('[data-practice] .pseat .tcard-face[aria-label]')].slice(-2).map(e => e.getAttribute('aria-label')).join(' + ')"))
             await pg.keyboard.press("Enter"); await pg.wait_for_timeout(400)
             if await P.locator("[data-continue]").count() and await P.locator("[data-over]").count(): await pg.keyboard.press("Enter"); await pg.wait_for_timeout(300)
         print("hands dealt:", got)

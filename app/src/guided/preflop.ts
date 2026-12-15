@@ -35,6 +35,10 @@ export const SEAT_NAME: Record<string, string> = {
   UTG: "Under the gun", "UTG+1": "Under the gun +1", MP: "Middle position", LJ: "Lojack", HJ: "Hijack", CO: "Cutoff", BTN: "Button", SB: "Small blind", BB: "Big blind",
 };
 export const seatsFor = (size: number) => SEAT_ORDER[size] ?? SEAT_ORDER[9];
+/** What a seat is called at a table of this size. Six-handed, the first seat to act is "under the gun"; it is kept as
+ *  "LJ" inside the program, the seat it is at a fuller table, so saved setups and ranges by seat stay as they are. */
+export const seatLabel = (size: number, seat: string) => (size === 6 && seat === "LJ" ? "UTG" : seat);
+export const seatName = (size: number, seat: string) => (size === 6 && seat === "LJ" ? "Under the gun" : SEAT_NAME[seat] ?? seat);
 /** The straddles that count: cash, three or more players, each bigger than the blind before it. */
 export function liveStraddles(table: TableSetup): Straddle[] {
   if (table.game !== "cash" || table.size < 3) return [];
@@ -132,8 +136,8 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
 
   let bet = base, raises = 0, lastRaiser = -1, limpers = 0, callers = 0, firstRaiser = "";
   const story: string[] = [];
-  if (small) story.push(`${SEAT_NAME[small.seat] ?? small.seat} posts a third blind of ${fmtAmt(table, small.amt)}`);
-  straddles.forEach((x, i) => story.push(x.blind ? `${SEAT_NAME[x.seat] ?? x.seat} posts a third blind of ${fmtAmt(table, x.amt)}` : `${SEAT_NAME[x.seat] ?? x.seat} ${straddles.slice(0, i).some((y) => !y.blind) ? "straddles again" : "straddles"} to ${fmtAmt(table, x.amt)}`));
+  if (small) story.push(`${seatName(table.size, small.seat)} posts a third blind of ${fmtAmt(table, small.amt)}`);
+  straddles.forEach((x, i) => story.push(x.blind ? `${seatName(table.size, x.seat)} posts a third blind of ${fmtAmt(table, x.amt)}` : `${seatName(table.size, x.seat)} ${straddles.slice(0, i).some((y) => !y.blind) ? "straddles again" : "straddles"} to ${fmtAmt(table, x.amt)}`));
   seats.forEach((st, i) => {
     const s = st.seat;
     const acts: Act[] = bet > base ? ["fold", "call", "raise"] : ["fold", "limp", "raise"];
@@ -141,7 +145,7 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
     let act = st.act;
     if (act === "call" && bet <= base) act = "limp";
     if (act === "limp" && bet > base) act = "call";
-    const name = SEAT_NAME[s] ?? s;
+    const name = seatName(table.size, s);
     if (act === "fold") return;
     inHand[s] = true;
     if (act === "limp") {
@@ -172,7 +176,7 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
       const s = st.seat;
       if (i >= before || !inHand[s] || put[s] >= bet) return;
       options[s].needsReply = true;
-      const name = SEAT_NAME[s] ?? s;
+      const name = seatName(table.size, s);
       if (st.reply === "fold") { inHand[s] = false; story.push(`${name} folds to the ${again >= 0 ? "re-raise" : "raise"}`); return; }
       const was = kind[s];
       const canAgain = again < 0 && (was === "open" || was === "iso" || was === "reraise");
@@ -198,7 +202,7 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
       seats.forEach((st, i) => {
         const s = st.seat;
         if (i === again || !inHand[s] || put[s] >= bet) return;
-        const name = SEAT_NAME[s] ?? s;
+        const name = seatName(table.size, s);
         if (i !== before) { inHand[s] = false; story.push(`${name} folds to the re-raise`); return; }
         options[s].needsReply = true; options[s].reFacing = bet;
         if (st.reply === "fold") { inHand[s] = false; story.push(`${name} folds to the re-raise`); return; }
@@ -260,7 +264,7 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
   const players: FlopPlayer[] = post.filter((s) => inHand[s]).map((s) => {
     const st = seats.find((x) => x.seat === s)!;
     const behind = r2(st.stack - put[s] - anteOf(s));
-    const name = SEAT_NAME[s] ?? s;
+    const name = seatName(table.size, s);
     if (behind <= 0) errors.push(`${name} would be all-in before the flop. For all-in spots use the Push / Fold tab.`);
     const { text, rk } = rangeFor(st);
     return {
@@ -282,7 +286,7 @@ export function buildPreflop(table: TableSetup, inputs: SeatInput[], hero: strin
   });
   const out = order.filter((s) => !inHand[s]).map((s) => {
     const st = seats.find((x) => x.seat === s)!;
-    return { seat: s, name: SEAT_NAME[s] ?? s, behind: Math.max(0, r2(st.stack - put[s] - anteOf(s))) };
+    return { seat: s, name: seatName(table.size, s), behind: Math.max(0, r2(st.stack - put[s] - anteOf(s))) };
   });
   return { story: story.length ? story.join(". ") + "." : "Nobody has entered the pot yet.", players, pot, dead, raises, lastBet: bet, base, lastBlind, options, errors, out };
 }

@@ -9,7 +9,7 @@ async def main():
         pg = await (await b.new_context(viewport={"width": 1920, "height": 1080})).new_page(); errs = []
         pg.on("pageerror", lambda e: errs.append(str(e)))
         await pg.goto("http://127.0.0.1:5173/"); await pg.wait_for_timeout(1500)
-        est = lambda: pg.locator("aside p.hint.fact", has_text="memory").first.inner_text()
+        est = lambda: pg.locator("aside.panel p.hint.fact", has_text="memory").first.inner_text()
         async def setup(kind, cards):
             await pg.get_by_role("button", name="Study a spot").first.click(); await pg.wait_for_timeout(400)
             await pg.get_by_role("button", name="Tournament").click(); await pg.wait_for_timeout(300)
@@ -30,12 +30,12 @@ async def main():
         print("accuracy line:", " ".join((await pg.locator("p.text-xs.text-muted:visible").first.inner_text()).split())[:110])
         await pg.get_by_role("button", name="Study a spot").first.click(); await pg.wait_for_timeout(400)
         await pg.get_by_label("Three-player river bets").fill("banana"); await pg.wait_for_timeout(3500)
-        print("a size that cannot be read:", await pg.locator("aside .text-danger:visible").all_inner_texts(), "| Solve off:", await pg.get_by_role("button", name="Solve this spot").is_disabled())
+        print("a size that cannot be read:", await pg.locator("aside.panel .text-danger:visible").all_inner_texts(), "| Solve off:", await pg.get_by_role("button", name="Solve this spot").is_disabled())
         await sel.select_option("std"); await pg.get_by_label("Accuracy (% of pot)").fill("")
         # 2. no seat marked: still solvable, nobody called You
         await setup("Raise and one call", ["K♠", "7♥", "2♦", "9♣", "4♠"])
         await pg.get_by_role("button", name="You", exact=True).first.click(); await pg.wait_for_timeout(2500)
-        print("no seat marked | Solve on:", not await pg.get_by_role("button", name="Solve this spot").is_disabled(), "| a 'You' anywhere in the summary:", "You" in await pg.locator("aside").inner_text())
+        print("no seat marked | Solve on:", not await pg.get_by_role("button", name="Solve this spot").is_disabled(), "| a 'You' anywhere in the summary:", "You" in await pg.locator("aside.panel").inner_text())
         # 3. flop report: any number
         await pg.locator("summary", has_text="Compare many flops").click(); await pg.wait_for_timeout(400)
         n = pg.get_by_label("How many flops, any number"); print("flop report, most it can do:", await n.get_attribute("max"))

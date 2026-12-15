@@ -257,7 +257,7 @@
                 <label v-if="table.size > 2" class="field" title="A straddle is an extra blind a player chooses to post before the cards are dealt. The player who posts it acts last before the flop, and the first raise is made over it."><span>Straddle</span>
                   <select v-model="straddleId" class="input w-60" data-straddle>
                     <option value="none">None</option>
-                    <option v-if="table.size > 3 && firstSeat()" value="utg">{{ firstSeat() === seatsFor(table.size)[0] ? "Under the gun" : SEAT_NAME[firstSeat()] }}</option>
+                    <option v-if="table.size > 3 && firstSeat()" value="utg">{{ firstSeat() === seatsFor(table.size)[0] ? "Under the gun" : seatName(table.size, firstSeat()) }}</option>
                     <option value="btn">{{ table.size > 3 ? "Button, small blind first" : "Button" }}</option>
                     <option v-if="table.size > 3" value="btnutg">Button, under the gun first</option>
                     <option v-if="table.size > 4" value="double">Double (two seats)</option>
@@ -266,7 +266,7 @@
                 </label>
                 <label v-if="straddleId === 'seat'" class="field"><span>Straddle from</span>
                   <select v-model="straddleSeat" class="input w-40" data-straddle-from>
-                    <option v-for="x in otherSeats" :key="x" :value="x">{{ SEAT_NAME[x] }}</option>
+                    <option v-for="x in otherSeats" :key="x" :value="x">{{ seatName(table.size, x) }}</option>
                   </select>
                 </label>
                 <label v-if="straddleId !== 'none'" class="field"><span>Straddle ($)</span><input v-model.number="straddleAmt" type="number" min="0" step="any" class="input w-24" data-straddle-amt /></label>
@@ -313,9 +313,9 @@
               <div v-for="st in seatsShown" :key="st.seat" class="seat" :class="[inHand(st.seat) ? 'seat-in' : 'seat-out', hero === st.seat ? 'seat-me' : '']">
                 <div class="flex items-center justify-between gap-2">
                   <div class="min-w-0">
-                    <div class="font-display font-extrabold leading-tight">{{ st.seat }}</div>
+                    <div class="font-display font-extrabold leading-tight">{{ seatLabel(table.size, st.seat) }}</div>
                     <div v-if="straddleOf(st.seat) || thirdOf(st.seat)" class="text-[11px] font-bold text-accent truncate" data-straddle-seat>{{ thirdOf(st.seat) ? "Third blind" : "Straddle" }} {{ amt(thirdOf(st.seat) || straddleOf(st.seat)) }}</div>
-                    <div v-else class="text-[11px] text-muted truncate">{{ SEAT_NAME[st.seat] }}</div>
+                    <div v-else class="text-[11px] text-muted truncate">{{ seatName(table.size, st.seat) }}</div>
                   </div>
                   <button class="me-btn" :class="hero === st.seat ? 'me-on' : ''" :aria-pressed="hero === st.seat" :title="hero === st.seat ? 'Click to unmark: the spot is then solved with no seat called yours' : 'Optional: mark this seat as yours'" @click="hero = hero === st.seat ? '' : st.seat">{{ hero === st.seat ? "You" : "This is me" }}</button>
                 </div>
@@ -726,7 +726,7 @@ import { studyCancel, studyProgress } from "../../guided/api";
 import type { StudySpec } from "../../guided/api";
 import TreeLines from "./TreeLines.vue";
 import { mwCancel, mwProgress } from "../../guided/api3";
-import { PLAYER_TYPES, SEAT_NAME, TABLE_SIZES, actingOrder, buildPreflop, fmtAmt, liveStraddles, routeFor, seatsFor, smallThird, spotFor, type Act, type SeatInput, type TableSetup, type TypeId } from "../../guided/preflop";
+import { PLAYER_TYPES, TABLE_SIZES, actingOrder, buildPreflop, fmtAmt, liveStraddles, routeFor, seatLabel, seatName, seatsFor, smallThird, spotFor, type Act, type SeatInput, type TableSetup, type TypeId } from "../../guided/preflop";
 
 type Outcome = { ok: boolean; error: string };
 type Preview = { text: string; problem: string; slow?: string; /** memory the solve needs, in MB */ mb?: number };

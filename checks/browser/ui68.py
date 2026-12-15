@@ -77,6 +77,9 @@ async def main():
         if await pg.locator("[data-straddle]").count(): bad.append("straddle offered heads-up")
         await pg.get_by_role("button", name="6-max", exact=True).click(); await pg.wait_for_timeout(400)
         print("after heads-up and back:", await pg.locator("[data-straddle]").input_value())
+        # six-handed, the first seat is called under the gun, and the story says so
+        o = await seats(); st = await story(); print("six-handed seats:", o, "|", st[:60])
+        if o[0] != "UTG" or "LJ" in o or "Under the gun raises" not in st: bad.append("six-handed: the first seat is not called under the gun")
         # cash ante
         await pg.locator("[data-straddle]").select_option("none"); await pg.wait_for_timeout(300)
         await pg.locator("[data-cash-ante]").select_option("btn"); await pg.wait_for_timeout(500)

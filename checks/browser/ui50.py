@@ -43,14 +43,14 @@ async def main():
                         t = flat(await P.locator("[data-balanced]").inner_text()); g = t.replace("Against balanced play ", "").split(" ")[0]; seen[g] = seen.get(g, 0) + 1; texts.add(re.sub(r"[\d.]+ bb", "N bb", t)[:150])
                     else: bad.append("an answer without the balanced line")
                     await pg.keyboard.press("Enter"); await pg.wait_for_timeout(150)
-                    log = flat(await P.locator(".felt ol").inner_text())
+                    log = flat(await P.locator("[data-log]").inner_text())
                     continue
                 names = [flat(t) for t in await P.locator("button.act:not([disabled])").all_inner_texts()]
                 if names:
                     # check when checking is free, otherwise raise when there is a raise, to try the adjustment
                     pick = next((i for i, n in enumerate(names) if "Check" in n), None)
                     if pick is None: pick = next((i for i, n in enumerate(names) if "Raise" in n), 1 if hand % 2 else 0)
-                    if "Check" in names[pick] and len(await P.locator(".felt ol li").all_inner_texts()) == 0: checks += 1
+                    if "Check" in names[pick] and len(await P.locator("[data-story] li").all_inner_texts()) == 0: checks += 1
                     await pg.keyboard.press(str(pick + 1)); await pg.wait_for_timeout(200)
                 else: await pg.wait_for_timeout(150)
             if not await P.locator("[data-over]").count(): bad.append(f"hand {hand} did not end"); break

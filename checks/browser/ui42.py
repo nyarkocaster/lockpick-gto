@@ -56,7 +56,7 @@ async def main():
         await pg.locator(".info-mark:visible").first.click(); await pg.wait_for_timeout(300)
         note = await pg.locator(".info-note").all_inner_texts(); print("info note:", [n[:70] for n in note])
         if not note: bad.append("info mark shows nothing")
-        await pg.keyboard.press("Escape"); await pg.mouse.click(900, 20)
+        await pg.keyboard.press("Escape"); await pg.mouse.click(4, 600)
         # an added size, solved in place
         tabs = await pg.locator(".tabstrip .rtab").count()
         d = pg.locator("details:visible", has_text="size for").first; await d.locator("summary").click()
