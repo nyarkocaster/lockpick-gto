@@ -48,6 +48,7 @@
       </div>
     </div>
     <SettingsPanel v-if="settingsOpen" @close="settingsOpen = false" />
+    <ReportDialog v-if="reportOpen" />
   </nav>
 </template>
 
@@ -60,6 +61,8 @@ import LogoMark from "./LogoMark.vue";
 import { formIn } from "../guided/grain";
 import { applyColours } from "../guided/palette";
 import SettingsPanel from "./SettingsPanel.vue";
+import ReportDialog from "./ReportDialog.vue";
+import { reportOpen } from "../guided/report";
 
 const store = useStore();
 

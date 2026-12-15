@@ -9,7 +9,9 @@
           </li>
         </ul>
         <div class="mt-5 text-xs text-muted leading-relaxed">
-          <p>Lockpick GTO v0.15.0</p>
+          <p>Lockpick GTO v{{ VERSION }}</p>
+          <p class="mt-1"><button class="link font-bold" data-report-about @click="reportOpen = true">Report a problem</button></p>
+          <p class="mt-1"><a target="_blank" class="link" :href="DISCORD" data-discord>Questions and requests: the Lockpick Discord</a></p>
           <p>Free and open source under the AGPL-3.0-or-later licence.</p>
           <p class="mt-1"><a target="_blank" class="link" href="https://github.com/nyarkocaster/pontiac-solver">github.com/nyarkocaster/pontiac-solver</a></p>
           <p class="mt-2">Built on Desktop Postflop and postflop-solver, Copyright (C) 2022 Wataru Inariba.</p>
@@ -157,6 +159,7 @@
 </template>
 
 <script setup lang="ts">
+import { DISCORD, VERSION, reportOpen } from "../guided/report";
 import { ref } from "vue";
 import Wordmark from "./Wordmark.vue";
 

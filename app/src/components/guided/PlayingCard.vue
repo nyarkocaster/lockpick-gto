@@ -4,11 +4,12 @@
     <template v-if="!empty && !back">
       <!-- one rank and one suit, both centred; the suits are drawn, so all four are the same size on every computer -->
       <b class="tcard-rank">{{ rankLabel }}</b>
-      <svg class="tcard-suit" viewBox="0 0 24 24" aria-hidden="true">
-        <path v-if="card[1] === 'h'" d="M12 21.2C9.4 19.3 2.5 14.6 2.5 9.1 2.5 6 4.8 3.8 7.5 3.8c1.8 0 3.4 1 4.5 2.6 1.1-1.6 2.7-2.6 4.5-2.6 2.7 0 5 2.2 5 5.3 0 5.500-6.900 10.200-9.500 12.100z" />
-        <path v-else-if="card[1] === 'd'" d="M12 2.300 19.800 12 12 21.700 4.200 12z" />
-        <path v-else-if="card[1] === 's'" d="M12 2.300c2.800 4.100 8.700 6.700 8.700 11.300 0 2.400-1.900 4.200-4.200 4.200-1.300 0-2.500-.600-3.300-1.500.200 2 1 3.700 2.400 5.400H8.400c1.400-1.700 2.200-3.400 2.400-5.400-.800.900-2 1.500-3.300 1.500-2.300 0-4.200-1.800-4.200-4.200C3.300 9 9.200 6.400 12 2.300z" />
-        <g v-else><circle cx="12" cy="7" r="4.400" /><circle cx="6.900" cy="13.700" r="4.400" /><circle cx="17.100" cy="13.700" r="4.400" /><path d="M12 11c.100 4.400-.900 7.700-3.400 10.700h6.800C12.900 18.700 11.900 15.400 12 11z" /></g>
+      <svg class="tcard-suit" viewBox="6 6 88 88" aria-hidden="true">
+        <!-- the four suits on one grid: the same height, mirrored left to right, spade and club on the same tail -->
+        <g v-if="card[1] === 'h'"><path d="M50 90C22 65 12 49 12 33C12 19 22 10 32 10C41 10 47 16 50 24C53 16 59 10 68 10C78 10 88 19 88 33C88 49 78 65 50 90Z"/></g>
+        <g v-else-if="card[1] === 'd'"><path d="M50 10L80 50L50 90L20 50Z"/></g>
+        <g v-else-if="card[1] === 's'"><path d="M50 10C78 35 88 47 88 58C88 68 80 74 71 74C62 74 54 68 50 60C46 68 38 74 29 74C20 74 12 68 12 58C12 47 22 35 50 10Z"/><path d="M46 50C46 70 43 82 36 90L64 90C57 82 54 70 54 50Z"/></g>
+        <g v-else><circle cx="50" cy="27" r="17"/><circle cx="31" cy="55" r="17"/><circle cx="69" cy="55" r="17"/><path d="M50 27L31 55L69 55Z"/><path d="M46 50C46 70 43 82 36 90L64 90C57 82 54 70 54 50Z"/></g>
       </svg>
     </template>
   </div>

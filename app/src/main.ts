@@ -7,6 +7,9 @@ import "@fontsource/source-serif-4/700.css";
 import "@fontsource/literata/600.css";
 import "@fontsource/literata/800.css";
 import "./style.css";
+import { watchErrors } from "./guided/report";
+
+watchErrors();
 
 createApp(App).use(createPinia()).mount("#app");
 

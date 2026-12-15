@@ -39,6 +39,13 @@
       </div>
       <p class="text-xs text-muted mt-1.5">Picking one plays it once. It sounds after solves of 20 seconds or more, or when the window is in the background.</p>
     </section>
+
+    <section>
+      <h3>Something wrong?</h3>
+      <button class="opt" data-report-open @click="reportOpen = true; emit('close')">
+        <span class="flex-1 text-left"><b class="block">Report a problem</b><span class="block text-xs text-muted">Writes a report with the version and this computer's details for you to copy. Nothing is sent by the program.</span></span>
+      </button>
+    </section>
   </div>
 </template>
 
@@ -48,6 +55,7 @@
 import { useStore } from "../store";
 import { playSound, type SoundKind } from "../guided/done";
 import { COLOUR_SETS, PALETTES, colourSet, setColours, type ColourSet } from "../guided/palette";
+import { reportOpen } from "../guided/report";
 
 const emit = defineEmits<{ (e: "close"): void }>();
 const store = useStore();
