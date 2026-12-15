@@ -1083,7 +1083,7 @@ fn main() {
                 };
                 let flop_fit = pushfold::flopweights::fit(&flop_cards, None);
                 let flop_ways: Vec<f64> = flop_cards.iter().map(|f| pushfold::flopweights::suit_ways(*f)).collect();
-                let passes = (num("--passes")?.unwrap_or(3.0) as usize).clamp(1, 40);
+                let passes = (num("--passes")?.unwrap_or(3.0) as usize).clamp(1, 80);
                 let min_freq = num("--min-line")?.unwrap_or(0.02);
                 let accuracy = num("--flop-accuracy")?.unwrap_or(1.0) as f32;
                 let threads = num("--threads")?.map(|x| x as usize).unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4));
@@ -1265,7 +1265,7 @@ fn main() {
                 let mut keep = |c: &pushfold::preflop::Checkpoint| {
                     if let Some(p) = &cp_path { let tmp = format!("{p}.part"); if std::fs::write(&tmp, json!({"settings": settings, "checkpoint": c}).to_string()).is_ok() { let _ = std::fs::rename(&tmp, p); } }
                 };
-                let opts = pushfold::preflop::AccurateOpts { step: rule, settled_points: settle, min_rounds: num("--min-rounds")?.map(|x| (x as usize).clamp(4, 40)).unwrap_or(8), start: start_sigmas, seed_rounds: seed_rounds, reuse_points: num("--reuse-lines")?.map(|x| x.clamp(0.0, 10.0)).unwrap_or(0.0), reuse_max: 3, floor, floor_share, pin: if pin_totals { Some(pins.clone()) } else { None }, always: always.iter().filter(|x| x.as_str() != "all").cloned().collect(), always_all: always.iter().any(|x| x == "all"), smooth_thin: args.iter().any(|a| a == "--smooth-thin"), thin_seed, relative_floor, soft_choice };
+                let opts = pushfold::preflop::AccurateOpts { step: rule, settled_points: settle, min_rounds: num("--min-rounds")?.map(|x| (x as usize).clamp(4, 80)).unwrap_or(8), start: start_sigmas, seed_rounds: seed_rounds, reuse_points: num("--reuse-lines")?.map(|x| x.clamp(0.0, 10.0)).unwrap_or(0.0), reuse_max: 3, floor, floor_share, pin: if pin_totals { Some(pins.clone()) } else { None }, always: always.iter().filter(|x| x.as_str() != "all").cloned().collect(), always_all: always.iter().any(|x| x == "all"), smooth_thin: args.iter().any(|a| a == "--smooth-thin"), thin_seed, relative_floor, soft_choice };
                 pushfold::preflop::solve_accurate_opts(&spec, passes, min_freq, &mut eval, &mut report, start, &mut keep, &opts)?
             } else { pushfold::preflop::solve(&spec)? };
             let mut v = serde_json::to_value(&r).map_err(|e| e.to_string())?;
