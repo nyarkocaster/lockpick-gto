@@ -31,8 +31,8 @@ async def main():
                 if await W.locator("[data-why-changed]").count(): break
                 await pg.wait_for_timeout(500)
             if not await W.locator("[data-why-changed]").count(): bad.append(f"{tag}: no explanation"); await pg.keyboard.press("Escape"); return None
-            out = {"changed": [flat(x) for x in await W.locator("[data-why-changed]").all_inner_texts()], "reasons": [flat(x) for x in await W.locator("[data-why-reason]").all_inner_texts()], "hands": [flat(x) for x in await W.locator("[data-why-hands] li").all_inner_texts()]}
-            print(f"\n=== {tag}"); print(" changed:", out["changed"]); [print("  ·", r[:210]) for r in out["reasons"]]; print(" hands:", out["hands"])
+            out = {"setup": flat(" ".join(await W.locator("[data-why-setup]").all_inner_texts())), "changed": [flat(x) for x in await W.locator("[data-why-changed]").all_inner_texts()], "reasons": [flat(x) for x in await W.locator("[data-why-reason]").all_inner_texts()], "hands": [flat(x) for x in await W.locator("[data-why-hands] li").all_inner_texts()]}
+            print(f"\n=== {tag}"); print(" changed:", out["changed"]); print(" setup:", out["setup"]); [print("  ·", r[:210]) for r in out["reasons"]]; print(" hands:", out["hands"])
             await pg.screenshot(path=f"/tmp/shots/why_{tag.split()[0]}.png")
             await pg.keyboard.press("Escape"); await pg.wait_for_timeout(400); return out
         await pg.get_by_role("button", name="Study a spot").first.click(); await pg.wait_for_timeout(500)
@@ -45,6 +45,7 @@ async def main():
         if w:
             if not any("The boards differ" in r and "K♥ 9♠ 6♦ 6♣ here" in r and "K♥ 9♠ 6♦ 4♣ there" in r and "paired only here" in r for r in w["reasons"]): bad.append("boards: the two boards are not named")
             if not w["hands"]: bad.append("boards: no kinds of hand listed")
+            if not w["setup"].startswith("The only difference in the setup is the board, so all of the change comes from it"): bad.append("boards: it does not say the board is the only thing set up differently")
             if any("You (" in x for x in w["changed"] + w["reasons"]): bad.append("a sentence still says 'You (seat) has'")
         # a lock on this result: the Button always bets when checked to
         await pg.locator(".res-grid button.action-row:visible").first.click(); await pg.wait_for_timeout(1200)
@@ -58,7 +59,7 @@ async def main():
         w = await why("lock: the button always bets when checked to", pick="own")
         if w:
             r = w["reasons"]
-            if not r or "one spot, with and without" not in r[0]: bad.append("lock: the first line does not say it is one spot with and without the locks")
+            if not w["setup"].startswith("The only difference in the setup is"): bad.append("lock: it does not say the lock is the only difference")
             chk = [x for x in r if "After a check, Button bets" in x and "100% here" in x]
             if not chk: bad.append("lock: the bet after a check is not given as a reason")
             elif "same way in both" not in w["changed"][0] and "The change in play goes this way" not in chk[0]: bad.append("lock: the reason is not marked as going the way of the change")

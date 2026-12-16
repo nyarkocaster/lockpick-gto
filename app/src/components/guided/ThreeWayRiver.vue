@@ -11,7 +11,7 @@
       <!-- ================= RESULTS: laid out like the two-player result; the page never scrolls, each column scrolls on its own ================= -->
       <Practice v-if="step === 'results' && node && summary && practiceOn" :engine="pEngine" :story="spotTitle" :session-key="`3:${spotTitle}:${startPot}`" :which="which === 'locked' && summary.locked ? 'locked' : 'base'" :locked-name="summary.locked ? (setRows.find((x) => x.id === curSet)?.name || 'the locked solve') : ''" :locked-accuracy-pct="Math.max(0, ...(summary.locked_gain_pct ?? [0]))" :accuracy-pct="Math.max(0, ...(summary.base_gain_pct ?? [0]))" :start="history" :can-start-here="node.kind === 'player' && history.length > 0" :names="players.map((p) => p.name)" :hero-default="hero" :fmt="money" :cost-fmt="prizeCost ?? money1" :basis="summary.icm ? 'Solved for prize money: a play is graded by what it does to the share of the prize pool, not to chips.' : ''" :chips-per-bb="solvedScale > 1 ? solvedScale : 1" :start-pot="startPot" :narrow="narrow" :active="active" :hand="myHand" @close="practiceOn = false" />
       <div v-if="step === 'results' && node && summary && !practiceOn && (diffOn || adjustOn)" class="flex-1 min-h-0 min-w-0 flex flex-col">
-        <DiffView v-if="diffOn" :api="nodeApi" :other-api="otherNodeApi" :others="others ?? []" :locked-name="summary.locked ? (setRows.find((x) => x.id === curSet)?.name || 'the locks') : ''" :which="which === 'locked' && summary.locked ? 'locked' : 'base'" :history="history" :names="players.map((p) => p.name)" :fmt="money" :narrow="narrow" @close="diffOn = false" />
+        <DiffView v-if="diffOn" :slot="slot" :api="nodeApi" :other-api="otherNodeApi" :others="others ?? []" :locked-name="summary.locked ? (setRows.find((x) => x.id === curSet)?.name || 'the locks') : ''" :which="which === 'locked' && summary.locked ? 'locked' : 'base'" :history="history" :names="players.map((p) => p.name)" :fmt="money" :narrow="narrow" @close="diffOn = false" />
         <AdjustQuiz v-else :api="nodeApi" :other-api="otherNodeApi" :others="others ?? []" :locked-name="summary.locked ? (setRows.find((x) => x.id === curSet)?.name || 'the locks') : ''" :read="summary.locked ? (currentSet?.what ?? '') : ''" :names="players.map((p) => p.name)" :fmt="money" :narrow="narrow" :active="active" @show="showFromAdjust" @close="adjustOn = false" />
       </div>
       <div v-if="step === 'results' && node && summary && !practiceOn && !diffOn && !adjustOn" class="flex-1 min-h-0 flex flex-col">
@@ -576,6 +576,7 @@ import HandTypes from "./HandTypes.vue";
 import HandsTable from "./HandsTable.vue";
 import Blockers3 from "./Blockers3.vue";
 import DiffView from "./DiffView.vue";
+import { noteSpec } from "../../guided/specs";
 import AdjustQuiz from "./AdjustQuiz.vue";
 import { classify } from "../../guided/handClass";
 import CardReport, { type CardRow } from "./CardReport.vue";
@@ -911,6 +912,7 @@ async function solve() {
     const s = await sapi.mwSolve(spec.value);
     solvedScale.value = usedScale;
     if (s.error) { error.value = s.error; return; }
+    noteSpec(props.slot, spec.value);
     await showSolved(s);
   } catch (e) { error.value = String((e as Error).message ?? e); }
   finally { window.clearInterval(timer); solving.value = false; }
@@ -1455,7 +1457,7 @@ const rootPot = () => { const v = node.value; return v ? v.pot - v.invested.redu
 // two-player pages use, which the three-player decision carries under the same names.
 const diffOn = ref(false); const adjustOn = ref(false);
 type NodeLike = api2.NodeView & { other_grids?: { player: number; grid: api2.Cell[] }[] };
-const asNodeApi = (a: typeof api) => ({ studyNode: (w: "base" | "locked", h: number[]) => a.mwNode(w, h, true).then((v) => v as unknown as NodeLike) });
+const asNodeApi = (a: typeof api) => ({ studyNode: (w: "base" | "locked", h: number[], light = false) => a.mwNode(w, h, !light).then((v) => v as unknown as NodeLike) });
 const nodeApi = asNodeApi(sapi);
 const otherNodeApi = (id: number) => asNodeApi(api.api3For(id));
 /** for the Blockers panel: the decision reached from the one on screen by an action and then the plays after it */

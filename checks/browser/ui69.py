@@ -63,6 +63,15 @@ async def main():
         await pg.locator("[data-diff-open3]:visible").click(); await pg.wait_for_timeout(2500)
         txt = flat(await D.inner_text()); print("difference:", txt[:260])
         if "Worth to" not in txt: bad.append("Difference shows no comparison against the locks")
+        # "Why they differ" on a three-player result: the lock is the one difference, and the replies of both others are read
+        W = D.locator("[data-why]")
+        try: await W.locator("[data-why-changed]").first.wait_for(timeout=120000)
+        except Exception: bad.append("no 'Why they differ' on the three-player Difference")
+        else:
+            setup = flat(" ".join(await W.locator("[data-why-setup]").all_inner_texts())); rs = [flat(x) for x in await W.locator("[data-why-reason]").all_inner_texts()]
+            print("why, changed:", [flat(x) for x in await W.locator("[data-why-changed]").all_inner_texts()]); print("why, setup:", setup); [print("  ·", r[:230]) for r in rs]
+            if not setup.startswith("The only difference in the setup is"): bad.append("three-player why: the lock is not given as the only difference")
+            if not rs: bad.append("three-player why: no reasons")
         await pg.screenshot(path="/tmp/shots/three_diff.png")
         await pg.get_by_role("button", name="Back to the result").click(); await pg.wait_for_timeout(400)
         await pg.locator("[data-adjust-open3]:visible").click()

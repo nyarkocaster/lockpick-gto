@@ -114,6 +114,7 @@
           <p v-if="!why" class="text-sm text-muted mt-1">Measuring the two spots…</p>
           <template v-else>
             <p v-for="(c, k) in why.changed" :key="'c' + k" class="text-sm" :class="k ? '' : 'mt-1'" data-why-changed>{{ c }}</p>
+            <p v-if="why.setup" class="mt-1.5 text-[13px] border-l-2 pl-2" :class="why.single ? 'border-accent font-bold' : 'border-rule'" data-why-setup>{{ why.setup }}</p>
             <template v-if="why.reasons.length">
               <h3 class="mt-2.5 text-xs font-bold uppercase tracking-wide text-muted">What is different between the two spots</h3>
               <ol class="mt-1 space-y-2">
@@ -135,7 +136,8 @@
               </ul>
               <p v-if="why.from" class="mt-1 text-[13px]">{{ why.from }}</p>
             </template>
-            <p class="explain mt-2 text-xs text-muted">Each line is a measured difference and what usually follows from it, biggest first. A solve balances every hand against every other at once, so these are the forces at work, not a proof that one of them caused the change.</p>
+            <p v-if="why.single" class="explain mt-2 text-xs text-muted">With one thing set up differently the cause is certain. How it works its way through the ranges is read from the numbers, line by line, biggest first: that part is a reading, not a proof.</p>
+            <p v-else class="explain mt-2 text-xs text-muted">Each line is a measured difference and what usually follows from it, biggest first. A solve balances every hand against every other at once, so these are the forces at work, not a proof that one of them caused the change.</p>
           </template>
         </div>
         <div v-if="!introGone" class="d-panel explain" :class="narrow ? 'flex-1' : ''" data-walk>
@@ -180,11 +182,14 @@
 import { computed, onMounted, ref, watch } from "vue";
 import * as api from "../../guided/api";
 import { actionColors } from "../../guided/coach";
-import { explain, type Why, type WhyPlay, type WhySide } from "../../guided/why";
+import { explain, type Why, type WhyPart, type WhyPlay, type WhyReply, type WhySide } from "../../guided/why";
+import { PART_WORD, setupParts, specOf } from "../../guided/specs";
 
 const props = defineProps<{
   /** this result's own functions: reads a decision of either of its solves */
   api: NodeApi;
+  /** this result's tab, to look up what it was solved from */
+  slot?: number;
   /** the other results of the same kind that are open */
   others: { id: number; title: string }[];
   /** reads a decision of another open result (left out: the two-player results) */
@@ -202,7 +207,10 @@ const props = defineProps<{
   canBeside?: boolean;
 }>();
 defineEmits<{ (e: "close"): void; (e: "beside"): void }>();
-type NodeApi = { studyNode: (which: "base" | "locked", history: number[]) => Promise<api.NodeView> };
+/** `light`: the strategy is enough, what each hand is worth can be left out (three-player results answer faster) */
+type NodeApi = { studyNode: (which: "base" | "locked", history: number[], light?: boolean) => Promise<api.NodeView> };
+/** a decision of a three-player result, where it holds more than the two-player one */
+type Wide = api.NodeView & { invested?: number[]; stacks?: number[]; folded?: boolean[]; other_grids?: { player: number; grid: api.Cell[] }[] };
 
 const GROUPS = [
   { id: "raise", word: "Bets and raises", verb: "bets or raises" },
@@ -323,19 +331,50 @@ async function sameLine(theirs: NodeApi, which: "base" | "locked"): Promise<{ hi
 // "Why they differ": each decision as the measures the explanation needs. The reply to a play is read from the next
 // decision of that solve, so a few more decisions are loaded after the two on screen.
 const why = ref<Why | null>(null); const whyBusy = ref(false);
-async function sideOf(v: api.NodeView, src: NodeApi, which: "base" | "locked", history: number[]): Promise<WhySide> {
+async function sideOf(v0: api.NodeView, src: NodeApi, which: "base" | "locked", history: number[]): Promise<WhySide> {
+  const v = v0 as Wide; const many = props.names.length > 2; const short = (i: number) => (props.names[i] ?? "the next player").replace(/^You \((.+)\)$/, "$1");
   const plays: WhyPlay[] = [];
   for (let i = 0; i < v.actions.length; i++) {
     const kind = groupOf(v.actions[i]); const p: WhyPlay = { label: v.actions[i], kind: kind === "raise" ? "aggressive" : kind === "call" ? "passive" : "fold", allIn: /^All-in/.test(v.actions[i]), size: kind === "raise" && v.pot > 0 ? v.action_amounts[i] / v.pot : 0, freq: v.action_freqs[i] };
     if (kind !== "fold") {
-      const next = await src.studyNode(which, [...history, i]).catch(() => null);
-      if (next && next.kind === "player" && next.player !== v.player) p.reply = { player: next.player, fold: total(next, "fold"), passive: total(next, "call"), aggressive: total(next, "raise") };
+      // each other player's reply in turn: to a bet, given that the ones before folded; to a check, given that they checked
+      const replies: WhyReply[] = []; let line = [...history, i]; let all = 1; const checked = /^Check/.test(v.actions[i]);
+      for (let k = 0; k < props.names.length - 1; k++) {
+        const next = await src.studyNode(which, line, true).catch(() => null);
+        if (!next || next.kind !== "player" || next.player === v.player) break;
+        const r: WhyReply = { player: next.player, fold: total(next, "fold"), passive: total(next, "call"), aggressive: total(next, "raise") };
+        if (replies.length) r.after = replies.map((x) => `a ${checked ? "check" : "fold"} from ${short(x.player)}`).join(" and ");
+        replies.push(r); all *= r.fold;
+        const on = next.actions.findIndex((a) => (checked ? /^Check/.test(a) : /^Fold/.test(a))); if (on < 0 || !many) break;
+        line = [...line, on];
+      }
+      if (replies.length) { p.reply = replies[0]; if (many) { p.replies = replies; if (kind === "raise" && replies.length === props.names.length - 1 - (v.folded?.filter(Boolean).length ?? 0)) p.takes = all; } }
     }
     plays.push(p);
   }
-  const bets = v.bets ?? [0, 0]; const top = Math.max(bets[0], bets[1]);
-  return { pot: v.pot, board: v.board, player: v.player, names: props.names, behind: Math.max(0, (v.stack ?? 0) - bets[v.player]), toCall: Math.max(0, top - bets[v.player]), plays,
-    own: { player: v.player, combos: v.combos }, others: v.other_grid ? [{ player: 1 - v.player, cells: v.other_grid }] : [], equity: v.equity, ev: v.ev };
+  const put = v.invested ?? v.bets ?? [0, 0]; const top = Math.max(...put.filter((_x, i) => !v.folded?.[i]));
+  const behind = v.stacks ? v.stacks[v.player] : Math.max(0, (v.stack ?? 0) - put[v.player]);
+  const others = v.other_grids ? v.other_grids.map((g) => ({ player: g.player, cells: g.grid })) : v.other_grid ? [{ player: 1 - v.player, cells: v.other_grid }] : [];
+  return { pot: v.pot, board: v.board, player: v.player, names: props.names, behind, toCall: Math.max(0, top - put[v.player]), plays, own: { player: v.player, combos: v.combos }, others, equity: v.equity, ev: v.ev };
+}
+/** What was set up differently: from what the two tabs were solved from, else read from the start of the two results. */
+async function partsOf(theirs: NodeApi, which: "base" | "locked", otherSlot: number): Promise<{ parts: WhyPart[]; from: "setup" | "read" }> {
+  const lock: WhyPart[] = props.which === "locked" && props.lockedName ? [{ id: "lock", word: PART_WORD.lock }] : [];
+  const mine = specOf(props.slot ?? -1), other = specOf(otherSlot);
+  if (mine && other) return { parts: [...setupParts(mine, other), ...lock], from: "setup" };
+  const a = (await props.api.studyNode("base", [], true)) as Wide, b = (await theirs.studyNode(which, [], true)) as Wide; const parts: WhyPart[] = [];
+  const far = (x: number, y: number) => Math.abs(x - y) > 0.01 * Math.max(1, Math.abs(x), Math.abs(y));
+  const stacks = (v: Wide) => v.stacks ?? [v.stack ?? 0];
+  if (far(a.pot, b.pot) || stacks(a).some((x, i) => far(x, stacks(b)[i] ?? 0))) parts.push({ id: "money", word: PART_WORD.money });
+  const share = (g: api.Cell[]) => { const t = g.reduce((s, c) => s + Math.max(0, c?.weight ?? 0), 0); return g.map((c) => (t > 0 ? Math.max(0, c?.weight ?? 0) / t : 0)); };
+  const gap = (x?: api.Cell[], y?: api.Cell[]) => { if (!x || !y) return 0; const p = share(x), q = share(y); return p.reduce((s, w, i) => s + Math.abs(w - (q[i] ?? 0)), 0) / 2; };
+  const ranges = (v: Wide) => [{ player: v.player, grid: v.grid }, ...(v.other_grids ?? (v.other_grid ? [{ player: 1 - v.player, grid: v.other_grid }] : []))];
+  // a board card takes hands out of a range, so the same starting range reads a little differently on another board
+  const loose = a.board.join() === b.board.join() ? 0.01 : 0.06;
+  if (a.kind === "player" && b.kind === "player" && ranges(a).some((r) => gap(r.grid, ranges(b).find((x) => x.player === r.player)?.grid) > loose)) parts.push({ id: "ranges", word: PART_WORD.ranges });
+  const offer = (v: api.NodeView) => v.actions.map((x, i) => `${groupOf(x)}${v.pot > 0 ? Math.round((v.action_amounts[i] / v.pot) * 20) : 0}`).join();
+  if ((a.kind === "player" && b.kind === "player" && offer(a) !== offer(b)) || approx.value.length) parts.push({ id: "sizes", word: PART_WORD.sizes });
+  return { parts: [...parts, ...lock], from: "read" };
 }
 let run = 0;
 async function load() {
@@ -354,12 +393,12 @@ async function load() {
     if (mine !== run) return;
     if (b.kind !== "player" || b.player !== a.player) throw new Error("In the other solve this line does not lead to the same player's decision.");
     here.value = a; there.value = b; approx.value = line.notes;
-    // the explanation is built for two players so far; the measures themselves take more
-    if (props.names.length === 2 && a.board.length >= 3) {
+    if (a.board.length >= 3) {
       whyBusy.value = true; busy.value = false;
       try {
         const sa = await sideOf(a, props.api, props.which, props.history), sb = await sideOf(b, theirs, which, line.history);
-        if (mine === run) why.value = explain(sa, sb, { lockedName: own ? props.lockedName : "" });
+        const setup = own ? null : await partsOf(theirs, which, Number(pick.value.slice(4))).catch(() => null);
+        if (mine === run) why.value = explain(sa, sb, { lockedName: own ? props.lockedName : "", parts: setup?.parts, partsFrom: setup?.from });
       } catch { /* the comparison still stands without it */ }
       if (mine === run) whyBusy.value = false;
     }

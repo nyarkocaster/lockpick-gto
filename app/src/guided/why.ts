@@ -12,11 +12,21 @@ export interface WhyRange {
   cells?: { weight: number }[];
 }
 /** What the next player to act does after one of the plays. */
-export interface WhyReply { player: number; fold: number; passive: number; aggressive: number }
+export interface WhyReply {
+  player: number; fold: number; passive: number; aggressive: number;
+  /** with more players: what came between the play and this reply ("a fold from Small blind") */
+  after?: string;
+}
 export interface WhyPlay {
   label: string; kind: "fold" | "passive" | "aggressive"; allIn: boolean;
   /** a bet or raise as a share of the pot (0 for the rest) */
-  size: number; freq: number; reply?: WhyReply;
+  size: number; freq: number;
+  /** the next player's reply (two players) */
+  reply?: WhyReply;
+  /** with more players: each other player's reply in turn, each given that the ones before folded (or checked) */
+  replies?: WhyReply[];
+  /** with more players: the chance that every other player folds to this play */
+  takes?: number;
 }
 export interface WhySide {
   pot: number; board: string[]; player: number; names: string[];
@@ -48,7 +58,13 @@ export interface Why {
   hands: WhyHands[];
   /** which part of the range the change comes from, in a sentence */
   from: string;
+  /** what was set up differently, in a sentence ("" when it is not known) */
+  setup: string;
+  /** exactly one thing was set up differently, so the whole change comes from it */
+  single: boolean;
 }
+/** A part of the setup that differs between the two solves ("the board", "the pot and the stacks"). */
+export interface WhyPart { id: string; word: string }
 
 const RANKS = "AKQJT98765432", SUITS = "shdc";
 const pc = (x: number) => `${Math.round(x * 100)}%`;
@@ -126,7 +142,7 @@ function twin(p: WhyPlay, others: WhyPlay[]): WhyPlay | null {
  * Compares the same decision in two spots. `a` is the solve on screen ("here"), `b` the other ("there").
  * `lockedName`: the two are one result with and without its locks.
  */
-export function explain(a: WhySide, b: WhySide, opts: { lockedName?: string } = {}): Why {
+export function explain(a: WhySide, b: WhySide, opts: { lockedName?: string; parts?: WhyPart[]; partsFrom?: "setup" | "read" } = {}): Why {
   // "You (Big blind)" reads badly inside a sentence ("You (Big blind) has"): the seat alone is used
   const nm = (i: number, or: string) => (a.names[i] ?? or).replace(/^You \((.+)\)$/, "$1");
   const me = nm(a.player, "The player");
@@ -151,34 +167,44 @@ export function explain(a: WhySide, b: WhySide, opts: { lockedName?: string } = 
   const fitSize = (push: number): WhyReason["fits"] => (dSize !== null && Math.abs(dSize) >= 0.06 ? (push * dSize > 0 ? "fits" : "against") : fit(push));
   const reasons: WhyReason[] = [];
 
-  // 0. the same spot against a locked player
-  if (opts.lockedName) reasons.push({ id: "lock", weight: 0.5, fact: `The two are one spot, with and without ${opts.lockedName}.`, follows: "Ranges, stacks and board are the same, so the reasons are in what the locked player does differently. Those come first.", fits: "" });
+  const many = a.others.length > 1;
 
   // 1. what the next player does after each play
+  const reps = (p: WhyPlay) => p.replies ?? (p.reply ? [p.reply] : []);
   for (const p of a.plays) {
-    const q = twin(p, b.plays); if (!q || !p.reply || !q.reply || p.reply.player !== q.reply.player) continue;
+    const q = twin(p, b.plays); if (!q) continue;
     // a reply is only read where the play is really made in both solves, and to a bet of about the same size
     if (Math.min(p.freq, q.freq) < 0.03 || Math.abs(q.size - p.size) > Math.max(0.12, 0.25 * p.size)) continue;
-    const who = nm(p.reply.player, "the next player"); const lockBoost = opts.lockedName ? 1.6 : 1;
-    if (p.kind === "passive" && /^Check/.test(p.label)) {
-      const d = q.reply.aggressive - p.reply.aggressive;
-      if (Math.abs(d) >= 0.08) reasons.push({ id: "reply-check", weight: Math.abs(d) * 1.2 * lockBoost,
-        fact: `After a check, ${who} bets ${pc(q.reply.aggressive)} of the time there, against ${pc(p.reply.aggressive)} here.`,
-        follows: d > 0 ? "A player who bets more when checked to pays off checks with strong hands (to call or raise) and makes checking weak hands cost more. Strong hands check more and the betting range thins out." : "A player who bets less when checked to lets weak hands see the next card for free, and gives strong hands less reason to wait. Strong hands bet for themselves more.",
-        fits: quiet ? "" : Math.abs(dPass) >= 0.03 ? ((d > 0) === (dPass > 0) ? "fits" : "against") : "" });
-    }
-    if (p.kind === "aggressive") {
-      const d = q.reply.fold - p.reply.fold; const size = p.allIn ? "an all-in" : `a ${facing ? "raise" : "bet"} of ${pc(p.size)} of the pot`;
-      if (Math.abs(d) >= 0.05) reasons.push({ id: "reply-fold", weight: Math.abs(d) * 1.5 * lockBoost,
-        fact: `Facing ${size}, ${who} folds ${pc(q.reply.fold)} of the time there, against ${pc(p.reply.fold)} here.`,
-        follows: d > 0 ? "More folds make every bluff worth more, and give strong hands less to win by betting. Weak hands bet more and some strong hands slow down." : "Fewer folds make bluffs worth less and value bets worth more. The betting range moves toward hands that want to be called.",
-        fits: fit(d) });
-      const r = q.reply.aggressive - p.reply.aggressive;
-      if (Math.abs(r) >= 0.05) reasons.push({ id: "reply-raise", weight: Math.abs(r) * 1.3 * lockBoost,
-        fact: `Facing ${size}, ${who} raises ${pc(q.reply.aggressive)} of the time there, against ${pc(p.reply.aggressive)} here.`,
-        follows: r > 0 ? "More raises punish thin bets: a medium hand that bets and is raised has to give up the pot. Betting ranges get tighter or smaller." : "Fewer raises make thin bets safer. More medium hands can bet.",
-        fits: fit(-r) });
-    }
+    const lockBoost = opts.lockedName ? 1.6 : 1;
+    const size = p.allIn ? "an all-in" : `a ${facing ? "raise" : "bet"} of ${pc(p.size)} of the pot`;
+    if (p.kind === "aggressive" && p.takes !== undefined && q.takes !== undefined && Math.abs(q.takes - p.takes) >= 0.05) { const d = q.takes - p.takes;
+      reasons.push({ id: "reply-allfold", weight: Math.abs(d) * 1.7 * lockBoost,
+        fact: `${size[0].toUpperCase() + size.slice(1)} wins the pot at once ${pc(q.takes)} of the time there, against ${pc(p.takes)} here: that is how often every other player folds.`,
+        follows: d > 0 ? "A bet that takes the pot more often makes every bluff worth more. With two players to get through that is rare, so a rise here moves weak hands into the betting range." : "A bet that takes the pot less often has to be right when called. With two players to get through, the betting range moves toward hands that want callers.",
+        fits: fit(d) }); }
+    reps(p).forEach((rp, k) => {
+      const rq = reps(q)[k]; if (!rq || rq.player !== rp.player || (rp.after ?? "") !== (rq.after ?? "")) return;
+      const who = nm(rp.player, "the next player"); const after = rp.after ? ` and ${rp.after}` : ""; const later = k ? 0.8 : 1;
+      if (p.kind === "passive" && /^Check/.test(p.label)) {
+        const d = rq.aggressive - rp.aggressive;
+        if (Math.abs(d) >= 0.08) reasons.push({ id: "reply-check", weight: Math.abs(d) * 1.2 * lockBoost * later,
+          fact: `After a check${after}, ${who} bets ${pc(rq.aggressive)} of the time there, against ${pc(rp.aggressive)} here.`,
+          follows: d > 0 ? "A player who bets more when checked to pays off checks with strong hands (to call or raise) and makes checking weak hands cost more. Strong hands check more and the betting range thins out." : "A player who bets less when checked to lets weak hands see the next card for free, and gives strong hands less reason to wait. Strong hands bet for themselves more.",
+          fits: quiet ? "" : Math.abs(dPass) >= 0.03 ? ((d > 0) === (dPass > 0) ? "fits" : "against") : "" });
+      }
+      if (p.kind === "aggressive") {
+        const d = rq.fold - rp.fold; const then = rp.after ? `, after ${rp.after}` : "";
+        if (Math.abs(d) >= 0.05) reasons.push({ id: "reply-fold", weight: Math.abs(d) * 1.5 * lockBoost * later,
+          fact: `Facing ${size}${then}, ${who} folds ${pc(rq.fold)} of the time there, against ${pc(rp.fold)} here.`,
+          follows: d > 0 ? "More folds make every bluff worth more, and give strong hands less to win by betting. Weak hands bet more and some strong hands slow down." : "Fewer folds make bluffs worth less and value bets worth more. The betting range moves toward hands that want to be called.",
+          fits: fit(d) });
+        const r = rq.aggressive - rp.aggressive;
+        if (Math.abs(r) >= 0.05) reasons.push({ id: "reply-raise", weight: Math.abs(r) * 1.3 * lockBoost * later,
+          fact: `Facing ${size}${then}, ${who} raises ${pc(rq.aggressive)} of the time there, against ${pc(rp.aggressive)} here.`,
+          follows: r > 0 ? "More raises punish thin bets: a medium hand that bets and is raised has to give up the pot. Betting ranges get tighter or smaller." : "Fewer raises make thin bets safer. More medium hands can bet.",
+          fits: fit(-r) });
+      }
+    });
   }
 
   // 2. whose range is stronger
@@ -197,7 +223,7 @@ export function explain(a: WhySide, b: WhySide, opts: { lockedName?: string } = 
     const leadA = ownA.strong - xA.strong, leadB = ownB.strong - xB.strong;
     if (Math.abs(leadB - leadA) >= 0.03) reasons.push({ id: "nuts", weight: Math.abs(leadB - leadA) * 4,
       fact: `Two pair or better: ${me} ${pc(ownB.strong)}, ${who} ${pc(xB.strong)} there; ${me} ${pc(ownA.strong)}, ${who} ${pc(xA.strong)} here.`,
-      follows: leadB > leadA ? "The player with more of the strongest hands can bet big and often, because the other range cannot raise back freely." : "With fewer of the strongest hands than before, big bets run into more hands that can raise, so bets get smaller or turn into checks.",
+      follows: leadB > leadA ? `The player with more of the strongest hands can bet big and often, because ${many ? "that" : "the other"} range cannot raise back freely.` : "With fewer of the strongest hands than before, big bets run into more hands that can raise, so bets get smaller or turn into checks.",
       fits: fitSize(leadB - leadA) });
     if (Math.abs(xB.air - xA.air) >= 0.05) reasons.push({ id: "air", weight: Math.abs(xB.air - xA.air) * 2.2,
       fact: `${who} holds no pair and no draw ${pc(xB.air)} of the time there, against ${pc(xA.air)} here.`,
@@ -206,12 +232,12 @@ export function explain(a: WhySide, b: WhySide, opts: { lockedName?: string } = 
     const gap = rangeGap(o, o2, a.board, b.board);
     if (gap >= 0.1 && a.board.join() === b.board.join()) reasons.push({ id: "range-other", weight: gap * 1.2,
       fact: `${who} arrives with a different range: ${pc(gap)} of it is different hands.`,
-      follows: "Every number above follows from which hands that range holds; the two solves are answering different opponents.", fits: "" });
+      follows: opts.lockedName ? "The lock changes which hands take this line, so the range that gets here is another one. The other lines about that range follow from this." : "The other lines about that range follow from which hands it holds; the two solves are answering different opponents.", fits: "" });
   });
   const ownGap = rangeGap(a.own, b.own, a.board, b.board);
   if (ownGap >= 0.1 && a.board.join() === b.board.join()) reasons.push({ id: "range-own", weight: ownGap * 1.2,
     fact: `${me} arrives with a different range: ${pc(ownGap)} of it is different hands.`,
-    follows: "Part of the change is which hands are here to play, and part is how the same hand is played.", fits: "" });
+    follows: opts.lockedName ? "The lock changes which hands take this line. Part of the change is which hands are here to play, and part is how the same hand is played." : "Part of the change is which hands are here to play, and part is how the same hand is played.", fits: "" });
 
   // 4. money behind against the pot
   const sprA = a.pot > 0 ? a.behind / a.pot : 0, sprB = b.pot > 0 ? b.behind / b.pot : 0;
@@ -249,7 +275,24 @@ export function explain(a: WhySide, b: WhySide, opts: { lockedName?: string } = 
     fact: `The ${facing ? "raise" : "bet"} sizes on offer differ: ${offA.map((x) => x + "%").join(", ")} here; ${offB.map((x) => x + "%").join(", ")} there.`,
     follows: "Each hand takes the size nearest to the one it wants. With other sizes to pick from, hands move between betting and checking even when nothing else changed.", fits: "" });
 
-  reasons.sort((x, y) => (x.id === "lock" ? -1 : y.id === "lock" ? 1 : 0) || y.weight - x.weight);
+  reasons.sort((x, y) => y.weight - x.weight);
+  // with more players the replies come one line a player: at most three of them are kept, so the ranges and the
+  // money still get a line
+  let replies = 0; const shown = reasons.filter((r) => !/^reply-/.test(r.id) || ++replies <= 3).slice(0, many ? 5 : 4);
+
+  // --- what was set up differently. One thing: the whole change comes from it, and the lines say how.
+  const parts = [...(opts.parts ?? [])];
+  if (a.board.join() !== b.board.join() && !parts.some((x) => x.id === "board")) parts.unshift({ id: "board", word: "the board" });
+  const list = (w: string[]) => (w.length < 2 ? w.join("") : w.slice(0, -1).join(", ") + " and " + w[w.length - 1]);
+  const lead = opts.partsFrom === "read" ? "Of what can be read from the two results, " : "";
+  const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+  let setup = "", single = false;
+  if (opts.lockedName) { single = true; setup = quiet ? `The only difference in the setup is ${opts.lockedName}, and at this decision it changes nothing.` : `The only difference in the setup is ${opts.lockedName}, so all of the change comes from it. The starting ranges, the stacks and the board are the same; the lines below show the lock at work.`; }
+  else if (opts.partsFrom) {
+    if (parts.length === 1) { single = true; setup = quiet ? cap(`${lead}the only difference in the setup is ${parts[0].word}, and at this decision it changes nothing.`) : cap(`${lead}the only difference in the setup is ${parts[0].word}, so all of the change comes from it. The lines below show how it does its work.`); }
+    else if (parts.length > 1) setup = cap(`${lead}${parts.length} things are set up differently: ${list(parts.map((x) => x.word))}. Each has a part in the change. The lines below rank what follows from them; they do not say how much each accounts for.`);
+    else setup = quiet ? "" : cap(`${lead}nothing is set up differently: this is one spot solved twice. A change this size is inside what the two solves' accuracy allows, or one of them was stopped early.`);
+  }
 
   // --- which hands the change comes from: each kind of hand's share of the main play in the two solves
   const kind: WhyPlay["kind"] = Math.abs(dAgg) >= 0.03 || !facing ? "aggressive" : "fold"; const what = kind === "aggressive" ? betWord : "folds";
@@ -275,5 +318,5 @@ export function explain(a: WhySide, b: WhySide, opts: { lockedName?: string } = 
       : lead === middle && middle / all >= 0.45 ? `Most of the change is in ${BAND_WORD.mid.replace(/^a /, "")}s: it is about protection and keeping the pot small.`
       : "The change is spread across strong, medium and weak hands.";
   }
-  return { quiet, changed, reasons: reasons.slice(0, opts.lockedName ? 5 : 4), hands: hands.slice(0, 5).map(({ band: _b, ...h }) => h), from };
+  return { quiet, changed, reasons: shown, hands: hands.slice(0, 5).map(({ band: _b, ...h }) => h), from, setup, single };
 }
