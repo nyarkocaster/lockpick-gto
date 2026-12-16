@@ -162,7 +162,7 @@ export const equityCount = (rangeA: string, rangeB: string, board: string) => ca
 type Fns = typeof import("./api");
 /** The same functions as this module, each addressed to one result tab's solve. */
 // the calls that replace or extend a tab's solve, and how a page that has to wait for one says it
-const WORK: Record<string, string> = { studySolve: "being solved again", studyContinue: "being solved further", studyRelock: "being solved again with a lock", studyTurn: "having a card solved exactly" };
+const WORK: Record<string, string> = { studyPickSizes: "having its bet sizes picked by a rough solve", studySolve: "being solved again", studyContinue: "being solved further", studyRelock: "being solved again with a lock", studyTurn: "having a card solved exactly" };
 export function apiFor(slot: number): Fns {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(me)) {

@@ -674,6 +674,10 @@
               <i v-for="k in 32" :key="k" :class="k <= Math.max(1, Math.round(solvePct / 100 * 32)) ? 'on' : ''"></i>
             </div>
             <p class="text-sm mt-1.5 fact">{{ stageText }}</p>
+            <div v-if="slowWhy.length" class="mt-2 border-t border-felt pt-2 text-sm" data-slow-why>
+              <b>Why this takes longer than a plain solve</b>
+              <ul class="mt-1 list-disc pl-5 space-y-1"><li v-for="w in slowWhy" :key="w">{{ w }}</li></ul>
+            </div>
             <button class="btn-quiet w-full mt-2" :disabled="stopping" @click="stopNow">{{ stopping ? "Stopping…" : "Stop early" }}</button>
             <p class="hint mt-1.5">The result opens by itself when this finishes. The rest of the app stays usable meanwhile; changes made on this page apply to the next solve.</p>
           </div>
@@ -681,6 +685,7 @@
             <button class="btn-solve" :disabled="!!problem || !!estimate.problem || reporting || queueRunning || leaksRunning || (!!estimate.slow && !memory.allowSlow)" @click="go">Solve this spot</button>
             <button class="btn-quiet shrink-0 !px-2.5" :disabled="!!problem || !!estimate.problem || queueRunning" title="Line this spot up to be solved later with others, one after another, each saved to the library" @click="addToQueue">Queue</button>
           </div>
+          <p v-if="autoSizes && spot.players.length === 2 && !solving" class="mt-1.5 text-xs" data-auto-note><b>This will be two solves.</b> “Pick the bet sizes for me” is on (under the bet sizes, in the advanced options): a rough solve chooses the sizes first, which takes a few times as long. <button class="underline hover:text-accent" @click="autoSizes = false">Turn it off</button></p>
           <p v-if="problem || estimate.problem || runError" class="mt-2 text-sm font-bold text-danger">{{ problem || estimate.problem || runError }}</p>
           <p v-if="spot.players.length && board.length >= 3 && !solving" class="mt-1.5 text-xs">
             <button class="underline text-muted hover:text-accent" title="Ranges, board, pot, stacks and bet sizes as plain text, to paste into another solver or a note" @click="copySetup">{{ setupCopied || "Copy this setup as text" }}</button>
@@ -732,6 +737,7 @@ import { useStore } from "../../store";
 import { RANGES, RANK_CHARS, SUIT_CHARS, SUIT_COLOR, SUIT_SYMBOL, cardStr, PROFILES, type ScenarioResult } from "../../guided/data";
 import { importRange, parseRange, rangePercent } from "../../guided/rangeTools";
 import { report, solvePercent } from "../../guided/activity";
+import { working } from "../../guided/working";
 import { studyCancel, studyProgress } from "../../guided/api";
 import type { StudySpec } from "../../guided/api";
 import TreeLines from "./TreeLines.vue";
@@ -1355,7 +1361,26 @@ const elapsed = ref(0);
 const withHabit = ref(false);
 const progressPct = computed(() => Math.min(100, Math.round((progress.value[1] / Math.max(1, progress.value[2])) * 100)));
 const elapsedText = computed(() => (elapsed.value < 60 ? `${elapsed.value}s` : `${Math.floor(elapsed.value / 60)}m ${elapsed.value % 60}s`));
-const phaseText = computed(() => (!withHabit.value ? "Solving…" : progress.value[0] >= 2 ? "Step 2 of 2: your best counter to the habit" : "Step 1 of 2: balanced play"));
+// A solve can be more than one run of the solver: a rough run first when the bet sizes are picked for the player, and
+// a second run against a habit. `pass` counts them as the step count starts again, so the bar goes on from where it
+// was and the words say which run this is.
+const pass = ref(1);
+const solvingAuto = computed(() => solving.value === "two" && !!(solvingSetup.value?.autoSizes ?? autoSizes.value));
+const passes = computed(() => (solvingAuto.value ? 1 : 0) + 1 + (withHabit.value ? 1 : 0));
+const phaseText = computed(() => {
+  if (solvingAuto.value) { const names = ["a rough solve to pick the bet sizes", withHabit.value ? "balanced play, with the sizes picked" : "the real solve, with the sizes picked", "your best counter to the habit"]; const k = Math.min(pass.value, passes.value); return `Solve ${k} of ${passes.value}: ${names[k - 1]}`; }
+  return !withHabit.value ? "Solving…" : progress.value[0] >= 2 ? "Step 2 of 2: your best counter to the habit" : "Step 1 of 2: balanced play";
+});
+/** what makes this solve take longer than a plain one, so a slow solve can be traced to its cause */
+const slowWhy = computed(() => {
+  const out: string[] = [];
+  if (solvingAuto.value) out.push("“Pick the bet sizes for me” is on, so the spot is solved twice: a rough solve with five sizes to choose from, then the real one. That takes a few times as long as one solve. It is under the bet sizes in the advanced options.");
+  if (solving.value === "two" && accuracyPct.value < 0.5) out.push(`The accuracy asked for is ${accuracyPct.value}% of the pot. The usual 0.5% is reached much sooner.`);
+  if (withHabit.value) out.push("A habit is set for a player, so the spot is solved once for balanced play and once for the best play against the habit.");
+  const others = [...working.entries()].filter(([id]) => id < 9000);
+  if (others.length > 1) out.push("Another result is being solved at the same time, so both run slower.");
+  return out;
+});
 const stopEarly = () => (solving.value === "two" ? studyCancel() : mwCancel());
 // what the solve is doing, in words, and how far along it is
 const stopping = ref(false);
@@ -1372,13 +1397,14 @@ const stageText = computed(() => {
   return `Step ${step}. Within ${gap.toFixed(2)}% of the pot of balanced play${stale ? ` when last measured, at step ${gapAt.value}` : ""}${targetGap.value ? `; it stops at ${targetGap.value}%` : ""}.`;
 });
 watch(() => [solving.value, progress.value, elapsed.value] as const, ([on, g]) => {
-  if (!on) { first = { step: 0, gap: 0 }; last = { step: 0, gap: 0 }; solvePct.value = 0; stopping.value = false; report("builder", null); return; }
-  if (g[1] === 0 || g[1] < first.step) { first = { step: 0, gap: 0 }; last = { step: 0, gap: 0 }; solvePct.value = 0; } // a new solve, or the second of two
+  if (!on) { first = { step: 0, gap: 0 }; last = { step: 0, gap: 0 }; solvePct.value = 0; pass.value = 1; stopping.value = false; report("builder", null); return; }
+  // the step count starting again is the next run of the same solve: the bar carries on, it does not start over
+  if (g[1] === 0 || g[1] < first.step || g[1] < last.step) { if (first.step > 0 || last.step > 0) pass.value = Math.min(passes.value, pass.value + 1); first = { step: 0, gap: 0 }; last = { step: 0, gap: 0 }; }
   const read = g[1] > 0 && g[3] !== 100; // 100 stands for "no reading yet"
   const readAt = gapAt.value > 0 ? gapAt.value : g[1];
   if (!first.gap && read) first = { step: readAt, gap: g[3] };
   if (read && g[3] !== last.gap) last = { step: readAt, gap: g[3] }; // the reading is taken every few steps and stands until the next
-  solvePct.value = Math.max(solvePct.value, solvePercent(first, last, g[1], targetGap.value, g[2]));
+  solvePct.value = Math.max(solvePct.value, (100 * (pass.value - 1) + solvePercent(first, last, g[1], targetGap.value, g[2])) / passes.value);
   const what = leaksRunning.value ? `Leak finder, hand ${leakAt.value} of ${leakGoal.value}` : queueRunning.value ? "Queue" : "Solving";
   report("builder", { label: what, pct: solvePct.value, clock: elapsedText.value, detail: stageText.value, view: "builder", open: () => void showSolving() });
 });

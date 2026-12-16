@@ -21,6 +21,10 @@
           <span>{{ elapsedText }} elapsed</span>
           <span>{{ etaText }}</span>
         </div>
+        <div v-if="slowWhy.length" class="mt-4 border border-rule p-3 text-sm" data-slow-why>
+          <b>Why this one takes longer than a plain solve</b>
+          <ul class="mt-1 list-disc pl-5 space-y-1"><li v-for="w in slowWhy" :key="w">{{ w }}</li></ul>
+        </div>
         <p class="hint mt-5 text-center max-w-[52ch] mx-auto">
           The solver plays the spot against itself over and over, and stops when neither player could gain more than
           {{ accuracy.pct }}% of the pot by changing strategy.<template v-if="expl < 100"> It's at {{ expl.toFixed(2) }}% now.</template>
@@ -604,7 +608,7 @@
 </template>
 
 <script setup lang="ts">
-import { lingering, reportWhile } from "../../guided/activity";
+import { activity, lingering, reportWhile } from "../../guided/activity";
 import EvCompare from "./EvCompare.vue";
 import { computed, nextTick, reactive, ref, watch, onMounted, onBeforeUnmount } from "vue";
 import InfoTip from "./InfoTip.vue";
@@ -629,6 +633,7 @@ import Practice from "./Practice.vue";
 import { handClass, preVerdict, reviewPreflop, type PreLine, type PreReview } from "../../guided/preflopReview";
 import DiffView from "./DiffView.vue";
 import { noteSpec } from "../../guided/specs";
+import { working } from "../../guided/working";
 import type { Aside } from "./DiffView.vue";
 import AdjustQuiz from "./AdjustQuiz.vue";
 import { engine2 } from "../../guided/practice";
@@ -1281,14 +1286,35 @@ const phaseText = computed(() =>
   picking.value ? `First, a rough solve to pick bet sizes: trying ${SIZES_TRIED.join(", ")}% of the pot` :
   ["Starting", "Step 1 of " + (leakList.value.length ? 2 : 1) + ": the normal (game-theory) strategy", "Applying the habit to every decision", "Step 2 of 2: your best counter-strategy", "Done", "Stopped"][phase.value] ?? ""
 );
-const progressPct = computed(() => {
+/** how far the solve is by the solver's own readings. Those can dip: the distance from the target does not fall at
+ *  every step, and a rough solve to pick bet sizes starts its count again for the real one. */
+const rawPct = computed(() => {
   const target = accuracy.value.pct;
   const conv = expl.value <= target ? 1 : Math.max(0, Math.min(1, Math.log(100 / expl.value) / Math.log(100 / target)));
   const p = Math.max(iter.value / maxIter.value, conv);
-  if (!leakList.value.length) return Math.round(p * 100);
-  if (phase.value <= 1) return Math.round(p * 50);
-  if (phase.value === 2) return 50;
-  return Math.round(50 + p * 50);
+  // with "pick the bet sizes for me" the rough solve is the first quarter of the bar and the real solve the rest
+  const two = autoSizes.value && custom.value && step.value === "solving"; const lo = two ? (picking.value ? 0 : 25) : 0, span = two ? (picking.value ? 25 : 75) : 100;
+  if (!leakList.value.length) return Math.round(lo + (p * span));
+  if (phase.value <= 1) return Math.round(lo + p * span * 0.5);
+  if (phase.value === 2) return Math.round(lo + span * 0.5);
+  return Math.round(lo + span * (0.5 + p * 0.5));
+});
+/** what the bar shows: it never goes back while one piece of work runs */
+const progressPct = ref(0);
+const runKey = computed(() => `${step.value}|${relocking.value}|${furthering.value}|${simplerBusy.value ? 1 : 0}`);
+watch(runKey, () => { progressPct.value = 0; });
+watch(rawPct, (v) => { if (v > progressPct.value) progressPct.value = Math.min(100, v); });
+/** what makes this solve take longer than a plain one, so a slow solve can be traced to its cause */
+const slowWhy = computed(() => {
+  const out: string[] = [];
+  if (autoSizes.value && custom.value) out.push(`“Pick the bet sizes for me” is on, so this is two solves: a rough one to choose the sizes${picking.value ? " (running now)" : " (done)"}, then the real one${picking.value ? "" : " (running now)"}. It is in the setup's advanced options; untick it to solve once.`);
+  if (accuracy.value.pct < 0.5) out.push(`The accuracy asked for is ${accuracy.value.pct}% of the pot. The usual 0.5% is reached much sooner.`);
+  if (leakList.value.length) out.push("A habit is set for a player, so the spot is solved twice: the normal strategy, then the best play against the habit.");
+  if (lowMemory.value) out.push("The solve is larger than the free memory, so it runs the slower way that uses less of it.");
+  const others = [...working.entries()].filter(([id]) => id !== props.slot);
+  if (others.length) out.push(`Another result is ${others[0][1]} at the same time, so both run slower.`);
+  else if (activity.solve?.label === "Measuring") out.push("“Measure each one” is running in Difference at the same time, so both run slower.");
+  return out;
 });
 const elapsedText = computed(() => secs((now.value - startedAt.value) / 1000));
 // a node lock or "solve further" on this result shows in the menu bar too, on every page
