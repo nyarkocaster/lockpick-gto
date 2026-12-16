@@ -185,7 +185,7 @@ export interface SessionHand {
   /** "review": two players, so the decision-by-decision review applies. "study": three players, the spot can be solved but not reviewed. */
   kind: "review" | "study";
 }
-export interface Session { hands: SessionHand[]; total: number; left: { why: string; count: number }[] }
+export interface Session { hands: SessionHand[]; total: number; left: { why: string; count: number }[]; /** hands that could not be read, with the reason: shown for typed hands, where the reason says what to fix */ problems?: { no: number; message: string }[] }
 
 /**
  * The players whose cards a file shows, with how many hands each was dealt, most hands first.
@@ -200,13 +200,14 @@ export function dealtPlayers(text: string): { name: string; hands: number }[] {
 /** Reads a whole session (many hands in one paste or file) and lists the hands that can be studied, biggest first. */
 export function readSession(text: string, asPlayer?: string): Session {
   const parts = splitHands(text);
-  const hands: SessionHand[] = []; const left = new Map<string, number>();
+  const hands: SessionHand[] = []; const left = new Map<string, number>(); const problems: { no: number; message: string }[] = [];
   const skip = (why: string) => left.set(why, (left.get(why) ?? 0) + 1);
   parts.forEach((part, i) => {
     let p: ParsedHand;
     try { p = parseHandHistory(part, asPlayer); } catch (e) {
       const m = String((e as Error).message ?? e);
       skip(/was not dealt into/.test(m) ? "that player was not in the hand" : /ended before the flop/.test(m) ? "ended before the flop" : /not no-limit hold'em/.test(m) ? "not no-limit hold'em" : /more than nine/.test(m) ? "more than nine players" : "could not be read");
+      if (!/was not dealt into|ended before the flop|not no-limit hold'em|more than nine/.test(m) && problems.length < 20) problems.push({ no: i + 1, message: m });
       return;
     }
     const acts = p.later.filter((s): s is Extract<LaterStep, { kind: "action" }> => s.kind === "action");
@@ -227,5 +228,5 @@ export function readSession(text: string, asPlayer?: string): Session {
     });
   });
   hands.sort((a, b) => (a.kind === b.kind ? b.heroPut - a.heroPut || a.no - b.no : a.kind === "review" ? -1 : 1));
-  return { hands, total: parts.length, left: [...left].map(([why, count]) => ({ why, count })).sort((a, b) => b.count - a.count) };
+  return { hands, total: parts.length, left: [...left].map(([why, count]) => ({ why, count })).sort((a, b) => b.count - a.count), problems };
 }

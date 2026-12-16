@@ -111,6 +111,8 @@
           <h1>Hands you played</h1>
           <p><i>Paste a hand history</i> on <i>Study a spot</i> reads one hand or a whole session from most poker sites. A single hand fills in the table, the action, the flop and your cards. After the solve, the result prices each of your decisions against the solver's play and shows how much each one gave up.</p>
           <p>A session is listed by how much you put in after the flop, so the hands that mattered come first, with statistics for each player in the session.</p>
+          <p>Hands from a live game, or from anywhere without a file, can be typed in a few short lines or built with <i>Write a hand</i>. The whole way through, from getting the hands to reviewing a session in one go:</p>
+          <div class="mt-2 rounded-md border border-rule p-3"><HandGuide /></div>
         </section>
 
         <section id="library">
@@ -173,6 +175,7 @@
 </template>
 
 <script setup lang="ts">
+import HandGuide from "./guided/HandGuide.vue";
 import { DISCORD, VERSION, reportOpen } from "../guided/report";
 import { ref } from "vue";
 import Wordmark from "./Wordmark.vue";

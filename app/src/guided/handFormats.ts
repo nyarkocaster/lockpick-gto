@@ -3,6 +3,8 @@
 // sites that follow it (GGPoker, Winamax), 888poker and partypoker, Americas Cardroom and the rest
 // of the Winning network, Ignition / Bovada / Bodog, iPoker (XML), and PokerNow logs.
 
+import { looksTyped, readTyped, splitTyped } from "./handNotes";
+
 export interface Normalised {
   /** the hand in PokerStars layout */
   text: string;
@@ -365,6 +367,7 @@ const START = {
 /** Cuts a paste or a file holding many hands into one text per hand, each readable by `toStarsLayout`. */
 export function splitHands(raw: string): string[] {
   const text = raw.replace(/^\uFEFF/, "").replace(/\r/g, "");
+  if (looksTyped(text)) return splitTyped(text);
   if (/<game\b/i.test(text) && /<round\b/i.test(text)) {
     const head = text.slice(0, text.search(/<game\b/i));
     return (text.match(/<game\b[\s\S]*?<\/game>/gi) ?? []).map((g) => `${head}${g}\n</session>`);
@@ -399,6 +402,8 @@ export function toStarsLayout(raw: string): Normalised {
   const text = raw.replace(/^﻿/, "").replace(/\r/g, "");
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
   if (!lines.length) throw new Error("Paste a hand history first.");
+  // a hand typed in Lockpick's own short notation (handNotes.ts)
+  if (looksTyped(text)) { const parts = splitTyped(text); const res = emit(readTyped(parts[0])); if (parts.length > 1) res.notes.push("Several hands were pasted; only the first is read."); return res; }
   const top = text.slice(0, 700);
   if (/omaha|\bPLO\d*\b|stud\b|razz|draw\b|short ?deck|6\+ hold/i.test(top) && !/<gametype>\s*Holdem/i.test(top) && !/Hold'?em No Limit|No Limit Hold'?em|NL Texas Hold'?em|Holdem no limit|\(Hold'em\)|HOLDEM/i.test(top))
     throw new Error("This hand is not no-limit hold'em. Lockpick studies no-limit hold'em only.");

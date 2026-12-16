@@ -80,14 +80,19 @@
       <section v-if="hhOpen" class="panel">
         <h2 class="font-bold">Load a hand you played, or a whole session</h2>
         <p class="hint mt-1">Paste the hand's text as the site saved it. PokerStars, GGPoker, Winamax, 888poker, partypoker, Americas Cardroom, Ignition and Bovada, iPoker sites and PokerNow logs are read. The table, each player's preflop action, the stacks, the flop and your cards are filled in below for you to check. Paste or open a whole session and you get a list of the hands worth studying, biggest first.</p>
-        <textarea v-model="hhText" rows="7" class="input w-full mt-2 font-mono text-xs" placeholder="Paste one hand, or a whole session, here" aria-label="Hand history text" @input="hhFile = ''; hhFileText = ''"></textarea>
+        <p class="hint mt-1">No file, or a live game? Type the hand in a few short lines (“hero BTN AhQh”, then “CO 10, BTN call”, then “flop Kh 7h 2c: CO 15, BTN call”), or build it with <i>Write a hand</i>.</p>
+        <textarea v-model="hhText" rows="7" class="input w-full mt-2 font-mono text-xs" placeholder="Paste one hand, or a whole session, here. Or type one:&#10;&#10;1/2, 300 effective, hero BTN AhQh&#10;CO 10, BTN call, BB call&#10;flop Kh 7h 2c: BB check, CO 15, BTN call, BB fold&#10;turn 4s: CO 40, BTN call" aria-label="Hand history text" @input="hhFile = ''; hhFileText = ''"></textarea>
         <div class="mt-2 flex items-center gap-3 flex-wrap">
           <button class="btn-quiet" :disabled="!hhSource.trim()" @click="loadPasted">Load</button>
           <label class="btn-quiet cursor-pointer">Open a file<input type="file" accept=".txt,.xml,.csv,.log,text/plain" class="hidden" @change="openFile" /></label>
+          <button class="pill" :class="writerOpen ? 'pill-on' : ''" data-writer-open @click="writerOpen = !writerOpen">Write a hand</button>
+          <button class="pill" :class="guideOpen ? 'pill-on' : ''" data-guide-open @click="guideOpen = !guideOpen">How to review hands, step by step</button>
           <span v-if="hhFile" class="text-sm">{{ hhFile }}</span>
           <span v-if="hhDone" class="text-sm font-bold text-accent">Loaded{{ hhSite ? ` (${hhSite} hand)` : "" }}. Check steps 1 to 4 below{{ heroHand ? `; your hand ${heroHand} will be tracked on the result` : "" }}.</span>
         </div>
-        <p v-if="hhError" class="mt-2 text-sm font-bold text-danger">{{ hhError }}</p>
+        <HandWriter v-if="writerOpen" class="mt-2" @add="addWritten" />
+        <div v-if="guideOpen" class="mt-2 rounded-md border border-rule p-3"><HandGuide /></div>
+        <p v-if="hhError" class="mt-2 text-sm font-bold text-danger" data-hh-error>{{ hhError }}</p>
         <div v-if="asPlayer" class="mt-2 flex flex-wrap items-center gap-2 text-sm">
           <label for="as-player">This record shows several players' cards. Read it as the hands of</label>
           <select id="as-player" v-model="asPlayer" class="input !py-1 !w-auto" :disabled="leaksRunning" @change="loadPasted"><option v-for="p in shown" :key="p.name" :value="p.name">{{ p.name }} ({{ p.hands }} hands)</option></select>
@@ -96,6 +101,9 @@
           <p class="text-sm"><b>{{ session.total }} hands in this session.</b>
             {{ session.hands.length ? `${session.hands.length} can be studied` : "None can be studied" }}<template v-if="session.left.length">; left out: {{ session.left.map((l) => `${l.count} ${l.why}`).join(", ") }}</template>.
             <template v-if="session.hands.length"> Listed by how much you put in after the flop. Each one is solved when you study it, which takes minutes, so start with the big ones.</template></p>
+          <ul v-if="session.problems?.length" class="mt-1 space-y-0.5 text-sm" data-hh-problems>
+            <li v-for="pr in session.problems" :key="pr.no" class="text-danger"><b>Hand {{ pr.no }} could not be read.</b> {{ pr.message }}</li>
+          </ul>
           <div v-if="session.hands.length" class="mt-2 max-h-80 overflow-auto border border-rule rounded">
             <table class="w-full text-sm">
               <thead class="text-left text-muted sticky top-0 bg-surface"><tr><th class="px-2 py-1">Hand</th><th class="px-2">Your cards</th><th class="px-2">Seat</th><th class="px-2">Board</th><th class="px-2">Players</th><th class="px-2 text-right">You put in after the flop</th><th class="px-2"></th></tr></thead>
@@ -717,6 +725,8 @@ import { sessionStats, type PlayerStats, type SessionStats } from "../../guided/
 import { parseHandHistory, readSession, dealtPlayers, type LaterStep, type Session, type SessionHand } from "../../guided/handHistory";
 import { summarise, toBb, type LeakHand, type ReviewOutcome } from "../../guided/leaks";
 import { splitHands } from "../../guided/handFormats";
+import HandWriter from "./HandWriter.vue";
+import HandGuide from "./HandGuide.vue";
 import type { ReviewStep } from "../../guided/api";
 import { useStore } from "../../store";
 import { RANGES, RANK_CHARS, SUIT_CHARS, SUIT_COLOR, SUIT_SYMBOL, cardStr, PROFILES, type ScenarioResult } from "../../guided/data";
@@ -1174,6 +1184,9 @@ watch(() => table.size, async (n) => {
   }
 });
 // a pasted hand history fills the whole setup in
+const writerOpen = ref(false); const guideOpen = ref(false);
+/** A hand from "Write a hand" goes into the box as text, under what is there, and the box is loaded again. */
+function addWritten(text: string) { hhFile.value = ""; hhFileText.value = ""; hhText.value = hhText.value.trim() ? `${hhText.value.trim()}\n\n${text}` : text; void loadPasted(); }
 const hhOpen = ref(false); const hhText = ref(""); const hhError = ref(""); const hhNotes = ref<string[]>([]); const hhDone = ref(false);
 const heroHand = ref("");
 const hhSite = ref("");
