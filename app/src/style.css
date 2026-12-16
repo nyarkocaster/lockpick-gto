@@ -245,9 +245,9 @@ html.is-busy, html.is-busy button:not(:disabled) { cursor: progress; }
 .tv-card { transition: opacity 0.25s ease-out; }
 @media (prefers-reduced-motion: reduce) { .tv-seat, .tv-act, .tv-seat::after, .tv-card { transition: none; } }
 
-/* ---- a result's own tools, joined in one row: Practice, Difference, Adjust ---- */
-.toolrow { display: inline-flex; align-items: stretch; align-self: center; flex-shrink: 0; border: 1px solid rgb(var(--rule)); background: rgb(var(--surface)); }
-.toolrow > button { padding: 0.3rem 0.6rem; font-size: 0.75rem; font-weight: 700; white-space: nowrap; border-left: 1px solid rgb(var(--rule)); transition: background-color 0.22s ease-out, color 0.22s ease-out; }
-.toolrow > button:first-child { border-left: 0; }
+/* ---- a result's own tools, joined one above the other: the narrowest they can be, so the line of play keeps the width ---- */
+.toolrow { display: inline-flex; flex-direction: column; align-items: stretch; align-self: center; flex-shrink: 0; border: 1px solid rgb(var(--rule)); background: rgb(var(--surface)); }
+.toolrow > button { padding: 0.12rem 0.6rem; font-size: 0.75rem; line-height: 1.25rem; font-weight: 700; white-space: nowrap; text-align: center; border-top: 1px solid rgb(var(--rule)); transition: background-color 0.22s ease-out, color 0.22s ease-out; }
+.toolrow > button:first-child { border-top: 0; }
 .toolrow > button:hover:not(:disabled) { background: rgb(var(--ink) / 0.08); }
 .toolrow > button:disabled { opacity: 0.4; cursor: not-allowed; }

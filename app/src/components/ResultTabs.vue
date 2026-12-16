@@ -17,7 +17,7 @@
     </template>
     <span v-if="drag && drag.overWin === win && drag.before === 0" class="drop-mark" aria-hidden="true"></span>
     <button v-if="split && win === 1 && onResults" class="ml-auto text-xs font-bold text-accent underline whitespace-nowrap" @click="$emit('beside', 0)">Back to one result</button>
-    <span v-else-if="!split && mine.length > 1 && onResults && !store.proMode" class="ml-auto text-xs text-muted whitespace-nowrap">drag a tab to reorder · ◫ puts a result beside this one · double-click to rename</span>
+    <span v-else-if="!split && mine.length > 1 && onResults && !store.proMode" class="ml-auto text-xs text-muted whitespace-nowrap">Drag a tab to reorder · ◫ puts a result beside this one · Double-click to rename</span>
     <!-- what is being dragged, following the pointer -->
     <Teleport to="body"><div v-if="drag && drag.moved" class="drag-ghost" :style="{ left: drag.x + 12 + 'px', top: drag.y + 8 + 'px' }">{{ drag.title }}</div></Teleport>
   </div>

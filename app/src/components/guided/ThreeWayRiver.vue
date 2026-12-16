@@ -267,7 +267,7 @@
                   <div class="flex items-baseline justify-between gap-2">
                     <h3 class="font-bold text-sm">By type of hand <InfoTip text="Click types to show only those hands in the chart and in the list of every hand. Ctrl-click (or Shift-click) a type to hide it. Click any square in the chart to open that one hand, suit by suit." /></h3>
                     <button v-if="typeOn" class="text-xs underline text-accent font-bold" @click="typePick = {}">Show every hand</button>
-                    <span v-else class="text-xs text-muted">click a type, or a square in the chart</span>
+                    <span v-else class="text-xs text-muted">Click a type, or a square in the chart</span>
                   </div>
                   <HandTypes class="mt-1" :combos="node.combos" :board="node.board" :actions="node.actions.map((x) => actionText(x))" :colors="colors" :picked="typePick" @pick="typePick = $event" />
                 </section>

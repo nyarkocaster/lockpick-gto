@@ -51,7 +51,7 @@ async def main():
         await pg.screenshot(path="/tmp/shots/edge_table.png")
         await pg.locator(".tile:visible").nth(1).click(); await pg.wait_for_timeout(1000)
         tools = [flat(x) for x in await pg.locator("[data-toolrow]:visible button").all_inner_texts()]; box = await pg.locator("[data-toolrow]:visible").bounding_box(); print("tools:", tools, box)
-        if tools != ["Practice", "Difference", "Adjust"] or box["height"] > 40: bad.append("the three tools are not one row")
+        if tools != ["Practice", "Difference", "Adjust"] or box["width"] > 110 or box["height"] > 80: bad.append("the three tools are not one narrow column")
         titles = [flat(x) for x in await pg.locator(".tabstrip .rtab").all_inner_texts()]; print("tabs:", titles)
         r = await diff(); print("flop decision against the turn solve:", r[:330])
         if not (r.startswith("error") and "starts on the turn" in r and "Walk this result on to the turn" in r): bad.append("flop against a turn solve: the reason is not given")
@@ -80,6 +80,13 @@ async def main():
             await D.locator("[data-diff-full]").click(); await pg.wait_for_timeout(300)
             if not await D.locator("[data-movers]").is_visible(): bad.append("Full does not show the list of hands that change most")
             await pg.screenshot(path="/tmp/shots/edge_full.png"); await D.locator("[data-diff-simple]").click(); await pg.wait_for_timeout(300); await pg.screenshot(path="/tmp/shots/edge_simple.png")
+            # beside the result, the three panels come one under the other, in their numbered order
+            await D.get_by_role("button", name="Show the result beside").click(); await pg.wait_for_timeout(1500)
+            ys = await pg.evaluate("() => [...document.querySelectorAll('[data-diff] .d-ord')].filter(e => e.offsetParent !== null).map(e => [e.innerText.trim(), Math.round(e.getBoundingClientRect().top), Math.round(e.getBoundingClientRect().left)])"); print(" panels beside:", ys)
+            order = [n for n, _y, _x in sorted(ys, key=lambda t: (t[1], t[2]))]
+            if order != ["1", "2", "3"]: bad.append(f"beside the result the panels read {order}")
+            await pg.screenshot(path="/tmp/shots/edge_beside.png")
+            await pg.get_by_role("button", name=re.compile("Hide the result|Close the result|Difference only|Full width", re.I)).first.click() if await pg.get_by_role("button", name=re.compile("Hide the result|Close the result|Difference only|Full width", re.I)).count() else None; await pg.wait_for_timeout(600)
         await back(); await pg.wait_for_timeout(400)
         # from the turn solve, the flop solve cannot be found: it says to open it from the other tab
         await tab(0); await pg.wait_for_timeout(800)

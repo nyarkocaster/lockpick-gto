@@ -46,11 +46,11 @@
       <p class="mt-1 text-[15px] font-bold leading-snug" data-short-what>{{ inShort.what }}</p>
       <p v-if="inShort.why" class="mt-0.5 text-sm leading-snug" data-short-why><b>Why:</b> {{ inShort.why }}</p>
       <p v-if="inShort.hands" class="mt-0.5 text-sm leading-snug" data-short-hands><b>Shows most in:</b> {{ inShort.hands }}</p>
-      <p class="mt-1 text-xs text-muted"><i class="d-tag d-tag-a"></i><b>here</b> / this solve = the result you came from<span class="mx-2">·</span><i class="d-tag d-tag-b"></i><b>there</b> / the other = {{ pickedTitle }}</p>
+      <p class="mt-1 text-xs text-muted"><i class="d-tag d-tag-a"></i><b>Here</b> / this solve = the result you came from<span class="mx-2">·</span><i class="d-tag d-tag-b"></i><b>There</b> / the other = {{ pickedTitle }}</p>
     </div>
-    <div class="flex-1 min-h-0 grid gap-2" :class="narrow ? 'grid-cols-2 overflow-y-auto content-start' : 'grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.1fr)]'">
+    <div class="flex-1 min-h-0 grid gap-2" :class="narrow ? 'grid-cols-1 overflow-y-auto content-start' : 'grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,1.1fr)]'">
       <!-- 3. the chart, hand by hand -->
-      <section class="d-panel" :class="narrow ? '' : 'min-h-0 overflow-y-auto order-3'">
+      <section class="d-panel order-3" :class="narrow ? '' : 'min-h-0 overflow-y-auto'">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h2 class="d-title"><span class="d-ord">3</span>Hand by hand</h2>
           <div class="seg" role="group" aria-label="What the chart shows">
@@ -58,7 +58,7 @@
             <button :class="view === 'here' ? 'seg-on' : ''" data-view="here" @click="view = 'here'">This solve</button>
             <button :class="view === 'there' ? 'seg-on' : ''" data-view="there" @click="view = 'there'">The other</button>
           </div>
-          <label v-show="view === 'change'" class="flex items-center gap-1 text-sm">in
+          <label v-show="view === 'change'" class="flex items-center gap-1 text-sm">Change in
             <select v-model="measure" class="d-input" aria-label="Which play the chart shows the change in">
               <option value="raise">betting and raising</option>
               <option value="call">checking and calling</option>
@@ -71,20 +71,20 @@
         </div>
         <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
           <template v-if="view === 'change'">
-            <span class="flex items-center gap-1.5"><i class="d-swatch" style="background: rgba(27,127,79,0.95)"></i>the other solve does it more</span>
-            <span class="flex items-center gap-1.5"><i class="d-swatch" style="background: rgba(153,27,27,0.95)"></i>less</span>
-            <span class="flex items-center gap-1.5"><i class="d-swatch" style="background: rgb(var(--paper)); border: 1px solid rgb(var(--rule))"></i>the same</span>
+            <span class="flex items-center gap-1.5"><i class="d-swatch d-sw-more"></i>More often in the other solve</span>
+            <span class="flex items-center gap-1.5"><i class="d-swatch d-sw-less"></i>Less often</span>
+            <span class="flex items-center gap-1.5"><i class="d-swatch" style="background: rgb(var(--paper)); border: 1px solid rgb(var(--rule))"></i>The same</span>
           </template>
           <template v-else>
             <span v-for="(a, k) in (view === 'here' ? here : there).actions" :key="k" class="flex items-center gap-1.5"><i class="d-swatch" :style="{ background: (view === 'here' ? hereColors : thereColors)[k] }"></i>{{ actName(view === 'here' ? here : there, k) }}</span>
           </template>
-          <span class="flex items-center gap-1.5 text-muted"><i class="d-swatch" style="background: rgb(var(--rule))"></i>not in the range here</span>
+          <span class="flex items-center gap-1.5 text-muted"><i class="d-swatch" style="background: rgb(var(--rule))"></i>Not in the range here</span>
         </div>
         <p v-show="full" class="explain mt-2 text-xs text-muted">“Change” colours each kind of hand by how much more or less often it makes the chosen play in the other solve. “This solve” and “The other” show the two strategies themselves. Click a square to see that hand's numbers.</p>
       </section>
 
       <!-- 1. the whole range, and one hand -->
-      <section class="d-panel" :class="narrow ? '' : 'min-h-0 overflow-y-auto order-1'">
+      <section class="d-panel order-1" :class="narrow ? '' : 'min-h-0 overflow-y-auto'">
         <div class="flex items-baseline justify-between gap-2"><h2 class="d-title"><span class="d-ord">1</span>What changed</h2><span class="text-sm text-muted">{{ names[here.player] }} to act · pot {{ fmt(here.pot) }}</span></div>
         <p class="mt-1 text-sm" data-headline>{{ headline }}</p>
         <div class="mt-3 space-y-2" data-bars>
@@ -126,10 +126,10 @@
       </section>
 
       <!-- 3. how to read it, and the hands that move most -->
-      <section class="flex gap-2" :class="narrow ? 'col-span-2 flex-row items-start flex-wrap' : 'flex-col min-h-0 overflow-y-auto order-2'">
+      <section class="flex flex-col gap-2 order-2" :class="narrow ? '' : 'min-h-0 overflow-y-auto'">
         <!-- why the two differ: measured differences between the two spots, each with what usually follows from it -->
         <div v-if="why || whyBusy || whyNot" class="d-panel" :class="narrow ? 'basis-full' : ''" data-why>
-          <div class="flex items-baseline justify-between gap-2"><h2 class="d-title"><span class="d-ord">2</span>Why they differ</h2><span class="text-xs text-muted">“here”: this solve · “there”: the other</span></div>
+          <div class="flex items-baseline justify-between gap-2"><h2 class="d-title"><span class="d-ord">2</span>Why they differ</h2><span class="text-xs text-muted">“Here”: this solve · “There”: the other</span></div>
           <p v-if="!why && !whyBusy && whyNot" class="mt-1 text-sm text-muted" data-why-not>{{ whyNot }}</p>
           <p v-else-if="!why" class="text-sm text-muted mt-1">Measuring the two spots…</p>
           <template v-else>
@@ -369,14 +369,16 @@ const INTRO_KEY = "pontiac-diff-intro";
 const introGone = ref((() => { try { return localStorage.getItem(INTRO_KEY) === "1"; } catch { return false; } })());
 function hideIntro() { introGone.value = true; try { localStorage.setItem(INTRO_KEY, "1"); } catch { /* shown again next time */ } }
 
+const MORE = "147,166,127", LESS = "176,74,50";
 const cells = computed(() => Array.from({ length: 169 }, (_x, i) => {
   if (view.value === "here" && here.value) return strategyCell(here.value, hereColors.value, i);
   if (view.value === "there" && there.value) return strategyCell(there.value, thereColors.value, i);
   const a = here.value ? cellShare(here.value, i, measure.value) : null, b = there.value ? cellShare(there.value, i, measure.value) : null;
   if (a === null && b === null) return { bg: "rgb(var(--rule))", fg: "rgb(var(--muted))", tip: `${label(i)}: in neither range here` };
   const d = (b ?? 0) - (a ?? 0); const k = Math.min(1, Math.abs(d));
-  const bg = Math.abs(d) < 0.02 ? "rgb(var(--paper))" : d > 0 ? `rgba(27,127,79,${0.2 + 0.8 * k})` : `rgba(153,27,27,${0.2 + 0.8 * k})`;
-  return { bg, fg: k > 0.45 ? "#fff" : "rgb(var(--ink))", tip: `${label(i)}: ${a === null ? "not in range" : pc(a)} here, ${b === null ? "not in range" : pc(b)} there` };
+  // the app's own tones: the sage of a check for "more", the rust of a big bet for "less", stronger with the change
+  const bg = Math.abs(d) < 0.02 ? "rgb(var(--paper))" : d > 0 ? `rgba(${MORE},${0.22 + 0.78 * k})` : `rgba(${LESS},${0.22 + 0.78 * k})`;
+  return { bg, fg: Math.abs(d) < 0.02 || k <= 0.45 ? "rgb(var(--ink))" : d > 0 ? "#1e1d1b" : "#f0eee6", tip: `${label(i)}: ${a === null ? "not in range" : pc(a)} here, ${b === null ? "not in range" : pc(b)} there` };
 }));
 const movers = computed(() => {
   const a = here.value, b = there.value; if (!a || !b) return [];
@@ -619,13 +621,19 @@ onMounted(() => { pick.value = choices.value[0]?.key ?? ""; });
 .d-cell-on { outline: 3px solid rgb(var(--mine)); outline-offset: -3px; }
 .d-swatch { @apply inline-block w-3 h-3 rounded-sm; }
 .d-seg { @apply h-full flex items-center justify-center overflow-hidden whitespace-nowrap text-xs font-bold; color: #111; }
-.d-up { color: #2e9e6a; font-weight: 700; }
-.d-down { color: #d0523f; font-weight: 700; }
+.d-up { color: #5d7748; font-weight: 700; }
+.d-down { color: #a8432c; font-weight: 700; }
+:global(.dark) .d-up { color: #a9bd92; }
+:global(.dark) .d-down { color: #e09272; }
+.d-sw-more { background: rgb(147 166 127); }
+.d-sw-less { background: rgb(176 74 50); }
 .d-num { @apply inline-flex items-center justify-center shrink-0 w-5 h-5 rounded-full bg-felt text-onfelt text-xs font-bold; }
 .d-step { @apply flex gap-2; }
 .d-fit { @apply block mt-0.5 text-xs font-bold; }
-.d-fit-yes { color: #2e9e6a; }
-.d-fit-no { color: #d0523f; }
+.d-fit-yes { color: #5d7748; }
+.d-fit-no { color: #a8432c; }
+:global(.dark) .d-fit-yes { color: #a9bd92; }
+:global(.dark) .d-fit-no { color: #e09272; }
 .d-way { @apply flex gap-2.5 rounded-lg border border-rule p-3 text-sm; }
 .d-way p { @apply mt-1 text-muted; }
 .d-mover { @apply w-full flex items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-paper; }
