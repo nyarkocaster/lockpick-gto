@@ -1382,6 +1382,21 @@ const slowWhy = computed(() => {
   return out;
 });
 const stopEarly = () => (solving.value === "two" ? studyCancel() : mwCancel());
+// The solver's counters keep the numbers of the solve before until the next one takes its first step. Until then a
+// reading would show the old solve's last step and its finished accuracy, and the panel would look solved while the
+// new solve has not begun. So the reading on hand when a solve starts is noted, and passed over until it changes.
+let leftOver = "";
+const keyOf = (g: number[]) => `${g[1]}|${g[3]}`;
+async function markLeftOver(kind: "two" | "three") {
+  try { const g = (kind === "two" ? await studyProgress() : await mwProgress()) as number[]; leftOver = g[1] > 0 ? keyOf(g) : ""; } catch { leftOver = ""; }
+}
+async function readProgress(kind: "two" | "three") {
+  try {
+    const g = (kind === "two" ? await studyProgress() : await mwProgress()) as number[];
+    if (leftOver) { if (keyOf(g) === leftOver) { progress.value = [0, 0, 1, 100]; return; } leftOver = ""; }
+    gapAt.value = kind === "three" ? g[4] ?? 0 : 0; progress.value = [g[0], g[1], g[2] || 1, g[3] > 1e5 || g[1] === 0 ? 100 : g[3]];
+  } catch { /* keep the last reading */ }
+}
 // what the solve is doing, in words, and how far along it is
 const stopping = ref(false);
 function stopNow() { stopping.value = true; void stopEarly(); }
@@ -1426,11 +1441,12 @@ async function solveNow(saveAs?: string): Promise<{ ok: boolean; error: string }
   if (problem.value || estimate.problem) return { ok: false, error: problem.value || estimate.problem };
   const p = payload(); const kind = p.two ? "two" : "three"; const snap = snapshot();
   solvingSetup.value = snap; setupKey.value = JSON.stringify(snap);
+  await markLeftOver(kind);
   solving.value = kind; runError.value = ""; progress.value = [0, 0, 1, 100]; withHabit.value = !!(p.two?.profile || (p.three && p.three.habitSeat >= 0));
   const began = Date.now(); elapsed.value = 0;
   const timer = window.setInterval(async () => {
     elapsed.value = Math.round((Date.now() - began) / 1000);
-    try { const g = kind === "two" ? await studyProgress() : await mwProgress(); gapAt.value = kind === "three" ? (g as number[])[4] ?? 0 : 0; progress.value = [g[0], g[1], g[2] || 1, g[3] > 1e5 || g[1] === 0 ? 100 : g[3]]; } catch { /* keep the last reading */ }
+    await readProgress(kind);
   }, 400);
   let out = { ok: false, error: "" };
   try {
@@ -1535,11 +1551,12 @@ async function runLeaks() {
       if (Number(leakMaxMb.value) > 0 && (estimate.mb ?? 0) > Number(leakMaxMb.value)) { row.note = `Left out: its solve needs about ${estimate.mb! >= 1024 ? (estimate.mb! / 1024).toFixed(1) + " GB" : Math.round(estimate.mb!) + " MB"}, over the limit chosen.`; leaks.value.push(row); keepLeaks(); continue; }
       const p = payload(); const kind = p.two ? "two" : "three";
       if ((p.two && !p.two.line?.length) || (p.three && !p.three.line?.length)) { row.note = "No play after the flop that the solve can follow."; leaks.value.push(row); keepLeaks(); continue; }
+      await markLeftOver(kind);
       solving.value = kind; withHabit.value = false; progress.value = [0, 0, 1, 100];
       const began = Date.now(); elapsed.value = 0;
       const timer = window.setInterval(async () => {
         elapsed.value = Math.round((Date.now() - began) / 1000);
-        try { const g = kind === "two" ? await studyProgress() : await mwProgress(); gapAt.value = kind === "three" ? (g as number[])[4] ?? 0 : 0; progress.value = [g[0], g[1], g[2] || 1, g[3] > 1e5 || g[1] === 0 ? 100 : g[3]]; } catch { /* keep the last reading */ }
+        await readProgress(kind);
       }, 400);
       let out: ReviewOutcome;
       try { out = p.two ? await props.review2(p.two) : await props.review3(p.three!); }
