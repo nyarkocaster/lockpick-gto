@@ -115,6 +115,34 @@
           <template v-else>
             <p v-for="(c, k) in why.changed" :key="'c' + k" class="text-sm" :class="k ? '' : 'mt-1'" data-why-changed>{{ c }}</p>
             <p v-if="why.setup" class="mt-1.5 text-[13px] border-l-2 pl-2" :class="why.single ? 'border-accent font-bold' : 'border-rule'" data-why-setup>{{ why.setup }}</p>
+            <!-- several things set up differently: each can be measured alone, by solving this spot with only that one changed -->
+            <div v-if="measurable.length > 1 && aside" class="mt-2 rounded-md border border-rule p-2 text-[13px]" data-why-measure>
+              <template v-if="measuring">
+                <div class="flex items-center gap-2"><span class="flex-1">Solving {{ measuring.k }} of {{ measuring.n }}: this spot with only {{ measuring.word }} changed…</span><button class="d-btn" @click="stopMeasure">Stop</button></div>
+                <div class="mt-1.5 h-1.5 bg-rule"><div class="h-full bg-accent" :style="{ width: `${Math.round(measuring.pct * 100)}%` }"></div></div>
+              </template>
+              <template v-else-if="measured">
+                <p><b>Measured.</b> {{ measured.word }}: {{ measured.show(measured.a) }} here, {{ measured.show(measured.b) }} there (<span :class="tone(measured.b - measured.a)">{{ measured.delta(measured.b - measured.a) }}</span>).</p>
+                <table class="mt-1 w-full tabular-nums" data-why-measured>
+                  <tbody>
+                    <tr v-for="r in measured.rows" :key="r.word" class="border-t border-rule">
+                      <td class="py-0.5">Only {{ r.word }} changed</td>
+                      <template v-if="r.v !== null"><td class="text-right whitespace-nowrap">{{ measured.show(measured.a) }} → {{ measured.show(r.v) }}</td><td class="text-right whitespace-nowrap font-bold" :class="tone(r.v - measured.a)">{{ measured.delta(r.v - measured.a) }}</td></template>
+                      <td v-else colspan="2" class="text-right text-muted">{{ r.error }}</td>
+                    </tr>
+                    <tr v-if="measured.left !== null" class="border-t border-rule"><td class="py-0.5">The rest: the changes acting on each other</td><td></td><td class="text-right whitespace-nowrap font-bold" :class="tone(measured.left)">{{ measured.delta(measured.left) }}</td></tr>
+                  </tbody>
+                </table>
+                <p class="explain mt-1 text-xs text-muted">Each row is this solve with that one thing taken from the other solve, solved again on its own. The rows need not add up to the whole change: one change can matter more or less once another is made.{{ kept ? " Walk the hand and the rows follow." : " Move to another decision and it has to be measured again." }}</p>
+              </template>
+              <template v-else>
+                <div class="flex items-start gap-2">
+                  <span class="flex-1">How much of the change comes from each can be measured: this spot is solved again {{ measurable.length }} times, each with one thing changed.<template v-if="aside.secs"> About {{ aboutTime(aside.secs * measurable.length) }}.</template></span>
+                  <button class="d-btn shrink-0" :disabled="!!activity.solve" :title="activity.solve ? 'Another solve is running. Measure when it has finished.' : ''" data-why-measure-go @click="runMeasure">Measure each one</button>
+                </div>
+                <p v-if="measureError" class="mt-1 text-xs font-bold text-danger" role="alert">{{ measureError }}</p>
+              </template>
+            </div>
             <template v-if="why.reasons.length">
               <h3 class="mt-2.5 text-xs font-bold uppercase tracking-wide text-muted">What is different between the two spots</h3>
               <ol class="mt-1 space-y-2">
@@ -179,17 +207,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { activity, report } from "../../guided/activity";
 import * as api from "../../guided/api";
 import { actionColors } from "../../guided/coach";
 import { explain, type Why, type WhyPart, type WhyPlay, type WhyReply, type WhySide } from "../../guided/why";
-import { PART_WORD, setupParts, specOf } from "../../guided/specs";
+import { PART_WORD, boardsDiffer, setupParts, specOf, withPart } from "../../guided/specs";
 
 const props = defineProps<{
   /** this result's own functions: reads a decision of either of its solves */
   api: NodeApi;
   /** this result's tab, to look up what it was solved from */
   slot?: number;
+  /** solves a spot out of sight, for measuring what one change does alone */
+  aside?: Aside;
   /** the other results of the same kind that are open */
   others: { id: number; title: string }[];
   /** reads a decision of another open result (left out: the two-player results) */
@@ -209,6 +240,8 @@ const props = defineProps<{
 defineEmits<{ (e: "close"): void; (e: "beside"): void }>();
 /** `light`: the strategy is enough, what each hand is worth can be left out (three-player results answer faster) */
 type NodeApi = { studyNode: (which: "base" | "locked", history: number[], light?: boolean) => Promise<api.NodeView> };
+/** Solves kept out of sight in numbered places: `solve` puts one in place `k` and gives the way to read it. */
+export interface Aside { solve: (spec: Record<string, unknown>, k: number) => Promise<NodeApi>; /** how far the solve under way has come, 0 to 1 */ progress: () => Promise<number>; cancel: () => void; drop: (k: number) => void; /** how long this result's own solve took */ secs?: number }
 /** a decision of a three-player result, where it holds more than the two-player one */
 type Wide = api.NodeView & { invested?: number[]; stacks?: number[]; folded?: boolean[]; other_grids?: { player: number; grid: api.Cell[] }[] };
 
@@ -376,10 +409,69 @@ async function partsOf(theirs: NodeApi, which: "base" | "locked", otherSlot: num
   if ((a.kind === "player" && b.kind === "player" && offer(a) !== offer(b)) || approx.value.length) parts.push({ id: "sizes", word: PART_WORD.sizes });
   return { parts: [...parts, ...lock], from: "read" };
 }
+// ---- measuring what each difference in the setup does alone
+/** the parts of the setup that differ and can each be put into this result's setup on its own */
+const measurable = ref<WhyPart[]>([]);
+const measuring = ref<{ k: number; n: number; word: string; pct: number } | null>(null);
+interface Measured { word: string; a: number; b: number; rows: { word: string; v: number | null; error: string }[]; left: number | null; show: (x: number) => string; delta: (x: number) => string }
+const measured = ref<Measured | null>(null); const measureError = ref("");
+/** the solves with one thing changed, by the part changed; kept while the two results stay the same and are small */
+let hybrids = new Map<string, { api: NodeApi; k: number }>(); let hybridsFor = ""; let hybridFail = new Map<string, string>();
+const kept = ref(false); let stopAsked = false;
+const aboutTime = (secs: number) => (secs < 50 ? `${Math.max(5, Math.round(secs / 5) * 5)} seconds` : secs < 5400 ? `${Math.max(1, Math.round(secs / 60))} minute${Math.round(secs / 60) > 1 ? "s" : ""}` : `${(secs / 3600).toFixed(1)} hours`);
+function dropHybrids() { hybrids.forEach((h) => props.aside?.drop(h.k)); hybrids = new Map(); hybridFail = new Map(); hybridsFor = ""; kept.value = false; }
+const usual = (v: api.NodeView) => { let f = 0, t = 0; v.actions.forEach((a, i) => { if (groupOf(a) === "raise" && v.pot > 0) { f += v.action_freqs[i]; t += (v.action_freqs[i] * v.action_amounts[i]) / v.pot; } }); return f >= 0.03 ? t / f : null; };
+/** Reads the decision on screen in each solve made for measuring, and sets the rows. */
+async function readMeasure(mine: number) {
+  const a = here.value, b = there.value; if (!a || !b || !hybrids.size) { measured.value = null; return; }
+  // the play the change is told in: betting when it moved (as the sentence at the top has it), else whichever moved most
+  const moves = GROUPS.map((g) => ({ g, d: total(b, g.id) - total(a, g.id) })); const top = Math.abs(moves[0].d) >= 0.03 ? moves[0] : [...moves].sort((x, y) => Math.abs(y.d) - Math.abs(x.d))[0];
+  const ua = usual(a), ub = usual(b); const bySize = Math.abs(top.d) < 0.03 && ua !== null && ub !== null && Math.abs(ub - ua) >= 0.06;
+  const of = (v: api.NodeView) => (bySize ? usual(v) : total(v, top.g.id));
+  const rows: Measured["rows"] = [];
+  for (const part of measurable.value) {
+    const h = hybrids.get(part.id); if (!h) { rows.push({ word: part.word, v: null, error: hybridFail.get(part.id) ?? "not solved" }); continue; }
+    try {
+      const ln = await sameLine(h.api, "base"); const v = await h.api.studyNode("base", ln.history, true);
+      if (v.kind !== "player" || v.player !== a.player) throw new Error("this line does not lead to the same decision there");
+      const x = of(v); if (x === null) throw new Error("no bet is made there"); rows.push({ word: part.word, v: x, error: "" });
+    } catch (e) { rows.push({ word: part.word, v: null, error: String((e as Error).message ?? e).replace(/^Error: /, "").replace(/^The other solve/, "That solve") }); }
+  }
+  if (mine !== run) return;
+  const va = of(a) ?? 0, vb = of(b) ?? 0; const all = rows.every((r) => r.v !== null);
+  const left = all ? vb - va - rows.reduce((s, r) => s + (r.v! - va), 0) : null;
+  const pts = (x: number) => `${x >= 0.005 ? "+" : x <= -0.005 ? "−" : ""}${Math.round(Math.abs(x) * 100)} point${Math.round(Math.abs(x) * 100) === 1 ? "" : "s"}`;
+  measured.value = { word: bySize ? "The usual bet, as a share of the pot" : top.g.word, a: va, b: vb, rows, left: left !== null && Math.abs(left) >= 0.005 ? left : null, show: pc, delta: pts };
+}
+async function runMeasure() {
+  const as = props.aside, mineSpec = specOf(props.slot ?? -1), otherSpec = specOf(Number(pick.value.slice(4)));
+  if (!as || !mineSpec || !otherSpec || measuring.value) return;
+  const at = run; const key = pick.value + JSON.stringify([mineSpec, otherSpec]);
+  if (hybridsFor !== key) { dropHybrids(); hybridsFor = key; }
+  measureError.value = ""; stopAsked = false; const n = measurable.value.length;
+  const timer = window.setInterval(async () => { try { const p = await as.progress(); if (measuring.value) { measuring.value.pct = p; report("measure", { label: "Measuring", pct: Math.round((100 * (measuring.value.k - 1 + p)) / n), clock: "", detail: `Solving the spot with only ${measuring.value.word} changed.` }); } } catch { /* the next reading will do */ } }, 400);
+  try {
+    for (let k = 0; k < n && !stopAsked; k++) {
+      const part = measurable.value[k]; if (hybrids.has(part.id)) continue;
+      measuring.value = { k: k + 1, n, word: part.word, pct: 0 };
+      // the normal solve is what is compared: habits and locks are left out
+      try { hybrids.set(part.id, { api: await as.solve({ ...withPart(mineSpec, otherSpec, part.id), leaks: [], low_memory: false }, k), k }); hybridFail.delete(part.id); }
+      catch (e) { as.drop(k); if (!stopAsked) hybridFail.set(part.id, "could not be solved on its own: " + String((e as Error).message ?? e).replace(/^Error: /, "").replace(/^"|"$/g, "")); }
+    }
+  } finally { window.clearInterval(timer); measuring.value = null; report("measure", null); }
+  if (stopAsked) { dropHybrids(); measured.value = null; measureError.value = "Stopped. Nothing was measured."; return; }
+  if (at === run) await readMeasure(at);
+  // a solve from the flop is large: it is read once and let go; turn and river solves stay, so walking the hand keeps its rows
+  kept.value = String(mineSpec.board ?? "").replace(/[^A-Za-z0-9]/g, "").length >= 8 && hybrids.size > 0;
+  if (!kept.value) { const rows = measured.value; dropHybrids(); measured.value = rows; }
+}
+function stopMeasure() { stopAsked = true; props.aside?.cancel(); }
+onBeforeUnmount(() => { if (measuring.value) stopMeasure(); dropHybrids(); });
+
 let run = 0;
 async function load() {
   const mine = ++run;
-  error.value = ""; approx.value = []; why.value = null; whyBusy.value = false;
+  error.value = ""; approx.value = []; why.value = null; whyBusy.value = false; measurable.value = []; measured.value = null;
   if (!pick.value) { here.value = null; there.value = null; return; }
   busy.value = true;
   try {
@@ -399,6 +491,12 @@ async function load() {
         const sa = await sideOf(a, props.api, props.which, props.history), sb = await sideOf(b, theirs, which, line.history);
         const setup = own ? null : await partsOf(theirs, which, Number(pick.value.slice(4))).catch(() => null);
         if (mine === run) why.value = explain(sa, sb, { lockedName: own ? props.lockedName : "", parts: setup?.parts, partsFrom: setup?.from });
+        // each difference can be measured alone when both results were solved here, and neither side is a locked solve
+        const ms = specOf(props.slot ?? -1), os = own ? null : specOf(Number(pick.value.slice(4)));
+        if (mine === run && ms && os && setup?.from === "setup" && !setup.parts.some((x) => x.id === "lock")) {
+          measurable.value = [...(boardsDiffer(ms, os) ? [{ id: "board", word: PART_WORD.board }] : []), ...setup.parts];
+          if (hybridsFor === pick.value + JSON.stringify([ms, os]) && hybrids.size) await readMeasure(mine); else if (hybrids.size && !measuring.value) dropHybrids();
+        }
       } catch { /* the comparison still stands without it */ }
       if (mine === run) whyBusy.value = false;
     }

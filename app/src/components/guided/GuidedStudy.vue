@@ -32,7 +32,7 @@
       <div v-if="step === 'results' && node" class="flex-1 min-h-0 flex gap-2">
       <div v-if="practiceOn || diffOn || adjustOn" class="min-h-0 min-w-0 flex flex-col" :class="showBeside ? 'w-1/2 shrink-0' : 'flex-1'">
       <Practice v-if="practiceOn" :engine="pEngine" :story="built.description" can-show :init-here="practiceInit.here" :init-hand="practiceInit.hand" :cost-fmt="prizeCost" :basis="summary?.icm ? `Solved for prize money${hasBounty ? ' with bounties' : ''}: a play is graded by what it does to the share of the prize pool, not to chips.` : ''" :pack-size="fromFile ? packEntries.length : 0" :next-spot="packNext" :spot-name="`${built.description}, ${boardStr}`" :session-key="`2:${built.description}:${board.join('')}:${built.pot}`" :which="view === 'locked' && summary?.locked ? 'locked' : 'base'" :start="history" :can-start-here="node.kind === 'player' && history.length > 0" :names="[built.oopName, built.ipName]" :hero-default="heroIdx" :fmt="fmt" :chips-per-bb="chipsPerBb" :start-pot="built.pot" :locked-name="summary?.locked ? (setRows.find((x) => x.id === curSet)?.name || solvedWith || 'the locked solve') : ''" :locked-accuracy-pct="summary?.locked_expl_pct || 0" :accuracy-pct="summary?.base_expl_pct || 0" :narrow="tight" :active="active" :hand="myHand || lastHeroHand" @close="practiceOn = false" @show="showFromPractice" :beside="showBeside" :can-beside="!narrow" @beside="besideOn = !besideOn" />
-      <DiffView v-else-if="diffOn" :slot="slot" :api="sapi" :others="others ?? []" :locked-name="summary?.locked ? (setRows.find((x) => x.id === curSet)?.name || solvedWith || 'the locks') : ''" :which="view === 'locked' && summary?.locked ? 'locked' : 'base'" :history="history" :names="[built.oopName, built.ipName]" :fmt="fmt" :narrow="tight" :beside="showBeside" :can-beside="!narrow" @beside="besideOn = !besideOn" @close="diffOn = false" />
+      <DiffView v-else-if="diffOn" :slot="slot" :aside="aside" :api="sapi" :others="others ?? []" :locked-name="summary?.locked ? (setRows.find((x) => x.id === curSet)?.name || solvedWith || 'the locks') : ''" :which="view === 'locked' && summary?.locked ? 'locked' : 'base'" :history="history" :names="[built.oopName, built.ipName]" :fmt="fmt" :narrow="tight" :beside="showBeside" :can-beside="!narrow" @beside="besideOn = !besideOn" @close="diffOn = false" />
       <AdjustQuiz v-else-if="adjustOn" :api="sapi" :others="others ?? []" :locked-name="summary?.locked ? (setRows.find((x) => x.id === curSet)?.name || solvedWith || 'the locks') : ''" :read="summary?.locked ? (currentSet?.what ?? '') : ''" :names="[built.oopName, built.ipName]" :fmt="fmt" :narrow="tight" :beside="showBeside" :can-beside="!narrow" :active="active" @beside="besideOn = !besideOn" @show="showFromAdjust" @close="adjustOn = false" />
       </div>
       <div v-if="(!practiceOn && !diffOn && !adjustOn) || showBeside" class="flex-1 min-h-0 min-w-0 flex flex-col">
@@ -629,6 +629,7 @@ import Practice from "./Practice.vue";
 import { handClass, preVerdict, reviewPreflop, type PreLine, type PreReview } from "../../guided/preflopReview";
 import DiffView from "./DiffView.vue";
 import { noteSpec } from "../../guided/specs";
+import type { Aside } from "./DiffView.vue";
 import AdjustQuiz from "./AdjustQuiz.vue";
 import { engine2 } from "../../guided/practice";
 import NotebookDrawer from "./NotebookDrawer.vue";
@@ -1257,6 +1258,15 @@ const specCore = computed<api.StudySpec>(() => {
   };
 });
 const spec = computed<api.StudySpec>(() => ({ ...specCore.value, low_memory: lowMemory.value }));
+// Difference measures what one change does alone by solving out of sight, in places no tab uses
+const ASIDE = 9990;
+const aside = computed<Aside>(() => ({
+  secs: summary.value?.base_secs ?? 0,
+  async solve(sp, k) { const a = api.apiFor(ASIDE + k); const s = await a.studySolve(sp as unknown as api.StudySpec); if (s.error) throw new Error(s.error); if (s.stopped) throw new Error("stopped"); return { studyNode: (w, h) => a.studyNode(w, h) }; },
+  async progress() { const [, it, max] = await api.studyProgress(); return max > 0 ? Math.min(1, it / max) : 0; },
+  cancel() { void api.studyCancel(); },
+  drop(k) { void api.slotDrop(ASIDE + k).catch(() => undefined); },
+}));
 watch(specCore, async (sp) => {
   if (sp.board.length < 6) { memMb.value = 0; memLow.value = 0; return; }
   try { [memMb.value, memLow.value] = await sapi.studyMemory(sp); error.value = ""; }

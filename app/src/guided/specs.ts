@@ -7,7 +7,7 @@ export const specOf = (slot: number) => kept.get(slot) ?? null;
 /** A part of a setup that can differ between two solves, as the explanation names it. */
 export interface SetupPart { id: "board" | "ranges" | "money" | "sizes" | "rake" | "prize" | "dead" | "lock"; word: string }
 export const PART_WORD: Record<SetupPart["id"], string> = {
-  board: "the board", ranges: "the starting ranges", money: "the pot and the stacks", sizes: "the bet sizes on offer", rake: "the rake",
+  board: "the board", ranges: "the starting ranges", money: "the money (pot and stacks)", sizes: "the bet sizes on offer", rake: "the rake",
   prize: "the prize money", dead: "the hands folded before the flop", lock: "a lock on how a player plays",
 };
 const GROUPS: [SetupPart["id"], string[]][] = [
@@ -27,6 +27,16 @@ const norm = (x: unknown): string => {
   if (typeof x === "object") return "{" + Object.keys(x as object).sort().map((k) => k + ":" + norm((x as Record<string, unknown>)[k])).join(",") + "}";
   return typeof x === "number" ? String(Math.round(x * 1e6) / 1e6) : String(x);
 };
+/** The settings that make up one part of a setup. */
+export const partKeys = (id: string): string[] => (id === "board" ? ["board"] : GROUPS.find(([g]) => g === id)?.[1] ?? []);
+/** Whether two setups start from different boards. */
+export const boardsDiffer = (a: Record<string, unknown>, b: Record<string, unknown>) => norm(a.board) !== norm(b.board);
+/** One setup with one part of it taken from another: the spot to solve to see what that part does alone. */
+export function withPart(mine: Record<string, unknown>, other: Record<string, unknown>, id: string): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...mine };
+  for (const k of partKeys(id)) { if (k in other) out[k] = other[k]; else delete out[k]; }
+  return out;
+}
 /** The parts of two setups that differ, the board left out (the decision's own board says that better). */
 export function setupParts(a: Record<string, unknown>, b: Record<string, unknown>): SetupPart[] {
   return GROUPS.filter(([, keys]) => keys.some((k) => norm(a[k]) !== norm(b[k]))).map(([id]) => ({ id, word: PART_WORD[id] }));

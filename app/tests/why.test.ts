@@ -102,8 +102,8 @@ const base = { KsKd: [0.5, 0.5], KcQc: [0.6, 0.4], "8s8d": [0.9, 0.1], QsJs: [0.
   const other = bettor(0.5, base, { board: ["Kh", "9s", "6d", "6c"] });
   const one = explain(bettor(0.3, base), other, { parts: [], partsFrom: "setup" });
   ok("setup: only the board, so all of the change comes from it", one.single && /^The only difference in the setup is the board, so all of the change comes from it/.test(one.setup), one.setup);
-  const two = explain(bettor(0.3, base), other, { parts: [{ id: "money", word: "the pot and the stacks" }], partsFrom: "setup" });
-  ok("setup: two things are listed, and it does not claim to split them", !two.single && /^2 things are set up differently: the board and the pot and the stacks\./.test(two.setup) && /do not say how much/.test(two.setup), two.setup);
+  const two = explain(bettor(0.3, base), other, { parts: [{ id: "money", word: "the money (pot and stacks)" }], partsFrom: "setup" });
+  ok("setup: two things are listed, and it does not claim to split them", !two.single && /^2 things are set up differently: the board and the money \(pot and stacks\)\./.test(two.setup) && /do not say how much/.test(two.setup), two.setup);
   const read = explain(bettor(0.3, base), bettor(0.5, base), { parts: [{ id: "sizes", word: "the bet sizes on offer" }], partsFrom: "read" });
   ok("setup read from the results says so", read.single && /^Of what can be read from the two results, the only difference in the setup is the bet sizes on offer/.test(read.setup), read.setup);
   const none = explain(bettor(0.3, base), bettor(0.5, base), { parts: [], partsFrom: "setup" });

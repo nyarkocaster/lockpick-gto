@@ -243,7 +243,7 @@ export function explain(a: WhySide, b: WhySide, opts: { lockedName?: string; par
   const sprA = a.pot > 0 ? a.behind / a.pot : 0, sprB = b.pot > 0 ? b.behind / b.pot : 0;
   if (sprA > 0 && sprB > 0 && Math.abs(sprB - sprA) / Math.max(sprA, sprB) >= 0.2) reasons.push({ id: "depth", weight: Math.min(1, Math.abs(Math.log(sprB / sprA))) * 0.6,
     fact: `${me} has ${sprB.toFixed(1)} pots behind there, against ${sprA.toFixed(1)} here.`,
-    follows: sprB < sprA ? "With less behind, one or two bets put the stacks in. One pair is worth playing for everything more often, and all-in shows up sooner." : "With more behind, there is room for bigger bets on later streets. One pair is worth less against a range that can keep betting, and the strongest hands matter more.",
+    follows: sprB < sprA ? "With less behind, one or two bets put the stacks in. One pair is worth playing for everything more often, and all-in shows up sooner." : a.board.length >= 5 ? "With more behind, bigger bets and raises are possible. One pair is worth less against a range that can still raise, and the strongest hands matter more." : "With more behind, there is room for bigger bets on later streets. One pair is worth less against a range that can keep betting, and the strongest hands matter more.",
     fits: Math.abs(dAllIn) >= 0.03 ? ((sprB < sprA) === (dAllIn > 0) ? "fits" : "against") : "" });
 
   // 5. the price of a call
