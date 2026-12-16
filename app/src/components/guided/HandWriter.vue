@@ -22,7 +22,7 @@
       <div class="mt-1.5 flex flex-wrap items-center gap-1.5 pl-[7.5rem]">
         <select v-model="next[st.key].seat" class="input !w-auto !py-1" :aria-label="`Seat acting, ${st.name}`" :data-w-seat="st.key"><option v-for="s in st.key === 'pre' ? order : after" :key="s" :value="s">{{ s }}</option></select>
         <button v-for="w in WHATS" :key="w.id" class="w-what" :data-w-do="`${st.key}-${w.id}`" @click="add(st.key, w.id)">{{ w.id === "bet" ? (st.key === "pre" || facing(st.key) ? "raise to" : "bet") : w.name }}</button>
-        <input v-model.number="next[st.key].amount" type="number" min="0" step="any" class="input !w-24 !py-1" placeholder="amount" :aria-label="`Amount, ${st.name}`" :data-w-amount="st.key" @keydown.enter="add(st.key, 'bet')" />
+        <input v-model.number="next[st.key].amount" type="number" min="0" step="any" class="input !w-28 !py-1" placeholder="amount" :aria-label="`Amount, ${st.name}`" :data-w-amount="st.key" @keydown.enter="add(st.key, 'bet')" />
       </div>
     </div>
     <div v-if="picking" class="mt-3 border-t border-rule pt-2" data-w-picker>

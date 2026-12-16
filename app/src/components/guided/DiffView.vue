@@ -127,7 +127,7 @@
                   <tbody>
                     <tr v-for="r in measured.rows" :key="r.word" class="border-t border-rule">
                       <td class="py-0.5">Only {{ r.word }} changed</td>
-                      <template v-if="r.v !== null"><td class="text-right whitespace-nowrap">{{ measured.show(measured.a) }} → {{ measured.show(r.v) }}</td><td class="text-right whitespace-nowrap font-bold" :class="tone(r.v - measured.a)">{{ measured.delta(r.v - measured.a) }}</td></template>
+                      <template v-if="r.v !== null"><td class="pl-2 text-right whitespace-nowrap">{{ measured.show(measured.a) }} → {{ measured.show(r.v) }}</td><td class="pl-3 text-right whitespace-nowrap font-bold" :class="tone(r.v - measured.a)">{{ measured.delta(r.v - measured.a) }}</td></template>
                       <td v-else colspan="2" class="text-right text-muted">{{ r.error }}</td>
                     </tr>
                     <tr v-if="measured.left !== null" class="border-t border-rule"><td class="py-0.5">The rest: the changes acting on each other</td><td></td><td class="text-right whitespace-nowrap font-bold" :class="tone(measured.left)">{{ measured.delta(measured.left) }}</td></tr>
