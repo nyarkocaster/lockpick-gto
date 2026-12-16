@@ -281,3 +281,13 @@ export const randomFlop = (textureId: string): number[] => {
   }
   return [47, 21, 2];
 };
+
+// A player's name can be "You (Big blind)". Sentences are written for a named seat ("Button checks"), so where the
+// seat is the reader's own the verb is put right: "You (Big blind) check", "You have", "Your range".
+const YOU_VERB: Record<string, string> = { has: "have", is: "are", does: "do", goes: "go", carries: "carry", was: "were", mostly: "mostly", must: "must" };
+export function asYou(text: string): string {
+  return text
+    .replace(/\b([Yy]ou(?: \([^)]*\))?)'s\b/g, (_m, who: string) => (who[0] === "Y" ? "Your" : "your"))
+    .replace(/\b([Yy]ou(?: \([^)]*\))?) (checks|bets|folds|calls|raises|re-raises|wins|loses|has|is|was|does|goes|holds|carries|arrives|gets|takes|plays|leads|makes|keeps|gives|needs|wants|puts|pays|sees|moves|straddles|posts|limps|completes|shoves|jams)\b/g,
+      (_m, who: string, verb: string) => `${who} ${YOU_VERB[verb] ?? verb.replace(/s$/, "")}`);
+}

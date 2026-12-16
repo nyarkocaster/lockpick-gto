@@ -8,7 +8,7 @@
     <template v-else>
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="seg" role="group" aria-label="What the cards show">
-          <button :class="metric === 'bet' ? 'seg-on' : ''" @click="metric = 'bet'">How often {{ actor }} bets</button>
+          <button :class="metric === 'bet' ? 'seg-on' : ''" @click="metric = 'bet'">How often {{ asYou(`${actor} bets`) }}</button>
           <button :class="metric === 'eq' ? 'seg-on' : ''" @click="metric = 'eq'">{{ names[hero] }}'s chance to win</button>
           <button v-if="hasEv" :class="metric === 'ev' ? 'seg-on' : ''" data-card-value :title="`What the whole of ${names[hero]}'s range is worth on average once the card falls, with the play that follows`" @click="metric = 'ev'">Worth to {{ names[hero] }}</button>
         </div>
@@ -27,7 +27,7 @@
         </template>
       </div>
       <table v-else class="w-full text-sm mt-2 tabular-nums">
-        <thead><tr class="text-left text-xs text-muted"><th class="font-normal py-1">Card</th><th class="font-normal text-right">{{ actor }} bets</th><th v-for="(n, i) in names" :key="i" class="font-normal text-right">{{ n }} wins</th><th v-if="hasEv" class="font-normal text-right">Worth to {{ names[hero] }}</th></tr></thead>
+        <thead><tr class="text-left text-xs text-muted"><th class="font-normal py-1">Card</th><th class="font-normal text-right">{{ asYou(`${actor} bets`) }}</th><th v-for="(n, i) in names" :key="i" class="font-normal text-right">{{ n }} wins</th><th v-if="hasEv" class="font-normal text-right">Worth to {{ names[hero] }}</th></tr></thead>
         <tbody>
           <tr v-for="r in sorted" :key="r.id" class="border-t border-rule">
             <td class="py-0.5 font-bold" :class="SUIT_COLOR[r.label[1]]">{{ r.label[0] }}{{ SUIT_SYMBOL[r.label[1]] }}</td>
@@ -40,7 +40,7 @@
       <div v-if="groups.length > 1" class="mt-3" data-kinds>
         <h4 class="text-xs font-bold text-muted uppercase tracking-wide">By kind of {{ street }} card</h4>
         <table class="w-full text-sm mt-1 tabular-nums">
-          <thead><tr class="text-left text-xs text-muted"><th class="font-normal py-1">Kind</th><th class="font-normal text-right">Cards</th><th class="font-normal pl-3">{{ actor }} bets</th><th class="font-normal pl-3">{{ names[hero] }} wins</th><th v-if="hasEv" class="font-normal text-right pl-3" :title="`What ${names[hero]}'s range is worth on these cards, on average`">Worth</th></tr></thead>
+          <thead><tr class="text-left text-xs text-muted"><th class="font-normal py-1">Kind</th><th class="font-normal text-right">Cards</th><th class="font-normal pl-3">{{ asYou(`${actor} bets`) }}</th><th class="font-normal pl-3">{{ names[hero] }} wins</th><th v-if="hasEv" class="font-normal text-right pl-3" :title="`What ${names[hero]}'s range is worth on these cards, on average`">Worth</th></tr></thead>
           <tbody>
             <tr v-for="g in groups" :key="g.name" class="border-t border-rule" :title="g.cards">
               <td class="py-0.5 pr-2 font-bold">{{ g.name }}</td><td class="text-right">{{ g.n }}</td>
@@ -64,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+import { asYou } from "../../guided/data";
 import { computed, ref, watch } from "vue";
 import { RANK_CHARS, SUIT_CHARS, SUIT_SYMBOL, SUIT_COLOR } from "../../guided/data";
 
@@ -125,8 +126,8 @@ const groups = computed(() => {
 const kindNote = computed(() => {
   const g = groups.value.filter((x) => x.n >= 2); if (g.length < 2) return "";
   const hi = [...g].sort((a, b) => b.bet - a.bet)[0], lo = [...g].sort((a, b) => a.bet - b.bet)[0];
-  if (hi.bet - lo.bet < 0.08) return `${actor.value} bets about as often on every kind of card (between ${pc(lo.bet)} and ${pc(hi.bet)}).`;
-  return `${actor.value} bets most when the card is “${hi.name.toLowerCase()}” (${pc(hi.bet)}) and least when it is “${lo.name.toLowerCase()}” (${pc(lo.bet)}).`;
+  if (hi.bet - lo.bet < 0.08) return asYou(`${actor.value} bets about as often on every kind of card (between ${pc(lo.bet)} and ${pc(hi.bet)}).`);
+  return asYou(`${actor.value} bets most when the card is “${hi.name.toLowerCase()}” (${pc(hi.bet)}) and least when it is “${lo.name.toLowerCase()}” (${pc(lo.bet)}).`);
 });
 const names5 = (list: Row[]) => list.map((r) => r.label[0] + SUIT_SYMBOL[r.label[1]]).join(" ");
 const notes = computed(() => {
@@ -140,7 +141,7 @@ const notes = computed(() => {
   return [
     ...worth,
     `Best cards for ${props.names[props.hero]}: ${names5(eq.slice(0, k))} (wins ${pc(eq[0].equity[props.hero] ?? 0)} on the best). Worst: ${names5(eq.slice(-k).reverse())} (${pc(eq[eq.length - 1].equity[props.hero] ?? 0)}).`,
-    `${actor.value} bets ${pc(avgBet)} of the time on an average card; most on ${names5(bet.slice(0, k))} (${pc(bet[0].bet)}), least on ${names5(bet.slice(-k).reverse())} (${pc(bet[bet.length - 1].bet)}).`,
+    asYou(`${actor.value} bets`) + ` ${pc(avgBet)} of the time on an average card; most on ${names5(bet.slice(0, k))} (${pc(bet[0].bet)}), least on ${names5(bet.slice(-k).reverse())} (${pc(bet[bet.length - 1].bet)}).`,
   ];
 });
 </script>

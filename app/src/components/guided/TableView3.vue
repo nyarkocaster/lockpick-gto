@@ -6,7 +6,7 @@
     <!-- middle: board and pot -->
     <div class="absolute inset-0 flex flex-col items-center justify-center gap-1">
       <div class="flex gap-1">
-        <PlayingCard v-for="i in 5" :key="i" size="sm" :card="showBoard(board)[i - 1] ?? ''" :class="board[i - 1] ? '' : 'opacity-25'" />
+        <PlayingCard v-for="i in 5" :key="i" size="sm" :card="showBoard(board)[i - 1] ?? ''" :class="board[i - 1] ? 'tv-card' : 'tv-card opacity-25'" />
       </div>
       <div class="text-sm font-bold text-white bg-black/35 rounded-full px-3 py-0.5 tabular-nums">Pot {{ fmt(pot) }}</div>
     </div>
@@ -19,7 +19,7 @@
     <!-- seats -->
     <div v-for="s in seats" :key="s.idx" class="absolute flex items-center gap-2" :class="s.place">
       <div v-if="s.cards.length" class="flex gap-0.5"><PlayingCard v-for="c in s.cards" :key="c" size="sm" :card="c" /></div>
-      <div class="rounded-xl border px-3 py-1 bg-surface text-center min-w-[9.5rem]" :class="[s.acting ? 'border-felt ring-2 ring-felt' : 'border-rule', s.folded ? 'opacity-60' : '']">
+      <div class="rounded-xl border px-3 py-1 bg-surface text-center min-w-[9.5rem] tv-seat" :class="[s.acting ? 'border-felt ring-2 ring-felt' : 'border-rule', s.folded ? 'opacity-60' : '']">
         <div class="text-sm font-bold leading-tight">{{ s.name }}<span v-if="s.you && s.name.startsWith('You')" class="ml-1 text-xs font-normal text-muted">you</span></div>
         <div v-if="s.folded" class="text-xs text-muted">Folded</div>
         <template v-else>
@@ -27,7 +27,8 @@
           <div class="text-[11px] text-muted tabular-nums leading-tight">wins {{ Math.round(s.equity * 100) }}%<template v-if="hasEv"> · worth {{ fmtEv(s.ev) }}</template></div>
         </template>
       </div>
-      <span v-if="s.acting" class="text-xs font-bold text-accent whitespace-nowrap">to act</span>
+      <!-- beside the box without moving it: the seat stays where it is whoever is to act -->
+      <span class="tv-act" :class="s.acting ? 'tv-act-on' : ''" aria-hidden="true">to act</span>
     </div>
   </div>
 </template>

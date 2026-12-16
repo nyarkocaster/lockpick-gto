@@ -1,6 +1,7 @@
 // Thin wrapper over the Study backend. Inside the desktop app it uses Tauri's
 // invoke; in a plain browser (development/testing) it talks to a local dev server.
 import { tracked } from "./activity";
+import { whileWorking } from "./working";
 import { invoke } from "@tauri-apps/api";
 import * as me from "./api";
 
@@ -160,10 +161,12 @@ export const equityCount = (rangeA: string, rangeB: string, board: string) => ca
 // ---- result tabs
 type Fns = typeof import("./api");
 /** The same functions as this module, each addressed to one result tab's solve. */
+// the calls that replace or extend a tab's solve, and how a page that has to wait for one says it
+const WORK: Record<string, string> = { studySolve: "being solved again", studyContinue: "being solved further", studyRelock: "being solved again with a lock", studyTurn: "having a card solved exactly" };
 export function apiFor(slot: number): Fns {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(me)) {
-    out[k] = typeof v !== "function" ? v : (...a: unknown[]) => { const before = slotNow; slotNow = slot; try { return (v as (...x: unknown[]) => unknown)(...a); } finally { slotNow = before; } };
+    out[k] = typeof v !== "function" ? v : (...a: unknown[]) => { const before = slotNow; slotNow = slot; try { const r = (v as (...x: unknown[]) => unknown)(...a); return WORK[k] ? whileWorking(slot, WORK[k], r) : r; } finally { slotNow = before; } };
   }
   return out as Fns;
 }

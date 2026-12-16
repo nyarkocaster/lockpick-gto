@@ -11,6 +11,16 @@ const play = (label: string, freq: number, size = 0, reply?: WhyPlay["reply"]): 
 const side = (over: Partial<WhySide>): WhySide => ({ pot: 100, board, player: 0, names: ["Big blind", "Button"], behind: 400, toCall: 0, plays: [], own: { player: 0, combos: [] }, others: [{ player: 1, combos: hands({ KsQs: [], AhAd: [], "7s7d": [], QsJs: [], "3s2s": [] }) }], equity: [0.5, 0.5], ev: [50, 50], ...over });
 const bettor = (bet: number, range: Record<string, number[]>, over: Partial<WhySide> = {}) => side({ plays: [play("Check", 1 - bet, 0, { player: 1, fold: 0, passive: 0.55, aggressive: 0.45 }), play("Bet 75", bet, 0.75, { player: 1, fold: 0.4, passive: 0.5, aggressive: 0.1 })], own: { player: 0, combos: hands(range) }, ...over });
 const base = { KsKd: [0.5, 0.5], KcQc: [0.6, 0.4], "8s8d": [0.9, 0.1], QsJs: [0.7, 0.3], "3s2s": [0.8, 0.2] };
+// one solve has a size the other does not: it is named, with how often it is used and where its hands came from
+{
+  const a = bettor(0.3, base); a.plays = [play("Check", 0.6), play("Bet 20", 0.2, 0.2), play("Bet 75", 0.2, 0.75)];
+  const b = bettor(0.3, base); b.plays = [play("Check", 0.7), play("Bet 75", 0.3, 0.75)];
+  const r = explain(a, b).reasons.find((x) => x.id === "sizes");
+  ok("an extra size here: named, with its use", !!r && /^Here Big blind has a bet of 20% of the pot that the solve there does not offer, and uses it 20% of the time\./.test(r.fact), r);
+  ok("an extra size here: its hands come from checking and from the 75% bet", !!r && /come from checking \(70% there, 60% here\) and from the bet of 75% \(30% there, 20% here\)/.test(r.follows), r);
+  const back = explain(b, a).reasons.find((x) => x.id === "sizes");
+  ok("an extra size there: told the other way round", !!back && /^There Big blind has a bet of 20% of the pot that the solve here does not offer/.test(back.fact), back);
+}
 
 // the range bands
 {

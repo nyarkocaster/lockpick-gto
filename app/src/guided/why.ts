@@ -268,12 +268,33 @@ export function explain(a: WhySide, b: WhySide, opts: { lockedName?: string; par
       follows: "A card changes who holds the strong hands and how many draws are left. The other lines here about each range's strength are the board's effect in numbers.", fits: "" });
   }
 
-  // 7. the sizes on offer
-  const offer = (s: WhySide) => s.plays.filter((p) => p.kind === "aggressive" && !p.allIn).map((p) => Math.round(p.size * 100)).sort((x, y) => x - y);
-  const offA = offer(a), offB = offer(b);
-  if (offA.length && offB.length && (offA.length !== offB.length || offA.some((x, i) => Math.abs(x - offB[i]) > 5))) reasons.push({ id: "sizes", weight: 0.5,
-    fact: `The ${facing ? "raise" : "bet"} sizes on offer differ: ${offA.map((x) => x + "%").join(", ")} here; ${offB.map((x) => x + "%").join(", ")} there.`,
-    follows: "Each hand takes the size nearest to the one it wants. With other sizes to pick from, hands move between betting and checking even when nothing else changed.", fits: "" });
+  // 7. the sizes on offer. A size only one solve has is named with how often it is used and which plays its hands
+  // came from; with no size in common the two lists are given.
+  {
+    const bets = (s: WhySide) => s.plays.filter((p) => p.kind === "aggressive" && !p.allIn);
+    const word = facing ? "raise" : "bet"; const sz = (p: WhyPlay) => `${Math.round(p.size * 100)}%`;
+    const alone = (xs: WhyPlay[], ys: WhyPlay[]) => xs.filter((p) => !ys.some((q) => Math.abs(q.size - p.size) <= 0.05));
+    const onlyA = alone(bets(a), bets(b)), onlyB = alone(bets(b), bets(a));
+    // where a size's hands came from: the plays the solve without it makes more often
+    const from = (has: WhySide, lacks: WhySide, extra: WhyPlay[]) => {
+      const out: { what: string; d: number; lo: number; hi: number }[] = [];
+      for (const q of lacks.plays) {
+        const p = q.allIn ? has.plays.find((x) => x.allIn) : q.kind === "aggressive" ? has.plays.find((x) => x.kind === "aggressive" && !x.allIn && Math.abs(x.size - q.size) <= 0.05 && !extra.includes(x)) : has.plays.find((x) => x.label.split(" ")[0] === q.label.split(" ")[0]);
+        const d = q.freq - (p?.freq ?? 0); if (d >= 0.02) out.push({ what: q.allIn ? "the all-in" : q.kind === "aggressive" ? `the ${word} of ${sz(q)}` : q.kind === "fold" ? "folding" : /^Check/.test(q.label) ? "checking" : "calling", d, lo: p?.freq ?? 0, hi: q.freq });
+      }
+      return out.sort((x, y) => y.d - x.d).slice(0, 3);
+    };
+    const tell = (extra: WhyPlay[], has: WhySide, lacks: WhySide, hasWord: string, lacksWord: string) => {
+      const used = extra.reduce((t, p) => t + p.freq, 0); const src = from(has, lacks, extra);
+      return { fact: `${hasWord[0].toUpperCase() + hasWord.slice(1)} ${me} has ${extra.length > 1 ? `${word} sizes` : `a ${word}`} of ${extra.map(sz).join(" and ")} of the pot that the solve ${lacksWord} does not offer, and uses ${extra.length > 1 ? "them" : "it"} ${pc(used)} of the time.`,
+        follows: (src.length ? `The hands that take ${extra.length > 1 ? "them" : "it"} come from ${src.map((x) => `${x.what} (${pc(x.hi)} ${lacksWord}, ${pc(x.lo)} ${hasWord})`).join(" and from ")}. ` : "") + "A size that only one solve has draws hands from the plays on either side of it, even when nothing else is different.", used };
+    };
+    if (onlyA.length && !onlyB.length) { const t = tell(onlyA, a, b, "here", "there"); reasons.push({ id: "sizes", weight: 0.3 + t.used, fact: t.fact, follows: t.follows, fits: "" }); }
+    else if (onlyB.length && !onlyA.length) { const t = tell(onlyB, b, a, "there", "here"); reasons.push({ id: "sizes", weight: 0.3 + t.used, fact: t.fact, follows: t.follows, fits: "" }); }
+    else if (onlyA.length && onlyB.length) reasons.push({ id: "sizes", weight: 0.5,
+      fact: `The ${word} sizes on offer differ: ${bets(a).map(sz).join(", ")} here; ${bets(b).map(sz).join(", ")} there.`,
+      follows: "Each hand takes the size nearest to the one it wants. With other sizes to pick from, hands move between betting and checking even when nothing else changed.", fits: "" });
+  }
 
   reasons.sort((x, y) => y.weight - x.weight);
   // with more players the replies come one line a player: at most three of them are kept, so the ranges and the

@@ -1,5 +1,6 @@
 // Three-way river solver API. Same transport as api.ts (Tauri in the app, dev server in a browser).
 import { tracked } from "./activity";
+import { whileWorking } from "./working";
 import { invoke } from "@tauri-apps/api";
 import * as me from "./api3";
 
@@ -108,10 +109,11 @@ export const mwPark = (slot: number) => call<void>("mw_park", { slot });
 export const mwDrop = (slot: number) => call<void>("mw_drop", { slot });
 type Fns = typeof import("./api3");
 /** The same functions as this module, each addressed to one result tab's solve. */
+const WORK: Record<string, string> = { mwSolve: "being solved again", mwContinue: "being solved further", mwRelock: "being solved again with a lock", mwResolve: "having a card solved exactly" };
 export function api3For(slot: number): Fns {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(me)) {
-    out[k] = typeof v !== "function" ? v : (...a: unknown[]) => { const before = slotNow; slotNow = slot; try { return (v as (...x: unknown[]) => unknown)(...a); } finally { slotNow = before; } };
+    out[k] = typeof v !== "function" ? v : (...a: unknown[]) => { const before = slotNow; slotNow = slot; try { const r = (v as (...x: unknown[]) => unknown)(...a); return WORK[k] ? whileWorking(slot, WORK[k], r) : r; } finally { slotNow = before; } };
   }
   return out as Fns;
 }

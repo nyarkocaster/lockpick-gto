@@ -23,11 +23,11 @@
         <!-- line so far -->
         <ActionBar class="mt-1 shrink-0" :start="['Flop', 'Turn', 'River'][startLen - 3]" :board="node.board" :compact="narrow" :pre="spotTitle" pre-title="Three players" :pre-lines="startLines" :steps="steps" :now="nowText" :pot="money(node.pot)" @goto="goto">
           <template #before>
-            <div class="stack self-center shrink-0">
-            <button v-if="!narrow" class="btn-quiet stk" @click="newSpot">New spot</button>
-            <button v-if="!summary.icm || summary.icm.pct_per_chip" class="btn-quiet stk" title="Play hands through this solve: the other two players play as the solve does, and every decision is priced" :disabled="relocking" @click="startPot = rootPot(); practiceOn = true">Practice</button>
-            <button class="btn-quiet stk" title="What changes at this decision in another three-player result (another bet size, stack or range), or in this result with its locks" :disabled="relocking" data-diff-open3 @click="diffOn = true">Difference</button>
-            <button class="btn-quiet stk" title="Questions on how to play against the player the locks describe: fold more or less, bet more or less. Needs a solve with a lock or a habit." :disabled="relocking" data-adjust-open3 @click="adjustOn = true">Adjust</button>
+            <button v-if="!narrow" class="btn-quiet stk self-center shrink-0" @click="newSpot">New spot</button>
+            <div class="toolrow" role="group" aria-label="Study this result" data-toolrow>
+            <button v-if="!summary.icm || summary.icm.pct_per_chip" :title="toolWait || 'Play hands through this solve: the other two players play as the solve does, and every decision is priced'" :disabled="relocking" @click="startPot = rootPot(); practiceOn = true">Practice</button>
+            <button :title="toolWait || 'What changes at this decision in another three-player result (another bet size, stack or range), or in this result with its locks'" :disabled="relocking" data-diff-open3 @click="diffOn = true">Difference</button>
+            <button :title="toolWait || 'Questions on how to play against the player the locks describe: fold more or less, bet more or less. Needs a solve with a lock or a habit.'" :disabled="relocking" data-adjust-open3 @click="adjustOn = true">Adjust</button>
             </div>
             <h1 class="sr-only" :title="spotTitle">{{ spotTitle }}</h1>
           </template>
@@ -550,6 +550,7 @@
 </template>
 
 <script setup lang="ts">
+import { asYou } from "../../guided/data";
 import { lingering, reportWhile } from "../../guided/activity";
 import EvCompare from "./EvCompare.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
@@ -950,6 +951,8 @@ const onBoard = computed(() => new Set((node.value?.board ?? []).map((c) => RANK
 const canExact = computed(() => node.value?.kind === "chance" && node.value.street === "flop" && !node.value.exact);
 const exactMode = ref(false);
 const resolving = ref(false);
+/** why the result's tools cannot be used this moment, for their tooltips */
+const toolWait = computed(() => (relocking.value ? "This result is being solved again with the lock. Practice, Difference and Adjust come back when it has finished." : ""));
 const resolveError = ref("");
 const exactSummary = ref<api.Summary3 | null>(null);
 const exactAt = ref<{ which: string; prefix: number[] } | null>(null);
@@ -1358,7 +1361,7 @@ const notes = computed(() => {
     v.action_freqs.forEach((f, i) => { const d = f - (other.value!.action_freqs[i] ?? 0); if (Math.abs(d) > Math.abs(big)) { big = d; bi = i; } });
     if (Math.abs(big) >= 0.03) out.push(`Biggest change ${which.value === "locked" ? (manualLocks.value.length ? "with the locks" : "against the habit") : manualLocks.value.length ? "compared with the locked solve" : "compared with the habit solve"}: ${actionText(v.actions[bi]).toLowerCase()} ${big > 0 ? "more" : "less"} often (${pct1(Math.abs(big))} ${big > 0 ? "up" : "down"}).`);
   }
-  return out;
+  return out.map(asYou);
 });
 
 // ---------- layout: the same columns, tabs and keys as the two-player result ----------

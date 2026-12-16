@@ -51,12 +51,12 @@
         <!-- line -->
         <ActionBar class="mt-1 shrink-0" :start="['Flop', 'Turn', 'River'][Math.max(0, board.length - 3)] ?? 'Flop'" :board="displayBoard" :compact="tight" :pre="built.description" :steps="steps" :now="nowText" :pot="node ? fmt(node.pot) : ''" @goto="goTo">
           <template #before>
-            <!-- the page's own buttons, two by two, so the line of play gets the width -->
-            <div class="stack self-center shrink-0">
-            <button v-if="!tight" class="btn-quiet stk" @click="newSpot">New spot</button>
-            <button v-if="!showBeside && (!summary?.icm || summary.icm.pct_per_chip)" class="btn-quiet stk" title="Play hands through this solve: the other player plays as the solve does, and every decision is priced" :disabled="busy || relocking" @click="openPractice()">Practice</button>
-            <button v-if="!showBeside" class="btn-quiet stk" title="What changes at this decision in another result (another bet size, stack or range), or in this result with its locks" :disabled="busy || relocking" @click="diffOn = true">Difference</button>
-            <button v-if="!showBeside" class="btn-quiet stk" title="Questions on how to play against the player the locks describe: fold more or less, bet more or less. Needs a solve with a lock or a habit." :disabled="busy || relocking" data-adjust-open @click="adjustOn = true">Adjust</button>
+            <!-- New spot on its own; the result's three tools joined in one row, the same whether or not New spot is here -->
+            <button v-if="!tight" class="btn-quiet stk self-center shrink-0" @click="newSpot">New spot</button>
+            <div v-if="!showBeside" class="toolrow" role="group" aria-label="Study this result" data-toolrow>
+            <button v-if="!summary?.icm || summary.icm.pct_per_chip" :title="toolWait || 'Play hands through this solve: the other player plays as the solve does, and every decision is priced'" :disabled="busy || relocking" @click="openPractice()">Practice</button>
+            <button :title="toolWait || 'What changes at this decision in another result (another bet size, stack or range), or in this result with its locks'" :disabled="busy || relocking" @click="diffOn = true">Difference</button>
+            <button :title="toolWait || 'Questions on how to play against the player the locks describe: fold more or less, bet more or less. Needs a solve with a lock or a habit.'" :disabled="busy || relocking" data-adjust-open @click="adjustOn = true">Adjust</button>
             </div>
             <h1 class="sr-only" :title="built.description">{{ built.description }}</h1>
           </template>
@@ -1358,6 +1358,8 @@ const copied = ref(false);
 const saved = ref(false);
 const compareOn = ref(true);
 const busy = ref(false); const slow = lingering(busy);
+/** why the result's tools cannot be used this moment, for their tooltips */
+const toolWait = computed(() => (relocking.value ? "This result is being solved again with the lock. Practice, Difference and Adjust come back when it has finished." : busy.value ? "This decision is still loading." : ""));
 const introDismissed = ref(store("ns-intro") === "1");
 const dismissIntro = () => { introDismissed.value = true; persist("ns-intro", "1"); };
 

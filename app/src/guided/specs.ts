@@ -5,10 +5,11 @@ export function noteSpec(slot: number, spec: object) { kept.set(slot, JSON.parse
 export const specOf = (slot: number) => kept.get(slot) ?? null;
 
 /** A part of a setup that can differ between two solves, as the explanation names it. */
-export interface SetupPart { id: "board" | "ranges" | "money" | "sizes" | "rake" | "prize" | "dead" | "lock"; word: string }
+export interface SetupPart { id: "board" | "ranges" | "money" | "sizes" | "rake" | "prize" | "dead" | "lock" | "start"; word: string }
 export const PART_WORD: Record<SetupPart["id"], string> = {
   board: "the board", ranges: "the starting ranges", money: "the money (pot and stacks)", sizes: "the bet sizes on offer", rake: "the rake",
   prize: "the prize money", dead: "the hands folded before the flop", lock: "a lock on how a player plays",
+  start: "the street the solve starts on (the play before this point is in only one of them)",
 };
 const GROUPS: [SetupPart["id"], string[]][] = [
   ["ranges", ["oop_range", "ip_range", "ranges"]],

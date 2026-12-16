@@ -11,7 +11,7 @@
       </div>
       <p v-if="error" class="mt-2 text-sm font-bold text-danger">{{ error }}</p>
       <template v-if="result">
-        <p class="text-sm mt-3">{{ opp }} folds <b>{{ pc(result.base) }}</b> of the time overall. Holding one of these cards changes that:</p>
+        <p class="text-sm mt-3">{{ asYou(`${opp} folds`) }} <b>{{ pc(result.base) }}</b> of the time overall. Holding one of these cards changes that:</p>
         <div class="grid grid-cols-2 gap-x-6 mt-2 text-sm">
           <div>
             <div class="text-xs text-muted pb-1">Good cards to bluff with (more folds)</div>
@@ -22,7 +22,7 @@
             <div v-for="c in result.down" :key="c.card" class="row"><span class="font-bold" :class="SUIT_COLOR[c.card[1]]">{{ c.card[0] }}{{ SUIT_SYMBOL[c.card[1]] }}</span><span class="tabular-nums">{{ pc(c.fold) }} <span class="text-muted text-xs">({{ diff(c.fold - result.base) }})</span></span></div>
           </div>
         </div>
-        <p v-if="result.hands.length" class="text-sm mt-3">In {{ actor }}'s own range, the hands that get the most folds: <b>{{ result.hands.map((h) => `${show(h.hand)} (${pc(h.fold)})`).join(", ") }}</b>.</p>
+        <p v-if="result.hands.length" class="text-sm mt-3">In {{ asYou(`${actor}'s`) }} own range, the hands that get the most folds: <b>{{ result.hands.map((h) => `${show(h.hand)} (${pc(h.fold)})`).join(", ") }}</b>.</p>
         <p class="hint mt-1.5">A blocker is a card in your hand that the other player then cannot hold. Holding a card from the hands they would call with means they fold more often.</p>
       </template>
     </template>
@@ -30,6 +30,7 @@
 </template>
 
 <script setup lang="ts">
+import { asYou } from "../../guided/data";
 import { computed, ref, watch } from "vue";
 import { RANK_CHARS, SUIT_CHARS, SUIT_SYMBOL, SUIT_COLOR } from "../../guided/data";
 

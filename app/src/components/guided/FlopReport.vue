@@ -66,7 +66,7 @@
       <div class="grid grid-cols-2 gap-x-6 gap-y-1 mt-1 text-sm">
         <div v-for="g in groups" :key="g.name" class="flex justify-between gap-2 border-t border-rule py-1">
           <span>{{ g.name }} <span class="text-xs text-muted">({{ g.n }})</span></span>
-          <span class="tabular-nums text-right">{{ hero }} wins <b>{{ pc(g.eq) }}</b> · {{ ip }} bets <b>{{ pc(g.ipBet) }}</b></span>
+          <span class="tabular-nums text-right">{{ asYou(`${hero} wins`) }} <b>{{ pc(g.eq) }}</b> · {{ asYou(`${ip} bets`) }} <b>{{ pc(g.ipBet) }}</b></span>
         </div>
       </div>
       <ul class="mt-3 space-y-1 text-sm">
@@ -78,7 +78,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
-import { RANK_CHARS, SUIT_CHARS, SUIT_SYMBOL, SUIT_COLOR } from "../../guided/data";
+import { RANK_CHARS, SUIT_CHARS, SUIT_SYMBOL, SUIT_COLOR, asYou } from "../../guided/data";
 
 export interface FlopRow { heroEq: number; heroEv: number; oopBet: number; ipBet: number; ipSize: string }
 const props = defineProps<{ hero: string; oop: string; ip: string; disabled?: boolean; solve: (flop: number[]) => Promise<FlopRow>; cancel: () => void }>();
@@ -154,7 +154,7 @@ function download() {
 }
 const COLS = [{ id: "flop" }, { id: "heroEq" }, { id: "heroEv" }, { id: "oopBet" }, { id: "ipBet" }, { id: "ipSize" }] as const;
 type ColId = (typeof COLS)[number]["id"];
-const label = (id: ColId) => ({ flop: "Flop", heroEq: `${props.hero} wins`, heroEv: `${props.hero}'s share of the pot`, oopBet: `${props.oop} bets first`, ipBet: `${props.ip} bets when checked to`, ipSize: "Favourite size" })[id];
+const label = (id: ColId) => asYou(({ flop: "Flop", heroEq: `${props.hero} wins`, heroEv: `${props.hero}'s share of the pot`, oopBet: `${props.oop} bets first`, ipBet: `${props.ip} bets when checked to`, ipSize: "Favourite size" })[id]);
 const sortBy = ref<ColId>("flop"); const sortDown = ref(true);
 const sort = (id: ColId) => { if (sortBy.value === id) sortDown.value = !sortDown.value; else { sortBy.value = id; sortDown.value = true; } };
 // kinds of flop to show; within one line (suits, pairing, height) picks widen, across lines they narrow

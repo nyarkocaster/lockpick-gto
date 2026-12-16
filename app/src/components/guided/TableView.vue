@@ -6,7 +6,7 @@
     <!-- middle: board and pot -->
     <div class="absolute inset-0 flex flex-col items-center justify-center gap-1.5">
       <div class="flex gap-1">
-        <PlayingCard v-for="i in 5" :key="i" size="sm" :card="showBoard(board)[i - 1] ?? ''" :class="board[i - 1] ? '' : 'opacity-25'" />
+        <PlayingCard v-for="i in 5" :key="i" size="sm" :card="showBoard(board)[i - 1] ?? ''" :class="board[i - 1] ? 'tv-card' : 'tv-card opacity-25'" />
       </div>
       <div class="text-sm font-bold text-white bg-black/35 rounded-full px-3 py-0.5 tabular-nums">Pot {{ fmt(pot) }}</div>
     </div>
@@ -19,12 +19,13 @@
     <!-- seats -->
     <div v-for="s in seats" :key="s.idx" class="absolute left-1/2 -translate-x-1/2 flex items-center gap-2" :class="s.top ? 'top-0' : 'bottom-0'">
       <div v-if="s.cards.length" class="flex gap-0.5"><PlayingCard v-for="c in s.cards" :key="c" size="sm" :card="c" /></div>
-      <div class="rounded-xl border px-3 py-1.5 bg-surface text-center min-w-[9.5rem]" :class="s.acting ? 'border-felt ring-2 ring-felt' : 'border-rule'">
+      <div class="rounded-xl border px-3 py-1.5 bg-surface text-center min-w-[9.5rem] tv-seat" :class="s.acting ? 'border-felt ring-2 ring-felt' : 'border-rule'">
         <div class="text-sm font-bold leading-tight">{{ s.name }}<span v-if="s.you && s.name.startsWith('You')" class="ml-1 text-xs font-normal text-muted">you</span></div>
         <div class="text-xs tabular-nums">{{ fmt(s.left) }} behind</div>
         <div class="text-[11px] text-muted tabular-nums leading-tight">wins {{ Math.round(s.equity * 100) }}% · worth {{ fmt(Math.round(s.ev * 10) / 10) }}</div>
       </div>
-      <span v-if="s.acting" class="text-xs font-bold text-accent whitespace-nowrap">to act</span>
+      <!-- beside the box without moving it: the seat stays where it is whoever is to act -->
+      <span class="tv-act" :class="s.acting ? 'tv-act-on' : ''" aria-hidden="true">to act</span>
     </div>
   </div>
 </template>

@@ -1,6 +1,7 @@
 // Plain-language "coach notes" generated from node views.
 import type { NodeView } from "./api";
 import { actionPalette } from "./palette";
+import { asYou } from "./data";
 
 export const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -50,7 +51,7 @@ export function describeNode(v: NodeView, name: string, fmt: (n: number) => stri
   const isChecking = v.actions[0] === "Check";
   if (aggr < 0.03 && isChecking) {
     notes.push(`${name} checks essentially everything here — betting gains nothing with this range on this board.`);
-    return notes;
+    return notes.map(asYou);
   }
   if (aggr > 0.8) notes.push(`That's an almost-always-bet spot: ${pct(aggr)} aggressive overall.`);
   else if (passive > 0.8 && v.actions.some(aggressive)) notes.push(`Mostly a passive spot: only ${pct(aggr)} aggressive.`);
@@ -71,7 +72,7 @@ export function describeNode(v: NodeView, name: string, fmt: (n: number) => stri
     const foldI = 0;
     notes.push(`Facing this bet, ${name.toLowerCase()} folds ${pct(v.action_freqs[foldI])} of the range.`);
   }
-  return notes;
+  return notes.map(asYou);
 }
 
 export function compareNodes(base: NodeView, locked: NodeView, name: string, isHero: boolean, fmt: (n: number) => string): string[] {
@@ -94,5 +95,5 @@ export function compareNodes(base: NodeView, locked: NodeView, name: string, isH
     });
   }
   if (!notes.length) notes.push("Almost nothing changes at this decision — the leak matters elsewhere in the hand.");
-  return notes;
+  return notes.map(asYou);
 }

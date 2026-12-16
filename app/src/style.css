@@ -231,3 +231,23 @@ html.is-busy, html.is-busy button:not(:disabled) { cursor: progress; }
 .step-num, .q-num, .d-num, .logomark, .rounded-\[3px\],
 .rounded-full.overflow-hidden, .rounded-full.overflow-hidden > *, .block.h-full.rounded-full,
 .rounded-full.px-1, .rounded-full.px-3 { border-radius: 0 !important; }
+
+/* ---- the table drawing: whose turn it is moves without anything jumping ---- */
+/* "to act" sits beside the seat's box, out of the layout, so the box stays put; it and the box's edge change softly */
+.tv-seat { position: relative; transition: border-color 0.22s ease-out, box-shadow 0.22s ease-out, opacity 0.22s ease-out; }
+.tv-act { position: absolute; left: 100%; top: 50%; margin-left: 0.5rem; transform: translateY(-50%); white-space: nowrap; pointer-events: none;
+  font-size: 0.75rem; font-weight: 700; color: rgb(var(--accent)); opacity: 0; transition: opacity 0.22s ease-out; }
+.tv-act-on { opacity: 1; }
+/* the same dashes as under the page's name in the top bar, drawn in under the seat whose turn it is */
+.tv-seat::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -7px; height: 2px; pointer-events: none;
+  background: repeating-linear-gradient(90deg, #c9a13d 0 7px, transparent 7px 10px); clip-path: inset(0 100% 0 0); transition: clip-path 0.4s steps(8, end); }
+.tv-seat.ring-2::after { clip-path: inset(0 0 0 0); }
+.tv-card { transition: opacity 0.25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tv-seat, .tv-act, .tv-seat::after, .tv-card { transition: none; } }
+
+/* ---- a result's own tools, joined in one row: Practice, Difference, Adjust ---- */
+.toolrow { display: inline-flex; align-items: stretch; align-self: center; flex-shrink: 0; border: 1px solid rgb(var(--rule)); background: rgb(var(--surface)); }
+.toolrow > button { padding: 0.3rem 0.6rem; font-size: 0.75rem; font-weight: 700; white-space: nowrap; border-left: 1px solid rgb(var(--rule)); transition: background-color 0.22s ease-out, color 0.22s ease-out; }
+.toolrow > button:first-child { border-left: 0; }
+.toolrow > button:hover:not(:disabled) { background: rgb(var(--ink) / 0.08); }
+.toolrow > button:disabled { opacity: 0.4; cursor: not-allowed; }
