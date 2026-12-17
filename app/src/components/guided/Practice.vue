@@ -70,7 +70,7 @@
     </div>
 
     <p v-if="basis" class="shrink-0 text-xs text-muted px-1" data-basis>{{ basis }}</p>
-    <RangeDrill v-if="drill !== 'hands'" :mode="drill" :engine="engine" :which="foe" :hero="hero" :names="names" :fmt="fmt" :narrow="narrow" :can-show="canShow && !beside" :active="active" @show="(h) => $emit('show', h)" />
+    <RangeDrill v-if="drill !== 'hands'" :mode="drill" :engine="engine" :which="foe" :hero="hero" :names="nm" :fmt="fmt" :narrow="narrow" :can-show="canShow && !beside" :active="active" @show="(h) => $emit('show', h)" />
     <div v-else class="flex-1 min-h-0 grid gap-2" :class="narrow ? 'grid-cols-1 grid-rows-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_21rem]'">
       <!-- the table, with the decision docked under it so nothing has to be scrolled to -->
       <section class="min-h-0 min-w-0 rounded-xl border border-rule bg-surface flex flex-col overflow-hidden">
@@ -90,12 +90,12 @@
                     <PlayingCard look="table" :size="narrow ? 'md' : 'lg'" :back="!shownCards(p)" :card="shownCards(p).slice(0, 2)" />
                     <PlayingCard look="table" :size="narrow ? 'md' : 'lg'" :back="!shownCards(p)" :card="shownCards(p).slice(2)" />
                   </div>
-                  <div class="plate"><b>{{ names[p] }}</b><span v-if="cur.folded[p]" class="text-muted">folded</span><span v-else class="tabular-nums">{{ fmt(Math.max(0, cur.stacks[p] - cur.bets[p])) }} behind</span></div>
+                  <div class="plate"><b>{{ nm[p] }}</b><span v-if="cur.folded[p]" class="text-muted">folded</span><span v-else class="tabular-nums">{{ fmt(Math.max(0, cur.stacks[p] - cur.bets[p])) }} behind</span></div>
                 </div>
               </div>
               <div class="felt ink-table">
                 <div class="chips-row">
-                  <span v-for="p in others" :key="p" class="chips" :class="streetIn(p) > 0 ? '' : 'invisible'" :title="`${names[p]} has put in ${fmt(streetIn(p))} on this street`"><i></i>{{ fmt(streetIn(p)) }}</span>
+                  <span v-for="p in others" :key="p" class="chips" :class="streetIn(p) > 0 ? '' : 'invisible'" :title="`${nm[p]} has put in ${fmt(streetIn(p))} on this street`"><i></i>{{ fmt(streetIn(p)) }}</span>
                 </div>
                 <div class="flex gap-1.5 justify-center">
                   <PlayingCard v-for="i in 5" :key="i" look="table" :size="narrow ? 'lg' : 'xl'" :card="showBoard(cur.board)[i - 1] ?? ''" />
@@ -355,6 +355,8 @@ const cost = (chips: number) => {
 interface Row { /** facing a bet: the price of the call and the rule of thumb, in sentences */ facing?: string[]; base?: { g: Graded; text: string }; baseNote?: string; names: string[]; g: Graded; price: Api.DrillPrice; chosen: number; history: number[]; street: string; hand: string; board: string; timedOut: boolean }
 const hands = ref<string[] | null>(null);
 const cur = ref<PStep | null>(null);
+// the result page calls one seat "You"; when another seat is being played here, that seat goes by its plain name
+const nm = computed(() => props.names.map((n, i) => (i === hero.value ? n : n.replace(/^You \((.*)\)$/, "$1"))));
 const others = computed(() => props.names.map((_n, i) => i).filter((i) => i !== hero.value));
 const seed = ref(0);
 const busy = ref(false);
@@ -388,13 +390,13 @@ const streetIn = (p: number) => Math.max(0, (cur.value?.bets[p] ?? 0) - (cur.val
 const endText = computed(() => {
   const c = cur.value; if (!c?.over) return "";
   const two = props.names.length === 2;
-  if (c.over === "fold_hero") return two ? `You fold. ${props.names[1 - hero.value]} takes the pot.` : "You fold.";
-  if (c.over === "fold_others") return two ? `${props.names[1 - hero.value]} folds. You take the pot of ${props.fmt(c.pot)}.` : `Everyone else folds. You take the pot of ${props.fmt(c.pot)}.`;
+  if (c.over === "fold_hero") return two ? `You fold. ${nm.value[1 - hero.value]} takes the pot.` : "You fold.";
+  if (c.over === "fold_others") return two ? `${nm.value[1 - hero.value]} folds. You take the pot of ${props.fmt(c.pot)}.` : `Everyone else folds. You take the pot of ${props.fmt(c.pot)}.`;
   if (c.over === "showdown") {
     const me = c.winners.includes(hero.value);
     if (me && c.winners.length === 1) return two ? `Showdown: you win the pot of ${props.fmt(c.pot)}.` : "Showdown: you have the best hand.";
     if (me) return "Showdown: the pot is split.";
-    return two ? `Showdown: ${props.names[c.winners[0]]} wins the pot of ${props.fmt(c.pot)}.` : `Showdown: ${c.winners.map((w) => props.names[w]).join(" and ")} ${c.winners.length > 1 ? "have" : "has"} the best hand.`;
+    return two ? `Showdown: ${nm.value[c.winners[0]]} wins the pot of ${props.fmt(c.pot)}.` : `Showdown: ${c.winners.map((w) => nm.value[w]).join(" and ")} ${c.winners.length > 1 ? "have" : "has"} the best hand.`;
   }
   return "The hand stops here.";
 });
@@ -422,7 +424,7 @@ function note(step: PStep) {
       streetBase.value = [step.bets[hero.value], step.bets[hero.value], step.bets[hero.value]];
     }
     else {
-      const name = props.names[e.who];
+      const name = nm.value[e.who];
       const word = e.label.replace(/\s*-?\d+(\.\d+)?$/, "");
       log.value.push(e.amount ? `${name}: ${word.toLowerCase()} ${props.fmt(e.amount)}` : `${name} ${word.toLowerCase()}s`);
     }
@@ -498,12 +500,14 @@ async function choose(i: number, timedOut = false) {
   // facing a bet: what the call costs, and how the solve's defence compares with the rule of thumb
   {
     const others = props.names.map((_n, p) => p).filter((p) => p !== hero.value && !c.folded[p]);
-    const stake = Math.max(0, ...others.map(streetIn)); const f = facingBet(c.pot, Math.max(...c.bets) - c.bets[hero.value], stake);
+    // once another player has called the bet, the rule of thumb has been met or not already: the price alone is given
+    const topBet = Math.max(...c.bets); const called = others.filter((p) => Math.abs(c.bets[p] - topBet) < 1e-9).length - 1; const toAnswer = 1 + others.filter((p) => c.bets[p] < topBet - 1e-9).length;
+    const stake = Math.max(0, ...others.map(streetIn)); const f = facingBet(c.pot, topBet - c.bets[hero.value], called > 0 ? undefined : stake);
     if (f) {
       let continues: number | null = null;
       try { const r = await props.engine.range?.(foe.value, c.history); if (r) continues = 1 - r.actions.reduce((t, a, k) => t + (/^Fold/.test(a) ? r.freqs[k] : 0), 0); } catch { /* the price alone */ }
       // with three players, those still to answer the bet share the defence
-      row.facing = facingWords(f, { continues, river: c.board.length >= 5, callers: others.length > 1 ? others.length : 1, cost });
+      row.facing = facingWords(f, { continues, river: c.board.length >= 5, callers: toAnswer, cost });
     }
   }
   if (foe.value === "locked") {

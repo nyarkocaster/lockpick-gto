@@ -166,9 +166,31 @@ function makeBluff(v: Node): Bluff | null {
   const yes = weak.filter((h) => h.agg >= 0.6), no = weak.filter((h) => h.agg <= 0.2);
   if (!yes.length || !no.length || yes.length + no.length < 5) return null;
   const shuffle = <T,>(a: T[]) => a.map((x) => [Math.random(), x] as const).sort((x, y) => x[0] - y[0]).map((x) => x[1]);
-  const nYes = Math.max(1, Math.min(yes.length, 4, 5 - Math.min(no.length, 4), 1 + Math.floor(Math.random() * 4))); const nNo = Math.min(no.length, 5 - nYes);
-  const pickY = shuffle(yes).slice(0, Math.max(nYes, 5 - nNo)).slice(0, 5 - nNo), pickN = shuffle(no).slice(0, 5 - pickY.length);
-  const hands = shuffle([...pickY, ...pickN]).map((h) => ({ hand: h.hand, agg: h.agg, bets: h.agg >= 0.5, what: [h.made === "Ace high" ? "ace high" : "no pair", ...h.draws.map((d) => d.toLowerCase())].join(", ") }));
+  // Five hands that differ from each other. A hand's sort is its made hand, its draw and its top card; its ranks are
+  // its two cards without suits. No two of the five share their ranks, and each side takes one hand of a sort before
+  // it takes a second. Hands that are hardly in the range are left out when there are enough without them.
+  type W = (typeof weak)[number];
+  const ranks = (h: W) => h.hand[0] + h.hand[2]; const sort = (h: W) => `${h.made}|${h.draws[0] ?? ""}|${h.hand[0]}`; const loose = (h: W) => `${h.made}|${h.draws[0] ?? ""}`;
+  const heavy = Math.max(...weak.map((h) => h.w)) * 0.2; const solid = (list: W[]) => { const k = list.filter((h) => h.w >= heavy); return k.length >= 3 ? k : list; };
+  const usedRanks = new Set<string>();
+  const take = (list: W[], n: number, first: string[] = []): W[] => {
+    const out: W[] = []; const pool = shuffle(solid(list));
+    const count = (key: (h: W) => string, h: W) => out.filter((o) => key(o) === key(h)).length;
+    while (out.length < n) {
+      const free = pool.filter((h) => !out.includes(h) && !usedRanks.has(ranks(h))); if (!free.length) break;
+      // a sort the other side has too comes first, once: the same kind of hand played two ways is the telling pair
+      const want = first.find((k) => !out.some((o) => loose(o) === k) && free.some((h) => loose(h) === k));
+      const pick = (want ? free.filter((h) => loose(h) === want) : free).sort((x, y) => count(loose, x) - count(loose, y) || count(sort, x) - count(sort, y))[0];
+      out.push(pick); usedRanks.add(ranks(pick));
+    }
+    return out;
+  };
+  // two or three on each side when the range allows, so that "all of them" and "one of them" are rare answers
+  const nYes = Math.max(1, Math.min(yes.length, Math.random() < 0.5 ? 2 : 3)); const nNo = Math.max(1, Math.min(no.length, 5 - nYes));
+  const pickY = take(yes, Math.min(yes.length, 5 - nNo)); const pickN = take(no, 5 - pickY.length, [...new Set(pickY.map(loose))]);
+  if (pickY.length + pickN.length < 5) pickY.push(...take(yes.filter((h) => !pickY.includes(h)), 5 - pickY.length - pickN.length));
+  const what = (h: W) => [h.made === "Ace high" ? "ace high" : "no pair", ...h.draws.map((d) => d.toLowerCase())].join(", ");
+  const hands = shuffle([...pickY, ...pickN]).map((h) => ({ hand: h.hand, agg: h.agg, bets: h.agg >= 0.5, what: what(h) }));
   if (hands.length < 4) return null;
   const draws = (hs: typeof pickY) => hs.filter((h) => h.draws.length).length;
   const verb = v.actions.some((a) => /^Fold/.test(a)) ? "raise" : "bet";
@@ -178,7 +200,9 @@ function makeBluff(v: Node): Bluff | null {
     : dy / pickY.length - dn / Math.max(1, pickN.length) >= 0.34 ? `${dy} of the ${pickY.length} it ${verb}s ${dy === 1 ? "has" : "have"} a draw, against ${dn} of the ${pickN.length} it does not: here the bluffs are mostly the hands that can still become something.`
     : dy === 0 && dn === 0 ? "None of these has a draw, so the choice is in the cards themselves: a bluff that holds cards the other player's strong hands need works more often, and one that holds cards from the hands that would fold works less."
     : `Draws do not sort these (${dy} of ${pickY.length} against ${dn} of ${pickN.length}), so look at the cards themselves: which hands hold cards the other player's strong hands need, and which hold cards from the hands that would fold.`;
-  return { verb, rangeAgg, hands, says };
+  const pair = pickY.map((y) => [y, pickN.find((n) => loose(n) === loose(y))] as const).find((x) => x[1]);
+  const telling = pair ? ` Look at ${pretty(pair[0].hand)} and ${pretty(pair[1]!.hand)}: the same kind of hand (${what(pair[0])}), and the solve ${verb}s the first ${pc(pair[0].agg)} of the time and the second ${pc(pair[1]!.agg)}.` : "";
+  return { verb, rangeAgg, hands, says: says + telling };
 }
 
 /** Four choices in whole per cent around the right one, the usual wrong sums among them. */
@@ -189,11 +213,16 @@ function choices(answer: number, traps: number[]): number[] {
 }
 function makePrice(v: Node, toCall: number, ownBet: boolean, last: string): Price | null {
   if (!v.actions.some((a) => /^Fold/.test(a)) || !(toCall > 0)) return null;
-  const many = props.names.length > 2;
-  // the bettor's stake is what there is to call, when the player facing it has put nothing in on this street
+  // with three players: who has matched the bet already, and who still has to answer it
+  const w = v as Node & { invested?: number[]; folded?: boolean[] }; const top = w.invested ? Math.max(...w.invested) : 0;
+  const called = w.invested ? w.invested.filter((x, p) => !w.folded?.[p] && p !== v.player && Math.abs(x - top) < 1e-9).length - 1 : 0;
+  const toAnswer = w.invested ? w.invested.filter((x, p) => !w.folded?.[p] && x < top - 1e-9).length : 1;
+  const many = toAnswer > 1;
+  // the bettor's stake is what there is to call, when the player facing it has put nothing in on this street. Once
+  // another player has called, the rule of thumb has been met or not already, and only the price is asked
   // a two-player decision's pot counts matched chips only; a three-player one counts everything put in
-  const pot = (v as Node & { invested?: number[] }).invested ? v.pot : v.pot + toCall;
-  const f = facingBet(pot, toCall, ownBet ? undefined : toCall); if (!f) return null;
+  const pot = w.invested ? v.pot : v.pot + toCall;
+  const f = facingBet(pot, toCall, ownBet || called > 0 ? undefined : toCall); if (!f) return null;
   const before = pot - toCall; const continues = 1 - v.actions.reduce((t, a, i) => t + (/^Fold/.test(a) ? v.action_freqs[i] : 0), 0);
   const parts: PricePart[] = [{ options: choices(f.need, [toCall / Math.max(1e-9, before), f.mdf ?? 1 - f.need, toCall / v.pot]), answer: Math.round(f.need * 100),
     why: `${props.fmt(toCall)} to call, to win the ${props.fmt(pot)} already there: ${props.fmt(toCall)} out of ${props.fmt(pot + toCall)} is ${pc(f.need)}.` }];
@@ -203,7 +232,9 @@ function makePrice(v: Node, toCall: number, ownBet: boolean, last: string): Pric
       why: `The bet stakes ${props.fmt(toCall)} to win the ${props.fmt(before)} that was there. With nothing, it profits if folds come more than ${pc(1 - f.mdf)} of the time, so ${pc(f.mdf)} has to continue.` });
     asks.push("By the rule of thumb (minimum defence), how much of the range has to continue?");
   }
-  return { asks, told: `The pot is ${props.fmt(pot)} with the bet in it, and it is ${props.fmt(toCall)} to call.`, parts, says: facingWords(f, { continues, river: v.board.length >= 5, callers: many ? 2 : 1, cost: props.fmt }).slice(1) };
+  const says = facingWords(f, { continues, river: v.board.length >= 5, callers: toAnswer, cost: props.fmt }).slice(1);
+  if (called > 0) says.push(`Another player has called already, so the rule of thumb for the range does not apply to this decision: the bet has been answered once. This solve continues with ${pc(continues)} here.`);
+  return { asks, told: `The pot is ${props.fmt(pot)} with ${called > 0 ? "the bet and the call" : "the bet"} in it, and it is ${props.fmt(toCall)} to call.`, parts, says };
 }
 
 /** Walks the solve from its start, by its own plays and random cards, to a decision of the chosen seat that can be asked about. */
@@ -211,15 +242,15 @@ async function find(): Promise<Question | null> {
   if (!props.engine.node) throw new Error("This result cannot be read for the drill.");
   let fallback: Question | null = null;
   for (let tries = 0; tries < 14; tries++) {
-    const history: number[] = []; const said: string[] = []; let start = ""; let ownBet = false;
+    const history: number[] = []; const said: string[] = []; let start = ""; let ownBet = false; let lastBet = "";
     for (let depth = 0; depth < 9; depth++) {
       const v = await props.engine.node(props.which, history);
       if (!start) start = `${STREET[Math.max(0, v.board.length - 3)][0].toUpperCase() + STREET[Math.max(0, v.board.length - 3)].slice(1)} ${showBoard(v.board).map(card).join(" ")}`;
-      if (v.kind === "chance") { if (!v.cards.length) break; const c = v.cards[Math.floor(Math.random() * v.cards.length)]; history.push(c[1]); said.push(`${STREET[Math.min(2, v.board.length - 2)]} ${/^[2-9TJQKA][shdc]$/.test(c[0]) ? card(c[0]) : c[0]}`); ownBet = false; continue; }
+      if (v.kind === "chance") { if (!v.cards.length) break; const c = v.cards[Math.floor(Math.random() * v.cards.length)]; history.push(c[1]); said.push(`${STREET[Math.min(2, v.board.length - 2)]} ${/^[2-9TJQKA][shdc]$/.test(c[0]) ? card(c[0]) : c[0]}`); ownBet = false; lastBet = ""; continue; }
       if (v.kind !== "player") break;
       if (v.player === props.hero && v.actions.length > 1) {
         const put = (v as Node & { invested?: number[] }).invested ?? v.bets ?? []; const owed = Math.max(0, Math.max(...put) - (put[v.player] ?? 0));
-        const made: { kind?: Kind; bluff?: Bluff; price?: Price } = props.mode === "kind" ? { kind: makeKind(v) ?? undefined } : props.mode === "bluff" ? { bluff: makeBluff(v) ?? undefined } : { price: makePrice(v, owed, ownBet, asYou(said[said.length - 1] ?? "A bet")) ?? undefined };
+        const made: { kind?: Kind; bluff?: Bluff; price?: Price } = props.mode === "kind" ? { kind: makeKind(v) ?? undefined } : props.mode === "bluff" ? { bluff: makeBluff(v) ?? undefined } : { price: makePrice(v, owed, ownBet, asYou(lastBet ? lastBet[0].toUpperCase() + lastBet.slice(1) : "A bet is made")) ?? undefined };
         if (made.kind || made.bluff || made.price) {
           const cand: Question = { history: [...history], node: v, line: asYou(`${start}${said.length ? " · " + said.join(", ") : ""}`), toCall: owed, potNow: (v as Node & { invested?: number[] }).invested ? v.pot : v.pot + owed, ...made };
           fallback ??= cand;
@@ -230,7 +261,7 @@ async function find(): Promise<Question | null> {
       // carry on down a line the solve really takes
       let r = Math.random(), i = 0; for (; i < v.actions.length - 1; i++) { r -= v.action_freqs[i]; if (r <= 0) break; }
       const w = v.actions[i]; said.push(`${props.names[v.player]} ${/^Check/.test(w) ? "checks" : /^Call/.test(w) ? "calls" : /^Fold/.test(w) ? "folds" : /^All-in/.test(w) ? "goes all-in" : /^Raise/.test(w) ? `raises to ${props.fmt(v.action_amounts[i])}` : `bets ${props.fmt(v.action_amounts[i])}`}`);
-      if (v.player === props.hero && /^(Bet|Raise|All-in)/.test(w)) ownBet = true;
+      if (/^(Bet|Raise|All-in)/.test(w)) { lastBet = said[said.length - 1]; if (v.player === props.hero) ownBet = true; }
       history.push(i);
     }
     if (fallback && tries >= 5) return fallback;

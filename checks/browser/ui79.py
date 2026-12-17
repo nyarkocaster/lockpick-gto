@@ -97,7 +97,7 @@ async def main():
             q1 = flat(await R.locator("[data-rd-question]").inner_text()); o1 = [flat(x) for x in await R.locator("[data-rd-opt]").all_inner_texts()]
             await R.locator("[data-rd-opt]").first.click(); a1 = flat(await R.locator("[data-rd-answer]").inner_text())
             print("price:", q1, o1); print("  ", a1[:200])
-            told = flat(await R.locator("p", has_text="with the bet in it").inner_text()); tn = re.search(r"The pot is ([\d.]+)bb with the bet in it, and it is ([\d.]+)bb to call", told); an = re.search(r"is (\d+)%\.", a1)
+            told = flat(await R.locator("p", has_text="in it, and it is").inner_text()); tn = re.search(r"The pot is ([\d.]+)bb with the bet in it, and it is ([\d.]+)bb to call", told); an = re.search(r"is (\d+)%\.", a1)
             if not tn or not an or abs(round(100 * float(tn.group(2)) / (float(tn.group(1)) + float(tn.group(2)))) - int(an.group(1))) > 1: bad.append(f"the price drill's answer does not follow from its own numbers ({told} / {a1[:80]})")
             if len(o1) != 4 or "How often does a call have to win" not in q1 or not re.search(r"out of .* is \d+%", a1): bad.append("the price question is not asked and explained as it should be")
             if await R.locator("[data-rd-part]").count():
@@ -105,6 +105,21 @@ async def main():
                 a2 = flat(await R.locator("[data-rd-answer]").inner_text()); print("  then:", q2); print("  ", a2[:330])
                 if "minimum defence" not in q2 or "This solve continues with" not in a2: bad.append("the range question does not end with what the solve does")
             await pg.screenshot(path="/tmp/shots/train_price.png")
+        # --- pick the bluffs again, eight questions: the five hands differ, and the split is not lopsided
+        await P.locator('[data-drill="bluff"]').click(); await P.get_by_label("Which player to play").select_option(index=1); await pg.wait_for_timeout(500)
+        splits = []; same = 0; kinds = []
+        for k in range(8):
+            await pg.wait_for_function("() => { const r = document.querySelector('[data-rangedrill]'); return r && (r.querySelector('[data-rd-check]') || r.querySelector('[role=alert]')); }", timeout=90000)
+            if not await R.locator("[data-rd-check]").count(): break
+            hs = await R.locator("[data-rd-hand]").evaluate_all("els => els.map(e => e.getAttribute('data-rd-hand'))")
+            await R.locator("[data-rd-check]").click(); fr = [flat(x) for x in await R.locator("[data-rd-freq]").all_inner_texts()]
+            splits.append(sum(1 for f in fr if int(f.split("%")[0]) >= 50)); kinds.append(len(set(f.split("· ")[1] for f in fr)))
+            if len(set(h[0] + h[2] for h in hs)) < len(hs): same += 1
+            if k == 0: print("  varied:", hs, fr); print("  ", flat(await R.locator("[data-rd-answer]").inner_text())[:420]); await pg.screenshot(path="/tmp/shots/train_bluff2.png")
+            await R.locator("[data-rd-next]").click()
+        print("  bettors among the five, question by question:", splits, "| kinds of hand shown:", kinds, "| questions with two hands of the same ranks:", same)
+        if same: bad.append("pick the bluffs shows two hands of the same ranks")
+        if splits and sum(1 for x in splits if x in (2, 3)) < len(splits) / 2: bad.append("pick the bluffs is lopsided most of the time")
         await P.locator('[data-drill="hands"]').click(); await pg.wait_for_timeout(1200)
         # play one hand to its end, so that the count for the spot is written
         for _ in range(14):
