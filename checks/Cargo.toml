@@ -5,6 +5,10 @@ edition = "2021"
 [dependencies]
 tiny_http = "0.12"
 serde_json = "1"
+# fetching the ready-made packs, when the user asks for one: a small client and a zip reader
+# native-certs: the computer's own list of trusted certificates, so it also works behind security software that inspects connections
+ureq = { version = "2", default-features = false, features = ["tls", "native-certs"] }
+zip = { version = "0.6", default-features = false, features = ["deflate"] }
 serde = { version = "1", features = ["derive"] }
 rayon = "1"
 postflop-solver = { path = "../engine" }

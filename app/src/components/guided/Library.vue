@@ -48,7 +48,26 @@
           <button class="btn-quiet" :disabled="adding || !folder.trim()" data-addfolder @click="addFolder(folder)">Add</button>
           <span class="text-muted">One pack's folder, or a folder holding several. Nothing is copied; the folder stays where it is.</span>
         </div>
-        <p v-if="!packs.length && loaded" class="panel mt-5 text-sm">No packs yet. A pack is what a sweep writes: a folder with one small file for each flop. Add its folder above.</p>
+        <!-- the ready-made packs, fetched on request: the one place the program goes online -->
+        <div v-if="offers.length" class="mt-3" data-offers>
+          <button v-if="packs.length" class="btn-quiet text-sm" :aria-expanded="offersOpen" data-offers-toggle @click="offersOpen = !offersOpen">{{ offersOpen ? "Hide the ready-made packs" : `Get ready-made packs (${offers.filter((o) => o.installed).length} of ${offers.length} on this computer)` }}</button>
+          <div v-if="offersOpen || !packs.length" class="panel" :class="packs.length ? 'mt-2' : ''">
+            <b class="font-display text-base">Ready-made packs</b>
+            <p class="text-sm text-muted mt-0.5">Each download is four spots at one stack depth, solved on 50 flops each. Download fetches the file from the Lockpick page on GitHub and adds it here. This is the only time Lockpick uses the internet, and only when Download is pressed; everything else works with no connection.</p>
+            <ul class="mt-2 grid gap-1.5" style="grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr))">
+              <li v-for="o in offers" :key="o.file" class="border border-rule px-3 py-2 text-sm flex items-center gap-3" :data-offer="o.file">
+                <span class="min-w-0 flex-1"><b class="block leading-snug">{{ o.title }}</b><span class="block text-xs text-muted">4 spots · {{ o.flops }} flops · about {{ Math.round(o.megabytes) }} MB</span>
+                  <span v-if="fetching === o.file" class="block mt-1.5" data-offer-progress><span class="block h-1.5 bg-rule overflow-hidden"><span class="block h-full bg-felt" :style="{ width: `${fetchPct}%`, transition: 'width 0.3s linear' }"></span></span><span class="block text-xs text-muted tabular-nums mt-0.5">{{ fetchPct >= 100 ? "Unpacking…" : fetchSays }}</span></span>
+                </span>
+                <span v-if="o.installed" class="text-xs font-bold shrink-0" data-offer-have>On this computer</span>
+                <button v-else-if="fetching === o.file" class="btn-quiet shrink-0" data-offer-stop @click="stopFetch">Stop</button>
+                <button v-else class="btn-quiet shrink-0" :disabled="!!fetching" data-offer-get @click="fetchPack(o)">Download</button>
+              </li>
+            </ul>
+            <p v-if="fetchError" class="mt-2 text-sm font-bold text-danger" role="alert" data-offer-error>{{ fetchError }}</p>
+          </div>
+        </div>
+        <p v-if="!packs.length && loaded" class="mt-3 text-sm text-muted">No packs yet. Download one above, or add the folder of a pack made by a sweep (a folder with one small file for each flop).</p>
         <div v-else class="mt-4 flex-1 min-h-0 grid grid-cols-[19rem_minmax(0,1fr)] gap-4">
           <ul class="min-h-0 overflow-y-auto pr-1 space-y-1.5" data-packs>
             <li v-for="p in packs" :key="p.id">
@@ -120,7 +139,19 @@ const props = defineProps<{ active: boolean; open2: (e: api.LibraryEntry) => Pro
 const emit = defineEmits<{ (e: "done", kind: "guided" | "threeway"): void }>();
 const entries = ref<api.LibraryEntry[]>([]); const loaded = ref(false); const error = ref(""); const busy = ref(""); const asking = ref("");
 const packs = ref<api.Pack[]>([]);
-const refresh = async () => { try { [entries.value, packs.value] = await Promise.all([api.libraryEntries(), api.libraryPacks()]); loaded.value = true; } catch (e) { error.value = String((e as Error).message ?? e); } };
+const offers = ref<api.PackOffer[]>([]); const offersOpen = ref(false); const fetching = ref(""); const fetchPct = ref(0); const fetchSays = ref(""); const fetchError = ref("");
+const refresh = async () => { try { [entries.value, packs.value] = await Promise.all([api.libraryEntries(), api.libraryPacks()]); loaded.value = true; } catch (e) { error.value = String((e as Error).message ?? e); } try { offers.value = await api.libraryPackOffers(); } catch { offers.value = []; } };
+/** Fetches one ready-made pack. Nothing goes online before this is pressed. */
+async function fetchPack(o: api.PackOffer) {
+  if (fetching.value) return;
+  fetching.value = o.file; fetchPct.value = 0; fetchSays.value = "Connecting…"; fetchError.value = "";
+  const mb = (b: number) => (b / 1048576).toFixed(1);
+  const tick = window.setInterval(async () => { try { const [done, total] = await api.libraryPackFetchProgress(); if (total > 0) { fetchPct.value = Math.min(100, (done / total) * 100); fetchSays.value = `${mb(done)} of ${mb(total)} MB`; } else if (done > 0) fetchSays.value = `${mb(done)} MB`; } catch { /* the next reading will do */ } }, 300);
+  try { const before = new Set(packs.value.map((p) => p.id)); packs.value = await api.libraryPackFetch(o.file); pick.value = packs.value.find((p) => !before.has(p.id))?.id ?? pick.value; offers.value = await api.libraryPackOffers(); }
+  catch (x) { fetchError.value = String((x as Error).message ?? x).replace(/^Error: /, "").replace(/^"(.*)"$/s, "$1"); }
+  window.clearInterval(tick); fetching.value = "";
+}
+const stopFetch = () => { void api.libraryPackFetchCancel(); };
 // ---- packs
 const tab = ref<"saved" | "packs">("saved");
 const desktop = typeof window !== "undefined" && "__TAURI_IPC__" in window;

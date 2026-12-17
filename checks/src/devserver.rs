@@ -148,6 +148,10 @@ fn handle(mut req: tiny_http::Request, slots: Arc<Slots>, prog: Arc<StudyProgres
         "library_export_file" => Ok(json!(library_export(args["id"].as_str().unwrap_or(""))?)),
         "library_packs" => Ok(serde_json::to_value(library_packs()).unwrap()),
         "library_pack_add" => Ok(serde_json::to_value(library_pack_add(args["path"].as_str().unwrap_or(""))?).unwrap()),
+        "library_pack_offers" => Ok(serde_json::to_value(library_pack_offers()).unwrap()),
+        "library_pack_fetch" => Ok(serde_json::to_value(library_pack_fetch(args["file"].as_str().unwrap_or(""))?).unwrap()),
+        "library_pack_fetch_progress" => Ok(json!(library_pack_fetch_progress())),
+        "library_pack_fetch_cancel" => { library_pack_fetch_cancel(); Ok(json!(null)) }
         "library_pack_remove" => Ok(serde_json::to_value(library_pack_remove(args["id"].as_str().unwrap_or(""))?).unwrap()),
         "library_pack_entry" => Ok(serde_json::to_value(library_pack_entry(args["id"].as_str().unwrap_or(""), args["file"].as_str().unwrap_or(""))?).unwrap()),
         "library_import_file" => {

@@ -142,6 +142,13 @@ export interface PackFlop { flop: string; file: string; bytes: number; accuracy_
 export interface Pack { id: string; path: string; name: string; title: string; detail: string; players: string[]; flops: PackFlop[]; found: boolean }
 export const libraryPacks = () => call<Pack[]>("library_packs");
 export const libraryPackAdd = (path: string) => call<Pack[]>("library_pack_add", { path });
+/** A ready-made pack the program can fetch from the project's pages when asked. */
+export interface PackOffer { file: string; title: string; megabytes: number; flops: number; installed: boolean }
+export const libraryPackOffers = () => call<PackOffer[]>("library_pack_offers");
+export const libraryPackFetch = (file: string) => call<Pack[]>("library_pack_fetch", { file });
+/** [bytes so far, bytes in all] for the pack being fetched */
+export const libraryPackFetchProgress = () => call<[number, number]>("library_pack_fetch_progress");
+export const libraryPackFetchCancel = () => call<void>("library_pack_fetch_cancel");
 export const libraryPackRemove = (id: string) => call<Pack[]>("library_pack_remove", { id });
 export const libraryPackEntry = (id: string, file: string) => call<LibraryEntry>("library_pack_entry", { id, file });
 export const libraryImportFile = (bytes: number[], fileName: string) => call<LibraryEntry>("library_import_file", { bytes, fileName });
