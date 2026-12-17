@@ -50,7 +50,7 @@ async def main():
             # the offer now reads as installed, also after coming back
             await pg.screenshot(path="/tmp/shots/packs_opened.png")
             await pg.locator("header, nav").get_by_text("Library", exact=True).first.click(); await pg.wait_for_timeout(900); await pg.locator('[data-tab="packs"]').click(); await pg.wait_for_timeout(600)
-            await pg.locator("[data-offers-toggle]").click(); await pg.wait_for_timeout(300)
+            if not await pg.locator("[data-offer-have]").count(): await pg.locator("[data-offers-toggle]").click(); await pg.wait_for_timeout(300)
             if await pg.locator("[data-offer-have]").count() != 1: bad.append("the offer does not show the pack as on this computer")
             if "1 of 6" not in flat(await pg.locator("[data-offers]").inner_text()) and "Hide" not in flat(await pg.locator("[data-offers-toggle]").inner_text()): bad.append("the count of packs on this computer is wrong")
         print("page errors:", errs); bad += errs

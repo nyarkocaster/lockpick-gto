@@ -138,7 +138,7 @@ export const TURN_NOT_SOLVED = "TURN_NOT_SOLVED";
 export const libraryShare = (name: string, meta: Record<string, unknown>) => call<LibraryEntry>("library_share", { name, meta });
 export const libraryExportFile = (id: string) => call<number[]>("library_export_file", { id });
 /** One flop of a pack: a folder of library files made by a sweep (one spot over many flops). */
-export interface PackFlop { flop: string; file: string; bytes: number; accuracy_pct: number; weight: number; height: string; pairing: string; suits: string; connected: string; first_bets: number; second_bets: number; first_player: string; second_player: string; equity: [number, number]; ev_bb: [number, number]; present: boolean }
+export interface PackFlop { /** each play's share at the first decision and at the one after a check: ["check", 0.4], ["bet0.33", 0.6] */ first_plays?: [string, number][]; second_plays?: [string, number][]; flop: string; file: string; bytes: number; accuracy_pct: number; weight: number; height: string; pairing: string; suits: string; connected: string; first_bets: number; second_bets: number; first_player: string; second_player: string; equity: [number, number]; ev_bb: [number, number]; present: boolean }
 export interface Pack { id: string; path: string; name: string; title: string; detail: string; players: string[]; flops: PackFlop[]; found: boolean }
 export const libraryPacks = () => call<Pack[]>("library_packs");
 export const libraryPackAdd = (path: string) => call<Pack[]>("library_pack_add", { path });

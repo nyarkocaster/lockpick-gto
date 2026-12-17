@@ -3,16 +3,18 @@
   <div class="h-full overflow-hidden bg-paper text-ink font-body">
     <div class="h-full mx-auto px-6 pt-4 pb-3 flex flex-col max-w-[1560px]">
       <div class="shrink-0 flex items-center justify-between gap-4 flex-wrap">
-        <h1 class="font-display font-extrabold text-2xl leading-tight tracking-tight">{{ mode === "charts" ? "Practice the preflop charts" : mode === "progress" ? "Your progress in practice" : "Practice a solved spot" }}</h1>
+        <h1 class="font-display font-extrabold text-2xl leading-tight tracking-tight">{{ mode === "charts" ? "Practice the preflop charts" : mode === "boards" ? "Read the board" : mode === "progress" ? "Your progress in practice" : "Practice a solved spot" }}</h1>
         <div class="flex gap-1.5" role="tablist">
           <button class="pill" :class="mode === 'charts' ? 'pill-on' : ''" role="tab" :aria-selected="mode === 'charts'" @click="mode = 'charts'">Preflop charts</button>
           <button class="pill" :class="mode === 'spots' ? 'pill-on' : ''" role="tab" :aria-selected="mode === 'spots'" @click="mode = 'spots'">Solved spots</button>
+          <button class="pill" :class="mode === 'boards' ? 'pill-on' : ''" role="tab" :aria-selected="mode === 'boards'" data-boards-tab @click="mode = 'boards'">Read the board</button>
           <button class="pill" :class="mode === 'progress' ? 'pill-on' : ''" role="tab" :aria-selected="mode === 'progress'" data-progress-tab @click="mode = 'progress'">Progress</button>
         </div>
       </div>
       <div class="flex-1 min-h-0 mt-2">
         <ChartDrill v-if="mode === 'charts'" />
         <ProgressPanel v-else-if="mode === 'progress'" />
+        <BoardDrill v-else-if="mode === 'boards'" :active="store.navView === 'practice'" />
         <div v-else class="h-full overflow-y-auto" data-practicehub>
           <p class="explain text-sm text-muted max-w-[80ch]">Practice deals hands through a solve. You play one seat, the other player plays as the solve does, and every play is graded and priced. It runs on any result: one you have just solved, one from the library, or a hand of your own.</p>
           <div class="mt-3 grid gap-3 grid-cols-3">
@@ -51,9 +53,10 @@ import { computed, ref } from "vue";
 import { useStore } from "../../store";
 import ChartDrill from "./ChartDrill.vue";
 import ProgressPanel from "./ProgressPanel.vue";
+import BoardDrill from "./BoardDrill.vue";
 
 const store = useStore();
-const mode = ref<"charts" | "spots" | "progress">("charts");
+const mode = ref<"charts" | "spots" | "boards" | "progress">("charts");
 const open = computed(() => store.tabs.filter((t) => t.ready));
 </script>
 

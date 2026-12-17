@@ -144,7 +144,7 @@ const refresh = async () => { try { [entries.value, packs.value] = await Promise
 /** Fetches one ready-made pack. Nothing goes online before this is pressed. */
 async function fetchPack(o: api.PackOffer) {
   if (fetching.value) return;
-  fetching.value = o.file; fetchPct.value = 0; fetchSays.value = "Connecting…"; fetchError.value = "";
+  fetching.value = o.file; fetchPct.value = 0; fetchSays.value = "Connecting…"; fetchError.value = ""; offersOpen.value = true; // stays open, so the pack is seen to arrive
   const mb = (b: number) => (b / 1048576).toFixed(1);
   const tick = window.setInterval(async () => { try { const [done, total] = await api.libraryPackFetchProgress(); if (total > 0) { fetchPct.value = Math.min(100, (done / total) * 100); fetchSays.value = `${mb(done)} of ${mb(total)} MB`; } else if (done > 0) fetchSays.value = `${mb(done)} MB`; } catch { /* the next reading will do */ } }, 300);
   try { const before = new Set(packs.value.map((p) => p.id)); packs.value = await api.libraryPackFetch(o.file); pick.value = packs.value.find((p) => !before.has(p.id))?.id ?? pick.value; offers.value = await api.libraryPackOffers(); }

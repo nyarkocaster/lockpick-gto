@@ -2152,6 +2152,8 @@ pub struct PackFlop {
     pub first_bets: f64, pub second_bets: f64,
     /// who those two are
     pub first_player: String, pub second_player: String,
+    /// each play's share at those two decisions, as the sweep named them ("check", "bet0.33" for a third of the pot)
+    pub first_plays: Vec<(String, f64)>, pub second_plays: Vec<(String, f64)>,
     /// each player's chance to win and what the range is worth in big blinds, in the spot's seat order
     pub equity: [f64; 2], pub ev_bb: [f64; 2],
     /// whether the file is there
@@ -2198,12 +2200,14 @@ fn read_pack(path: &str) -> Pack {
         let file = s(&r, "file"); if file.is_empty() || file.contains(['/', '\\']) { continue; }
         let t = r.get("texture").cloned().unwrap_or_default();
         let pl = |i: usize, k: &str| pack.players.get(i).and_then(|p| r.get("players").and_then(|x| x.get(p)).and_then(|x| x.get(k))).and_then(|x| x.as_f64()).unwrap_or(0.0);
+        let plays = |k: &str| -> Vec<(String, f64)> { let mut v: Vec<(String, f64)> = r.get(k).and_then(|x| x.get("actions")).and_then(|x| x.as_object()).map(|m| m.iter().map(|(a, f)| (a.clone(), f.as_f64().unwrap_or(0.0))).collect()).unwrap_or_default(); v.sort_by(|a, b| a.0.cmp(&b.0)); v };
         pack.flops.push(PackFlop {
             flop: s(&r, "flop"), bytes: n(r.get("bytes")) as u64, accuracy_pct: n(r.get("exploitability_pct")), weight: n(r.get("weight")),
             height: s(&t, "height"), pairing: s(&t, "pairing"), suits: s(&t, "suits"), connected: s(&t, "connected"),
             first_bets: n(r.get("first_to_act").and_then(|x| x.get("bets"))), second_bets: n(r.get("after_a_check").and_then(|x| x.get("bets"))),
             first_player: r.get("first_to_act").map(|x| s(x, "player")).unwrap_or_default(), second_player: r.get("after_a_check").map(|x| s(x, "player")).unwrap_or_default(),
             equity: [pl(0, "equity"), pl(1, "equity")], ev_bb: [pl(0, "ev_bb"), pl(1, "ev_bb")],
+            first_plays: plays("first_to_act"), second_plays: plays("after_a_check"),
             present: dir.join(&file).is_file(), file,
         });
     }

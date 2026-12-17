@@ -2,7 +2,7 @@
 // One short entry a decision: when, which street, how it was graded, and what it gave up in big blinds.
 import type { Grade } from "./practice";
 
-export type DrillKind = "hand" | "kind" | "bluff" | "price";
+export type DrillKind = "hand" | "kind" | "bluff" | "price" | "board";
 /** what a play was: giving up, the passive play (check or call), or the aggressive one (bet or raise) */
 export type Did = "fold" | "passive" | "aggressive";
 export interface Entry { t: number; street: string; grade: Grade; bb: number; kind: DrillKind;
@@ -11,7 +11,7 @@ export interface Entry { t: number; street: string; grade: Grade; bb: number; ki
 const DID: Did[] = ["fold", "passive", "aggressive"];
 export const didOf = (action: string): Did => (/^Fold/.test(action) ? "fold" : /^(Check|Call)/.test(action) ? "passive" : "aggressive");
 const KEY = "lockpick-progress"; const CAP = 12000;
-const STREETS = ["flop", "turn", "river", "preflop"]; const GRADE: Grade[] = ["best", "good", "slip", "mistake", "blunder"]; const KINDS: DrillKind[] = ["hand", "kind", "bluff", "price"];
+const STREETS = ["flop", "turn", "river", "preflop"]; const GRADE: Grade[] = ["best", "good", "slip", "mistake", "blunder"]; const KINDS: DrillKind[] = ["hand", "kind", "bluff", "price", "board"];
 type Packed = [number, number, number, number, number, number?, number?, number?];
 
 function load(): Packed[] { try { const a = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } }

@@ -48,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import { libraryPackEntry } from "../guided/api";
 import Tour from "./guided/Tour.vue";
 import { setSampleOpener } from "../guided/welcome";
 import { computed, nextTick, ref, watch } from "vue";
@@ -203,6 +204,11 @@ watch(() => store.navView, () => {
   const el = rootEl.value; if (!el) return;
   el.classList.remove("page-turn"); void el.offsetWidth; el.classList.add("page-turn");
   window.setTimeout(() => el.classList.remove("page-turn"), 700);
+});
+// the board drill asks for one flop of a pack to be opened as a result
+watch(() => store.askOpenFlop, async (ask) => {
+  if (!ask) return; store.askOpenFlop = null;
+  try { const e = await libraryPackEntry(ask.pack, ask.file); const r = await open2(e); if (r.ok) showResult("guided"); } catch { /* the flop stays where it was */ }
 });
 // the Practice page asks for Practice on one of the open results
 watch(() => store.askPractice, async (id) => {
