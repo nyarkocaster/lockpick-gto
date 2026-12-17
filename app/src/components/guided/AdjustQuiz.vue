@@ -466,8 +466,8 @@ watch(() => [props.lockedName, src.value, (props.others ?? []).map((o) => o.id).
 .q-go .q-key { @apply text-white border-white/60; }
 .q-answer { @apply rounded-lg border-2 px-3 py-2 bg-surface; }
 .q-badge { @apply inline-block rounded px-2.5 py-1 text-sm font-bold text-white; }
-.b-right { background: #1b7f4f; } .b-close { background: #b7791f; } .b-wrong { background: #991b1b; }
-.g-right { border-color: #1b7f4f; } .g-close { border-color: #b7791f; } .g-wrong { border-color: #991b1b; }
+.b-right { background: rgb(var(--g-best)); color: rgb(var(--g-ink)); } .b-close { background: rgb(var(--g-slip)); color: rgb(var(--g-ink)); } .b-wrong { background: rgb(var(--g-mistake)); color: rgb(var(--g-paper)); }
+.g-right { border-color: rgb(var(--g-best)); } .g-close { border-color: rgb(var(--g-slip)); } .g-wrong { border-color: rgb(var(--g-mistake)); }
 .q-seg { @apply h-full flex items-center justify-center overflow-hidden whitespace-nowrap text-xs font-bold; color: #111; }
 .q-track { @apply block h-1.5 rounded bg-rule overflow-hidden; }
 .q-track > span { @apply block h-full; }

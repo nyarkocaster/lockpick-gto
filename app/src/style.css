@@ -251,3 +251,8 @@ html.is-busy, html.is-busy button:not(:disabled) { cursor: progress; }
 .toolrow > button:first-child { border-top: 0; }
 .toolrow > button:hover:not(:disabled) { background: rgb(var(--ink) / 0.08); }
 .toolrow > button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ---- how good a play was: five steps in the program's own tones, used by every practice page ----
+   sage for right (the tone of a check or a call), gold for a slip, rust for a mistake (the tone of a bet), and a
+   darker rust for a blunder. Dark ink on the light tones, paper on the dark ones. */
+:root { --g-best: 147 166 127; --g-good: 178 190 160; --g-slip: 201 161 61; --g-mistake: 176 74 50; --g-blunder: 122 40 30; --g-ink: 30 29 27; --g-paper: 240 238 230; }

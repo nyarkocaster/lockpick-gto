@@ -712,13 +712,7 @@ onBeforeUnmount(() => { window.removeEventListener("keydown", onKey); stopClock(
 .stat { @apply rounded-lg border border-rule px-1 py-1.5 flex flex-col leading-tight; }
 .stat b { @apply text-lg font-display; }
 .stat span { @apply text-[11px] text-muted; }
-.b-best, .f-best { background: #1b7f4f; }
-.b-good, .f-good { background: #4f9f7a; }
-.b-slip, .f-slip { background: #b7791f; }
-.b-mistake, .f-mistake { background: #c2410c; }
-.b-blunder, .f-blunder { background: #991b1b; }
-.g-best, .g-good { border-color: #1b7f4f; }
-.g-slip { border-color: #b7791f; }
-.g-mistake { border-color: #c2410c; }
-.g-blunder { border-color: #991b1b; }
+.b-best, .f-best { background: rgb(var(--g-best)); } .b-good, .f-good { background: rgb(var(--g-good)); } .b-slip, .f-slip { background: rgb(var(--g-slip)); } .b-mistake, .f-mistake { background: rgb(var(--g-mistake)); } .b-blunder, .f-blunder { background: rgb(var(--g-blunder)); }
+.b-best, .b-good, .b-slip { color: rgb(var(--g-ink)); } .b-mistake, .b-blunder { color: rgb(var(--g-paper)); }
+.g-best, .g-good { border-color: rgb(var(--g-best)); } .g-slip { border-color: rgb(var(--g-slip)); } .g-mistake { border-color: rgb(var(--g-mistake)); } .g-blunder { border-color: rgb(var(--g-blunder)); }
 </style>

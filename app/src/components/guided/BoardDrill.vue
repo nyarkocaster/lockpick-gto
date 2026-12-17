@@ -167,8 +167,8 @@ watch(() => props.active, (on) => { if (on) void load(); });
 .key { @apply inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 border border-rule text-[11px] font-bold text-muted; }
 .p-go { @apply inline-flex items-center gap-2 px-4 py-1.5 bg-felt text-onfelt text-sm font-bold; }
 .badge { @apply inline-block px-2 py-0.5 text-sm font-bold; }
-.b-best { background: rgb(147 166 127); color: #1e1d1b; }
-.b-mistake { background: rgb(176 74 50); color: #f0eee6; }
+.b-best { background: rgb(var(--g-best)); color: rgb(var(--g-ink)); }
+.b-mistake { background: rgb(var(--g-mistake)); color: rgb(var(--g-paper)); }
 .bd-tile { @apply border border-rule px-1 py-2 flex flex-col; }
 .bd-tile b { @apply font-display text-xl leading-tight; }
 .bd-tile span { @apply text-[11px] text-muted; }

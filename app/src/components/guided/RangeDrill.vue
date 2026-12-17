@@ -402,6 +402,6 @@ watch(() => [props.mode, props.hero, props.which], () => { asked.value = 0; got.
 .rd-pop { display: inline-block; animation: rd-pop 0.28s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .rd-in > *, .rd-deal > *, .rd-rise, .rd-stamp, .rd-shake, .rd-grow, .rd-resolve, .rd-pop { animation: none; } }
 .badge-lg { @apply text-sm; }
-.b-best { background: rgb(147 166 127); color: #1e1d1b; }
-.b-mistake { background: rgb(176 74 50); color: #f0eee6; }
+.b-best { background: rgb(var(--g-best)); color: rgb(var(--g-ink)); }
+.b-mistake { background: rgb(var(--g-mistake)); color: rgb(var(--g-paper)); }
 </style>
