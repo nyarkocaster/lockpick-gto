@@ -35,7 +35,7 @@
       <!-- ================= RESULTS: the page never scrolls; each column scrolls on its own ================= -->
       <div v-if="step === 'results' && node" class="flex-1 min-h-0 flex gap-2">
       <div v-if="practiceOn || diffOn || adjustOn" class="min-h-0 min-w-0 flex flex-col" :class="showBeside ? 'w-1/2 shrink-0' : 'flex-1'">
-      <Practice v-if="practiceOn" :engine="pEngine" :story="built.description" can-show :init-here="practiceInit.here" :init-hand="practiceInit.hand" :cost-fmt="prizeCost" :basis="summary?.icm ? `Solved for prize money${hasBounty ? ' with bounties' : ''}: a play is graded by what it does to the share of the prize pool, not to chips.` : ''" :pack-size="fromFile ? packEntries.length : 0" :next-spot="packNext" :spot-name="`${built.description}, ${boardStr}`" :session-key="`2:${built.description}:${board.join('')}:${built.pot}`" :which="view === 'locked' && summary?.locked ? 'locked' : 'base'" :start="history" :can-start-here="node.kind === 'player' && history.length > 0" :names="[built.oopName, built.ipName]" :hero-default="heroIdx" :fmt="fmt" :chips-per-bb="chipsPerBb" :start-pot="built.pot" :locked-name="summary?.locked ? (setRows.find((x) => x.id === curSet)?.name || solvedWith || 'the locked solve') : ''" :locked-accuracy-pct="summary?.locked_expl_pct || 0" :accuracy-pct="summary?.base_expl_pct || 0" :narrow="tight" :active="active" :hand="myHand || lastHeroHand" @close="practiceOn = false" @show="showFromPractice" :beside="showBeside" :can-beside="!narrow" @beside="besideOn = !besideOn" />
+      <Practice v-if="practiceOn" :engine="pEngine" :story="built.description" can-show :init-here="practiceInit.here" :init-hand="practiceInit.hand" :cost-fmt="prizeCost" :basis="summary?.icm ? `Solved for prize money${hasBounty ? ' with bounties' : ''}: a play is graded by what it does to the share of the prize pool, not to chips.` : ''" :pack-size="fromFile ? packEntries.length : 0" :next-spot="packNext" :spot-name="`${built.description}, ${boardStr}`" :session-key="`2:${built.description}:${board.join('')}:${built.pot}`" :which="view === 'locked' && summary?.locked ? 'locked' : 'base'" :start="history" :can-start-here="node.kind === 'player' && history.length > 0" :names="[built.oopName, built.ipName]" :hero-default="heroIdx" :fmt="fmt" :chips-per-bb="chipsPerBb" :start-pot="built.pot" :locked-name="summary?.locked ? (setRows.find((x) => x.id === curSet)?.name || solvedWith || 'the locked solve') : ''" :locked-accuracy-pct="summary?.locked_expl_pct || 0" :accuracy-pct="summary?.base_expl_pct || 0" :narrow="tight" :active="active" :hand="myHand || lastHeroHand" :opponents="canAgainst ? PROFILES.map((x) => ({ id: x.id, label: x.label, help: x.help })) : []" :against-busy="againstBusy" :against-error="againstError" @against="practiseAgainst" @close="practiceOn = false" @show="showFromPractice" :beside="showBeside" :can-beside="!narrow" @beside="besideOn = !besideOn" />
       <DiffView v-else-if="diffOn" :slot="slot" :aside="aside" :api="sapi" :others="others ?? []" :locked-name="summary?.locked ? (setRows.find((x) => x.id === curSet)?.name || solvedWith || 'the locks') : ''" :which="view === 'locked' && summary?.locked ? 'locked' : 'base'" :history="history" :names="[built.oopName, built.ipName]" :fmt="fmt" :narrow="tight" :beside="showBeside" :can-beside="!narrow" @beside="besideOn = !besideOn" @close="diffOn = false" />
       <AdjustQuiz v-else-if="adjustOn" :api="sapi" :others="others ?? []" :locked-name="summary?.locked ? (setRows.find((x) => x.id === curSet)?.name || solvedWith || 'the locks') : ''" :read="summary?.locked ? (currentSet?.what ?? '') : ''" :names="[built.oopName, built.ipName]" :fmt="fmt" :narrow="tight" :beside="showBeside" :can-beside="!narrow" :active="active" @beside="besideOn = !besideOn" @show="showFromAdjust" @close="adjustOn = false" />
       </div>
@@ -608,6 +608,7 @@
 </template>
 
 <script setup lang="ts">
+import { useStore } from "../../store";
 import { activity, lingering, reportWhile } from "../../guided/activity";
 import EvCompare from "./EvCompare.vue";
 import { computed, nextTick, reactive, ref, watch, onMounted, onBeforeUnmount } from "vue";
@@ -910,6 +911,22 @@ const toggleSave = () => { if (saveOpen.value) saveOpen.value = false; else open
 // ---- one more size at this decision: the same spot with one line added to its bet tree, solved in a new tab
 const sizeOpen = ref(false); const sizePct = ref(150); const sizeTimes = ref(4); const sizeBusy = ref(""); const sizeError = ref("");
 const facingBet = computed(() => { const v = node.value; return !!v && v.kind === "player" && v.bets[0] !== v.bets[1]; });
+// Practice against an opponent type: the spot on screen is solved again with that type's habits fixed for the other
+// player, in a new tab, and Practice opens there against the locked solve.
+const canAgainst = computed(() => { const sum = summary.value; return !!sum && !!lastPayload && !!props.openNew && !sum.locked && !fromFile.value; });
+const againstBusy = ref(""); const againstError = ref("");
+async function practiseAgainst(id: string) {
+  const prof = PROFILES.find((x) => x.id === id); if (!lastPayload || !prof || againstBusy.value) return;
+  const p: Custom2 = { ...lastPayload, autoSizes: false, profile: id, line: undefined };
+  againstBusy.value = "Solving against this opponent…"; againstError.value = "";
+  const t = window.setInterval(async () => { try { const [ph, it, , ex] = await sapi.studyProgress(); againstBusy.value = `${ph >= 2 ? "Step 2 of 2: the best counter" : "Step 1 of 2: balanced play"}, step ${it}${ex < 1e5 && it ? `, within ${ex.toFixed(2)}%` : ""}`; } catch { /* keep the last reading */ } }, 600);
+  try {
+    const r = await props.openNew?.(p, `Against ${/^[aeiou]/i.test(prof.label) ? "an" : "a"} ${prof.label.toLowerCase()}: ${built.value.description}`);
+    if (r && !r.ok) againstError.value = r.error || "That solve did not finish.";
+    else if (r) { const st = useStore(); st.askPractice = st.shown[st.focusWin] ?? st.activeTab; }
+  } catch (e) { againstError.value = String((e as Error).message ?? e).replace(/^Error: /, ""); }
+  finally { window.clearInterval(t); againstBusy.value = ""; }
+}
 const canAddSize = computed(() => !!lastPayload && !!props.openNew && node.value?.kind === "player" && view.value === "base");
 /** The new size in chips, with what is wrong with it if anything. A bet is the chips put in on this street; a raise is the total raised to. */
 const newSize = computed(() => {

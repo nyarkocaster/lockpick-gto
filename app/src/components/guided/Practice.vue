@@ -28,6 +28,15 @@
           <option value="base">balanced play</option>
         </select>
       </label>
+      <!-- no locked solve here yet: an opponent type solves the spot again against that player's habits, in a new tab -->
+      <label v-else-if="opponents?.length" class="flex items-center gap-1" title="Balanced play: the other player plays as the solve does. An opponent type solves this spot again with that player's habits fixed, in a new tab, and opens Practice there: the other player then plays with those habits, and each play is graded against the best counter to them.">Against
+        <select v-model="againstPick" class="p-input max-w-[16rem]" aria-label="Which kind of opponent to practise against" :disabled="midHand || !!againstBusy" data-against @change="askAgainst">
+          <option value="">balanced play</option>
+          <option v-for="o in opponents" :key="o.id" :value="o.id" :title="o.help">{{ o.label.toLowerCase().replace(/^(a|e|i|o|u)/, "an $1").replace(/^(?!an )/, "a ") }}</option>
+        </select>
+        <span v-if="againstBusy" class="text-xs text-muted" role="status" data-against-busy>{{ againstBusy }}</span>
+        <span v-else-if="againstError" class="text-xs font-bold text-danger" role="alert" data-against-error>{{ againstError }}</span>
+      </label>
       <label v-if="canStartHere" class="flex items-center gap-1">Start at
         <select v-model="fromHere" class="p-input" aria-label="Where each hand starts" :disabled="midHand">
           <option :value="false">the start of the spot</option>
@@ -304,10 +313,17 @@ const props = defineProps<{
   canBeside?: boolean;
   /** names the spot, so the count is still there the next time Practice is opened on it */
   sessionKey?: string;
+  /** opponent types this spot can be solved against (none: the choice is not offered), and how that solve is going */
+  opponents?: { id: string; label: string; help: string }[];
+  againstBusy?: string;
+  againstError?: string;
   /** a hand to start with as "My hand" (the hand tracked or reviewed on the result) */
   hand?: string;
 }>();
-const emit = defineEmits<{ (e: "close"): void; (e: "show", history: number[]): void; (e: "beside"): void }>();
+const emit = defineEmits<{ (e: "close"): void; (e: "show", history: number[]): void; (e: "beside"): void; (e: "against", id: string): void }>();
+const againstPick = ref("");
+function askAgainst() { if (againstPick.value) emit("against", againstPick.value); }
+watch(() => props.againstBusy, (b, was) => { if (was && !b) againstPick.value = ""; });
 
 const store = useStore();
 const hero = ref(props.heroDefault);
