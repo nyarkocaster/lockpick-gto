@@ -7,6 +7,8 @@
       <label class="field"><span>Players</span><select v-model.number="d.size" class="input !w-auto" data-w-size><option v-for="n in [2, 3, 6, 8, 9]" :key="n" :value="n">{{ n }}</option></select></label>
       <label class="field"><span>Stacks (effective)</span><input v-model.number="d.stack" type="number" min="0" step="any" class="input !w-24" data-w-stack /></label>
       <label class="field"><span>Game</span><select v-model="game" class="input !w-auto"><option value="cash">cash</option><option value="tournament">tournament</option></select></label>
+      <label class="field" title="Each player's ante, or one ante paid by the big blind for the table. Leave empty for none."><span>Ante</span><span class="flex items-center gap-1"><input v-model.number="anteAmt" type="number" min="0" step="any" class="input !w-20" placeholder="none" aria-label="Ante" data-w-ante /><select v-model="anteKind" class="input !w-auto" aria-label="Who pays the ante" data-w-antekind><option value="each">each player</option><option value="bb">big blind pays</option></select></span></label>
+      <label v-if="d.size >= 3" class="field" title="A blind bet posted before the cards by a third player: usually the seat after the big blind, sometimes the button. Leave empty for none."><span>Straddle</span><span class="flex items-center gap-1"><input v-model.number="straddleAmt" type="number" min="0" step="any" class="input !w-20" placeholder="none" aria-label="Straddle" data-w-straddle /><select v-model="straddleSeat" class="input !w-auto" aria-label="Which seat straddles" data-w-straddleseat><option value="">the seat after the big blind</option><option value="BTN">the button</option></select></span></label>
       <label class="field"><span>Your seat</span><select v-model="d.hero" class="input !w-auto" data-w-hero><option v-for="s in order" :key="s" :value="s">{{ s }}</option></select></label>
       <label class="field"><span>Your cards</span><span class="flex items-center gap-1"><input v-model="d.heroCards" class="input !w-24 font-mono" placeholder="AhQh" data-w-cards @focus="picking = 'hero'" /><button class="w-pick" :class="picking === 'hero' ? 'w-pick-on' : ''" title="Pick the cards" @click="pick('hero')">pick</button></span></label>
     </div>
@@ -56,6 +58,12 @@ const fresh = (): TypedDraft => ({ sb: 1, bb: 2, size: 6, stack: 200, hero: "BTN
 const d = reactive<TypedDraft>(fresh());
 const game = ref<"cash" | "tournament">("cash");
 watch(game, (g) => (d.tourney = g === "tournament"));
+// the ante and the straddle: empty boxes mean none
+const anteAmt = ref<number | "">(""); const anteKind = ref<"each" | "bb">("each"); const straddleAmt = ref<number | "">(""); const straddleSeat = ref("");
+watch([anteAmt, anteKind, straddleAmt, straddleSeat, () => d.size], () => {
+  const a = Number(anteAmt.value) > 0 ? Number(anteAmt.value) : undefined; d.ante = anteKind.value === "each" ? a : undefined; d.bbAnte = anteKind.value === "bb" ? a : undefined;
+  d.straddle = d.size >= 3 && Number(straddleAmt.value) > 0 ? Number(straddleAmt.value) : undefined; d.straddleSeat = d.straddle && straddleSeat.value ? straddleSeat.value : undefined;
+}, { immediate: true });
 const order = computed(() => TYPED_SEATS[d.size]);
 /** who acts first after the flop: the blinds, then round to the button */
 const after = computed(() => (d.size === 2 ? ["BB", "BTN"] : [...order.value.slice(-2), ...order.value.slice(0, -2)]));

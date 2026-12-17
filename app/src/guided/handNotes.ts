@@ -253,6 +253,8 @@ export function readTyped(raw: string): TypedHand {
 export interface TypedAction { seat: string; what: "fold" | "check" | "call" | "bet" | "allin"; amount?: number }
 export interface TypedDraft {
   sb: number; bb: number; size: number; stack: number; tourney?: boolean; ante?: number; straddle?: number;
+  /** an ante the big blind pays for the table; and the seat that straddles, when it is not the one after the big blind */
+  bbAnte?: number; straddleSeat?: string;
   hero: string; heroCards: string;
   pre: TypedAction[]; flop: string; flopActs: TypedAction[]; turn: string; turnActs: TypedAction[]; river: string; riverActs: TypedAction[];
 }
@@ -260,7 +262,7 @@ const say = (a: TypedAction) => `${a.seat} ${a.what === "bet" ? fmt(a.amount ?? 
 /** The form's hand in the typed notation. */
 export function writeTyped(d: TypedDraft): string {
   const head = [`${fmt(d.sb)}/${fmt(d.bb)}`, `${d.size} players`, `${fmt(d.stack)} effective`];
-  if (d.tourney) head.push("tournament"); if (d.ante) head.push(`ante ${fmt(d.ante)}`); if (d.straddle) head.push(`straddle ${fmt(d.straddle)}`);
+  if (d.tourney) head.push("tournament"); if (d.bbAnte) head.push(`bb ante ${fmt(d.bbAnte)}`); else if (d.ante) head.push(`ante ${fmt(d.ante)}`); if (d.straddle && d.size >= 3) head.push(`${d.straddleSeat ? d.straddleSeat + " " : ""}straddle ${fmt(d.straddle)}`);
   head.push(`hero ${d.hero} ${d.heroCards.replace(/\s+/g, "")}`);
   const out = [head.join(", ")];
   if (d.pre.length) out.push(d.pre.map(say).join(", "));

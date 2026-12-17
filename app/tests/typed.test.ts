@@ -49,6 +49,25 @@ River: 3♠, hero check, bu shoves, hero folds
   // pot on the turn: 0.5 + 3 * 3 + 5 + 5 = 19.5; two thirds is 13
   ok("a bet written as a share of the pot", acts.some((a) => a.seat === "CO" && a.verb === "bet" && a.to === 13), acts);
 }
+// what the Write a hand form writes with its ante and straddle boxes filled, read back
+{
+  const base = { sb: 1, bb: 2, size: 6, stack: 200, hero: "BTN", heroCards: "AhQh", pre: [{ seat: "BTN", what: "bet" as const, amount: 12 }, { seat: "BB", what: "call" as const }], flop: "Kh7h2c", flopActs: [{ seat: "BB", what: "check" as const }, { seat: "BTN", what: "bet" as const, amount: 10 }, { seat: "BB", what: "fold" as const }], turn: "", turnActs: [], river: "", riverActs: [] };
+  const plain = parseHandHistory(writeTyped(base));
+  const st = writeTyped({ ...base, straddle: 4 }); const ps = parseHandHistory(st);
+  ok("form: a straddle is written and read as one, by the seat after the big blind", /, straddle 4,/.test(st) && (ps.table.straddles ?? []).length === 1 && ps.table.straddles![0].amt === 4 && ps.table.straddles![0].seat !== "BTN", [st, ps.table.straddles]);
+  // with the button straddling the blinds act first: the big blind calls the straddle, the button raises, the big blind calls
+  const sb = writeTyped({ ...base, straddle: 4, straddleSeat: "BTN", pre: [{ seat: "BB", what: "call" }, { seat: "BTN", what: "bet", amount: 12 }, { seat: "BB", what: "call" }] }); const pb = parseHandHistory(sb);
+  ok("form: after a button straddle the blinds act before the button", seat(pb, "BB").act !== "fold" && seat(pb, "SB").act === "fold", pb.seats);
+  ok("form: a button straddle is written and read as the button's", /, BTN straddle 4,/.test(sb) && (pb.table.straddles ?? []).some((x) => x.seat === "BTN" && x.amt === 4), [sb, pb.table.straddles]);
+  const an = writeTyped({ ...base, ante: 0.5 }); const pa = parseHandHistory(an);
+  ok("form: an ante from each player is written and read", /, ante 0\.5,/.test(an) && JSON.stringify(pa.table) !== JSON.stringify(plain.table), [an, pa.table]);
+  const ba = writeTyped({ ...base, tourney: true, bbAnte: 2 }); const pbb = parseHandHistory(ba);
+  ok("form: a big blind ante is written and read", /, bb ante 2,/.test(ba) && JSON.stringify(pbb.table) !== JSON.stringify(plain.table), [ba, pbb.table]);
+  ok("form: heads-up never writes a straddle", !/straddle/.test(writeTyped({ ...base, size: 2, hero: "SB", pre: [], flopActs: [], straddle: 4 })));
+  // two straddles typed by hand: the second by the next seat round
+  const two = parseHandHistory("1/2, 6 players, 200 effective, straddle 4, straddle 8, hero BTN AhQh\nBTN 20, UTG call\nflop Kh7h2c: UTG check, BTN 15, UTG fold");
+  ok("typed: two straddles are two posts by two seats", (two.table.straddles ?? []).length === 2 && new Set(two.table.straddles!.map((x) => x.seat)).size === 2 && two.table.straddles![1].amt === 8, two.table.straddles);
+}
 // nine players, a straddle, a tournament with an ante
 {
   const p = parseHandHistory(`1/2/5, 400 effective, hero CO KsQs\nUTG+1 15, CO call, BB call\nflop Qd 8s 3c: BB check, UTG+1 25, CO call`);
