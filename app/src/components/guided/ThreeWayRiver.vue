@@ -10,21 +10,22 @@
 
       <!-- ================= RESULTS: laid out like the two-player result; the page never scrolls, each column scrolls on its own ================= -->
       <Practice v-if="step === 'results' && node && summary && practiceOn" :engine="pEngine" :story="spotTitle" :session-key="`3:${spotTitle}:${startPot}`" :which="which === 'locked' && summary.locked ? 'locked' : 'base'" :locked-name="summary.locked ? (setRows.find((x) => x.id === curSet)?.name || 'the locked solve') : ''" :locked-accuracy-pct="Math.max(0, ...(summary.locked_gain_pct ?? [0]))" :accuracy-pct="Math.max(0, ...(summary.base_gain_pct ?? [0]))" :start="history" :can-start-here="node.kind === 'player' && history.length > 0" :names="players.map((p) => p.name)" :hero-default="hero" :fmt="money" :cost-fmt="prizeCost ?? money1" :basis="summary.icm ? 'Solved for prize money: a play is graded by what it does to the share of the prize pool, not to chips.' : ''" :chips-per-bb="solvedScale > 1 ? solvedScale : 1" :start-pot="startPot" :narrow="narrow" :active="active" :hand="myHand" @close="practiceOn = false" />
-      <div v-if="step === 'results' && node && summary && !practiceOn && (diffOn || adjustOn)" class="flex-1 min-h-0 min-w-0 flex flex-col">
-        <DiffView v-if="diffOn" :slot="slot" :aside="aside" :api="nodeApi" :other-api="otherNodeApi" :others="others ?? []" :locked-name="summary.locked ? (setRows.find((x) => x.id === curSet)?.name || 'the locks') : ''" :which="which === 'locked' && summary.locked ? 'locked' : 'base'" :history="history" :names="players.map((p) => p.name)" :fmt="money" :narrow="narrow" @close="diffOn = false" />
-        <AdjustQuiz v-else :api="nodeApi" :other-api="otherNodeApi" :others="others ?? []" :locked-name="summary.locked ? (setRows.find((x) => x.id === curSet)?.name || 'the locks') : ''" :read="summary.locked ? (currentSet?.what ?? '') : ''" :names="players.map((p) => p.name)" :fmt="money" :narrow="narrow" :active="active" @show="showFromAdjust" @close="adjustOn = false" />
+      <div v-if="step === 'results' && node && summary && !practiceOn" class="flex-1 min-h-0 flex gap-2">
+      <div v-if="diffOn || adjustOn" class="min-h-0 min-w-0 flex flex-col" :class="showBeside ? 'w-1/2 shrink-0' : 'flex-1'">
+        <DiffView v-if="diffOn" :slot="slot" :aside="aside" :api="nodeApi" :other-api="otherNodeApi" :others="others ?? []" :locked-name="summary.locked ? (setRows.find((x) => x.id === curSet)?.name || 'the locks') : ''" :which="which === 'locked' && summary.locked ? 'locked' : 'base'" :history="history" :names="players.map((p) => p.name)" :fmt="money" :narrow="tight" :beside="showBeside" :can-beside="!narrow" @beside="besideOn = !besideOn" @close="diffOn = false" />
+        <AdjustQuiz v-else :api="nodeApi" :other-api="otherNodeApi" :others="others ?? []" :locked-name="summary.locked ? (setRows.find((x) => x.id === curSet)?.name || 'the locks') : ''" :read="summary.locked ? (currentSet?.what ?? '') : ''" :names="players.map((p) => p.name)" :fmt="money" :narrow="tight" :active="active" :beside="showBeside" :can-beside="!narrow" @beside="besideOn = !besideOn" @show="showFromAdjust" @close="adjustOn = false" />
       </div>
-      <div v-if="step === 'results' && node && summary && !practiceOn && !diffOn && !adjustOn" class="flex-1 min-h-0 flex flex-col">
+      <div v-if="(!diffOn && !adjustOn) || showBeside" class="flex-1 min-h-0 min-w-0 flex flex-col">
         <!-- which solve is on screen -->
         <div v-if="summary.locked || lockSets.length" class="shrink-0 rounded-lg border border-mine bg-mine-light px-3 py-1.5">
           <LockSetBar :sets="setRows" :cur="curSet" :view="which" :busy="setsBusy || relocking" :can-add="!setsFull" @normal="setWhich('base')" @pick="pickSet" @add="newSet" />
         </div>
 
         <!-- line so far -->
-        <ActionBar class="mt-1 shrink-0" :start="['Flop', 'Turn', 'River'][startLen - 3]" :board="node.board" :compact="narrow" :pre="spotTitle" pre-title="Three players" :pre-lines="startLines" :steps="steps" :now="nowText" :pot="money(node.pot)" @goto="goto">
+        <ActionBar class="mt-1 shrink-0" :start="['Flop', 'Turn', 'River'][startLen - 3]" :board="node.board" :compact="tight" :pre="spotTitle" pre-title="Three players" :pre-lines="startLines" :steps="steps" :now="nowText" :pot="money(node.pot)" @goto="goto">
           <template #before>
-            <button v-if="!narrow" class="btn-quiet stk self-center shrink-0" @click="newSpot">New spot</button>
-            <div class="toolrow" role="group" aria-label="Study this result" data-toolrow>
+            <button v-if="!tight" class="btn-quiet stk self-center shrink-0" @click="newSpot">New spot</button>
+            <div v-if="!showBeside" class="toolrow" role="group" aria-label="Study this result" data-toolrow>
             <button v-if="!summary.icm || summary.icm.pct_per_chip" :title="toolWait || 'Play hands through this solve: the other two players play as the solve does, and every decision is priced'" :disabled="relocking" @click="startPot = rootPot(); practiceOn = true">Practice</button>
             <button :title="toolWait || 'What changes at this decision in another three-player result (another bet size, stack or range), or in this result with its locks'" :disabled="relocking" data-diff-open3 @click="diffOn = true">Difference</button>
             <button :title="toolWait || 'Questions on how to play against the player the locks describe: fold more or less, bet more or less. Needs a solve with a lock or a habit.'" :disabled="relocking" data-adjust-open3 @click="adjustOn = true">Adjust</button>
@@ -80,7 +81,7 @@
               <p v-if="typeOn" class="hint fact mt-2">{{ typeText }} <button class="underline text-accent font-bold" @click="typePick = {}">Show all hands</button></p>
                 <details v-if="otherGrids.length" class="mt-2 rounded-lg border border-rule px-3 py-1" :open="otherOn" data-others3 @toggle="setOther(($event.target as HTMLDetailsElement).open)">
                   <summary class="cursor-pointer font-bold text-sm">What {{ otherGrids.map((o) => players[o.player].name).join(" and ") }} hold{{ otherGrids.length === 1 && !/^You\b/.test(players[otherGrids[0].player].name) ? "s" : "" }} here</summary>
-                  <!-- one chart at a time, at a size that can be read in a narrow column; a switch picks whose -->
+                  <!-- one chart at a time, at a size that can be read in a tight column; a switch picks whose -->
                   <div v-if="otherOn && otherShown" class="mt-2 max-w-sm">
                     <div class="flex flex-wrap items-center gap-2 mb-1.5">
                       <div v-if="otherGrids.length > 1" class="seg" role="group" aria-label="Whose range to show">
@@ -544,12 +545,14 @@
           </div>
         </div>
       </div>
+      </div>
     </div>
     <NotebookDrawer v-model:open="notebookOpen" />
   </div>
 </template>
 
 <script setup lang="ts">
+import { facingBet as priceOfCall, facingWords } from "../../guided/practice";
 import { asYou } from "../../guided/data";
 import { lingering, reportWhile } from "../../guided/activity";
 import EvCompare from "./EvCompare.vue";
@@ -1351,6 +1354,15 @@ const notes = computed(() => {
     out.push(`${name} must call ${money(callAmt)} to win ${money(v.pot)}, and folds ${pct(v.action_freqs[0])} of the time.`);
     const behind = [0, 1, 2].filter((i) => i !== v.player && !v.folded[i] && v.invested[i] < Math.max(...v.invested)).length;
     if (behind) out.push("A player still to act behind makes calling riskier, so expect tighter calls than heads-up.");
+    // the price of the call, and the rule of thumb beside what the solve does. The rule is given while the bet has
+    // not been called and this player has put nothing in on the street; then the bettor's stake is the amount to call
+    const top = Math.max(...v.invested); const called = [0, 1, 2].filter((i) => i !== v.player && !v.folded[i] && Math.abs(v.invested[i] - top) < 1e-9).length - 1;
+    const fresh = v.street_base === undefined || Math.abs(v.invested[v.player] - v.street_base) < 1e-9;
+    const f = priceOfCall(v.pot, callAmt, called > 0 || !fresh || v.street_base === undefined ? undefined : top - v.street_base);
+    if (f) {
+      out.push(...facingWords(f, { continues: 1 - v.action_freqs[0], river: v.board.length >= 5, callers: 1 + behind, cost: money }));
+      if (called > 0) out.push("Another player has called already, so the rule of thumb for the range does not apply here: the bet has been answered once.");
+    }
   } else {
     out.push(aggr < 0.15 ? `${name} checks almost everything here (${pct(1 - aggr)}).` : `${name} bets ${pct(aggr)} of the time and checks the rest.`);
     const weak = v.buckets[2]; const strong = v.buckets[0];
@@ -1460,6 +1472,10 @@ const rootPot = () => { const v = node.value; return v ? v.pot - v.invested.redu
 // Difference and Adjust take the place of the result while open. They read decisions through the same few fields the
 // two-player pages use, which the three-player decision carries under the same names.
 const diffOn = ref(false); const adjustOn = ref(false);
+/** the result shown next to Difference or Adjust, as on a two-player result; there is no room for it in a split window */
+const besideOn = ref(false);
+const showBeside = computed(() => besideOn.value && !props.narrow && (diffOn.value || adjustOn.value));
+const tight = computed(() => !!props.narrow || showBeside.value);
 type NodeLike = api2.NodeView & { other_grids?: { player: number; grid: api2.Cell[] }[] };
 const asNodeApi = (a: typeof api) => ({ studyNode: (w: "base" | "locked", h: number[], light = false) => a.mwNode(w, h, !light).then((v) => v as unknown as NodeLike) });
 const nodeApi = asNodeApi(sapi);
@@ -1487,9 +1503,9 @@ async function jumpTo(h: number[]) {
   history.value = [...h]; line.value = steps; selected.value = null;
   await load();
 }
-async function showFromAdjust(h: number[]) { adjustOn.value = false; if (summary.value?.locked && which.value !== "locked") await setWhich("locked"); await jumpTo(h); }
+async function showFromAdjust(h: number[]) { if (!showBeside.value) adjustOn.value = false; if (summary.value?.locked && which.value !== "locked") await setWhich("locked"); await jumpTo(h); }
 function onKey(ev: KeyboardEvent) {
-  if (diffOn.value || adjustOn.value) { if (ev.key === "Escape" && props.active) { diffOn.value = false; adjustOn.value = false; } return; }
+  if (diffOn.value || adjustOn.value) { if (ev.key === "Escape" && props.active) { diffOn.value = false; adjustOn.value = false; return; } if (!showBeside.value || adjustOn.value) return; }
   if (practiceOn.value) return;
   if (!props.active || step.value !== "results" || relocking.value || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   const t = ev.target as HTMLElement | null;
