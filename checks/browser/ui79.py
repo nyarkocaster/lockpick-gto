@@ -31,6 +31,9 @@ async def main():
         notes = flat(await pg.locator("body").inner_text())
         m = re.search(r"Price: .{5,60}? A call has to win \d+% of the time to break even\.", notes); r = re.search(r"Rule of thumb \(minimum defence\): continue with \d+% of the range[^.]*\. This solve continues with \d+%\.[^.]*\.", notes)
         print("on the result:", m.group(0) if m else None, "|", r.group(0) if r else None)
+        # the arithmetic, from the numbers in the sentence itself: what is called, over the pot with the call in it
+        nums = re.search(r"Price: ([\d.]+)bb to call into a pot of ([\d.]+)bb\. A call has to win (\d+)%", notes)
+        if nums and abs(round(100 * float(nums.group(1)) / (float(nums.group(1)) + float(nums.group(2)))) - int(nums.group(3))) > 1: bad.append("the price on the result page does not follow from its own numbers")
         if not (found and m and r): bad.append("the result page does not give the price and the rule of thumb at a decision facing a bet")
         await pg.locator(".tile:visible").nth(1).click(); await pg.wait_for_timeout(800)
 
@@ -83,6 +86,25 @@ async def main():
             ans = flat(await R.locator("[data-rd-answer]").inner_text()); fr = [flat(x) for x in await R.locator("[data-rd-freq]").all_inner_texts()]
             print("bluffs:", flat(await R.locator("[data-rd-question]").inner_text())); print("  ", hands, "hands;", fr); print("  ", ans[:330]); await pg.screenshot(path="/tmp/shots/train_bluff.png")
             if hands not in (4, 5) or len(fr) != hands or not re.search(r"\d of \d right", ans): bad.append("pick the bluffs does not show its hands and grade them")
+        # --- prices: the call, then the range, then the solve
+        await P.locator('[data-drill="price"]').click(); got = False
+        for seat in [0, 1]:
+            await P.get_by_label("Which player to play").select_option(index=seat)
+            await pg.wait_for_function("() => { const r = document.querySelector('[data-rangedrill]'); return r && (r.querySelector('[data-rd-question]') || r.querySelector('[role=alert]')); }", timeout=90000)
+            if await R.locator("[data-rd-question]").count(): got = True; break
+        if not got: bad.append("no decision facing a bet was found for the price drill")
+        else:
+            q1 = flat(await R.locator("[data-rd-question]").inner_text()); o1 = [flat(x) for x in await R.locator("[data-rd-opt]").all_inner_texts()]
+            await R.locator("[data-rd-opt]").first.click(); a1 = flat(await R.locator("[data-rd-answer]").inner_text())
+            print("price:", q1, o1); print("  ", a1[:200])
+            told = flat(await R.locator("p", has_text="with the bet in it").inner_text()); tn = re.search(r"The pot is ([\d.]+)bb with the bet in it, and it is ([\d.]+)bb to call", told); an = re.search(r"is (\d+)%\.", a1)
+            if not tn or not an or abs(round(100 * float(tn.group(2)) / (float(tn.group(1)) + float(tn.group(2)))) - int(an.group(1))) > 1: bad.append(f"the price drill's answer does not follow from its own numbers ({told} / {a1[:80]})")
+            if len(o1) != 4 or "How often does a call have to win" not in q1 or not re.search(r"out of .* is \d+%", a1): bad.append("the price question is not asked and explained as it should be")
+            if await R.locator("[data-rd-part]").count():
+                await R.locator("[data-rd-part]").click(); q2 = flat(await R.locator("[data-rd-question]").inner_text()); await R.locator("[data-rd-opt]").nth(1).click()
+                a2 = flat(await R.locator("[data-rd-answer]").inner_text()); print("  then:", q2); print("  ", a2[:330])
+                if "minimum defence" not in q2 or "This solve continues with" not in a2: bad.append("the range question does not end with what the solve does")
+            await pg.screenshot(path="/tmp/shots/train_price.png")
         await P.locator('[data-drill="hands"]').click(); await pg.wait_for_timeout(1200)
         # play one hand to its end, so that the count for the spot is written
         for _ in range(14):

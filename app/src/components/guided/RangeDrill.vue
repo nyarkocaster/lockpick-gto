@@ -9,7 +9,7 @@
         <p class="text-xs text-muted" data-rd-line>{{ q.line }}</p>
         <div class="mt-2 flex items-center gap-4 flex-wrap">
           <div class="flex gap-1.5"><PlayingCard v-for="i in 5" :key="i" look="table" size="lg" :card="showBoard(q.node.board)[i - 1] ?? ''" /></div>
-          <div class="text-sm"><div><b>{{ names[q.node.player] }}</b> to act</div><div class="tabular-nums text-muted">Pot {{ fmt(q.node.pot) }}{{ q.toCall > 0 ? ` · ${fmt(q.toCall)} to call` : "" }}</div></div>
+          <div class="text-sm"><div><b>{{ names[q.node.player] }}</b> to act</div><div class="tabular-nums text-muted">Pot {{ fmt(q.potNow) }}{{ q.toCall > 0 ? ` · ${fmt(q.toCall)} to call` : "" }}</div></div>
         </div>
 
         <!-- what does this kind of hand do -->
@@ -49,6 +49,22 @@
           </div>
         </template>
 
+        <!-- prices: what the call has to win, then how much of the range has to continue, then what the solve does -->
+        <template v-if="mode === 'price' && q.price">
+          <h2 class="mt-4 font-display font-extrabold text-xl leading-snug" data-rd-question>{{ q.price.asks[stage > 1 ? 1 : stage] }}</h2>
+          <p class="text-xs text-muted">{{ q.price.told }}</p>
+          <div class="mt-3 flex flex-wrap gap-2.5">
+            <button v-for="(o, i) in q.price.parts[Math.min(stage, q.price.parts.length - 1)].options" :key="`${stage}-${o}`" class="rd-opt" :class="partDone ? (o === q.price.parts[Math.min(stage, q.price.parts.length - 1)].answer ? 'rd-right' : pickedN === o ? 'rd-wrong' : 'opacity-60') : ''" :disabled="partDone" :data-rd-opt="o" @click="answerPrice(o)">
+              <span class="key">{{ i + 1 }}</span><span class="font-bold tabular-nums">{{ o }}%</span>
+            </button>
+          </div>
+          <div v-if="partDone" class="mt-4 border-t border-rule pt-3" data-rd-answer>
+            <p class="text-base font-bold"><span class="badge badge-lg" :class="right ? 'b-best' : 'b-mistake'">{{ right ? "Right" : "Not this time" }}</span> <span class="ml-2">{{ q.price.parts[Math.min(stage, q.price.parts.length - 1)].why }}</span></p>
+            <ul v-if="answered" class="mt-2 space-y-0.5 text-sm" data-rd-solve><li v-for="t in q.price.says" :key="t">{{ t }}</li></ul>
+            <button v-if="!answered" class="p-go mt-3" data-rd-part @click="nextPart">And the range? <span class="key">Enter</span></button>
+          </div>
+        </template>
+
         <div v-if="answered" class="mt-4 flex items-center gap-3">
           <button class="p-go" data-rd-next @click="next">Next question <span class="key">Enter</span></button>
           <button v-if="canShow" class="underline text-sm" @click="$emit('show', q.history)">Open this decision in the result</button>
@@ -58,7 +74,7 @@
     <aside class="border border-rule bg-surface p-3 text-sm" data-rd-session>
       <b>This session</b>
       <div class="mt-1 tabular-nums">{{ asked }} question{{ asked === 1 ? "" : "s" }}<template v-if="asked"> · <b>{{ Math.round((got / asked) * 100) }}% right</b></template></div>
-      <p class="explain mt-3 text-xs text-muted">{{ mode === "kind"
+      <p class="explain mt-3 text-xs text-muted">{{ mode === "price" ? "Each question is a bet or a raise this solve really makes. First the price for one hand: how often a call has to win. Then the rule of thumb for the whole range: how much of it has to continue so that a bet with nothing does not profit by itself. Then what the solve does, which is often not what the rule says." : mode === "kind"
         ? "Each question is a decision from this solve, reached by playing the solve's own lines, and one kind of hand from the range there. The aim is rules you can carry to the table: what top pair does here, what a draw does."
         : "Each question is a decision where the solve bets or raises with part of its range, and five hands with no pair. A solve picks its bluffs by what the hand can become and what it blocks, so look for draws and for cards that take away the other player's strong hands." }}</p>
       <p class="mt-2 text-xs text-muted">Decisions are found for the seat chosen under “Play as”. Results count on the Progress page of Practice.</p>
@@ -70,14 +86,14 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import PlayingCard from "./PlayingCard.vue";
 import type * as Api from "../../guided/api";
-import type { PEngine } from "../../guided/practice";
+import { facingBet, facingWords, type PEngine } from "../../guided/practice";
 import { classify, MADE } from "../../guided/handClass";
 import { actionColors } from "../../guided/coach";
 import { asYou, showBoard, SUIT_SYMBOL } from "../../guided/data";
 import { logDecision } from "../../guided/progress";
 
 const props = defineProps<{
-  mode: "kind" | "bluff"; engine: PEngine; which: "base" | "locked"; hero: number; names: string[];
+  mode: "kind" | "bluff" | "price"; engine: PEngine; which: "base" | "locked"; hero: number; names: string[];
   fmt: (chips: number) => string; narrow?: boolean; canShow?: boolean; active?: boolean;
 }>();
 defineEmits<{ (e: "show", history: number[]): void }>();
@@ -85,11 +101,15 @@ defineEmits<{ (e: "show", history: number[]): void }>();
 type Node = Api.NodeView;
 interface Kind { name: string; share: number; mix: number[]; options: { id: string; name: string }[]; answer: string; says: string; examples: { hand: string; does: string }[]; whole: string }
 interface Bluff { verb: "bet" | "raise"; rangeAgg: number; hands: { hand: string; agg: number; bets: boolean; what: string }[]; says: string }
-interface Question { history: number[]; node: Node; line: string; toCall: number; kind?: Kind; bluff?: Bluff }
+interface PricePart { options: number[]; answer: number; why: string }
+interface Price { asks: string[]; told: string; parts: PricePart[]; says: string[] }
+interface Question { history: number[]; node: Node; line: string; toCall: number; /** everything in the middle, a bet being faced included */ potNow: number; kind?: Kind; bluff?: Bluff; price?: Price }
 
 const q = ref<Question | null>(null); const error = ref("");
 const answered = ref(false); const right = ref(false); const picked = ref(""); const ticked = ref(new Set<string>()); const score = ref(0);
 const asked = ref(0); const got = ref(0);
+/** the price drill asks twice at one decision: 0, the price of the call; 1, the range; and whether the part on screen is answered */
+const stage = ref(0); const partDone = ref(false); const pickedN = ref(-1);
 const pc = (x: number) => `${Math.round(x * 100)}%`;
 const card = (c: string) => (c[0] === "T" ? "10" : c[0]) + (SUIT_SYMBOL[c[1]] ?? c[1]);
 const groupOf = (a: string) => (/^Fold/.test(a) ? "fold" : /^(Check|Call)/.test(a) ? "passive" : "aggressive");
@@ -161,21 +181,47 @@ function makeBluff(v: Node): Bluff | null {
   return { verb, rangeAgg, hands, says };
 }
 
+/** Four choices in whole per cent around the right one, the usual wrong sums among them. */
+function choices(answer: number, traps: number[]): number[] {
+  const a = Math.round(answer * 100); const out = [a];
+  for (const t of [...traps.map((x) => Math.round(x * 100)), a + 12, a - 12, a + 21, a - 21, a + 7]) { if (out.length === 4) break; if (t > 0 && t < 100 && out.every((o) => Math.abs(o - t) >= 4)) out.push(t); }
+  return out.sort((x, y) => x - y);
+}
+function makePrice(v: Node, toCall: number, ownBet: boolean, last: string): Price | null {
+  if (!v.actions.some((a) => /^Fold/.test(a)) || !(toCall > 0)) return null;
+  const many = props.names.length > 2;
+  // the bettor's stake is what there is to call, when the player facing it has put nothing in on this street
+  // a two-player decision's pot counts matched chips only; a three-player one counts everything put in
+  const pot = (v as Node & { invested?: number[] }).invested ? v.pot : v.pot + toCall;
+  const f = facingBet(pot, toCall, ownBet ? undefined : toCall); if (!f) return null;
+  const before = pot - toCall; const continues = 1 - v.actions.reduce((t, a, i) => t + (/^Fold/.test(a) ? v.action_freqs[i] : 0), 0);
+  const parts: PricePart[] = [{ options: choices(f.need, [toCall / Math.max(1e-9, before), f.mdf ?? 1 - f.need, toCall / v.pot]), answer: Math.round(f.need * 100),
+    why: `${props.fmt(toCall)} to call, to win the ${props.fmt(pot)} already there: ${props.fmt(toCall)} out of ${props.fmt(pot + toCall)} is ${pc(f.need)}.` }];
+  const asks = [`${last}. How often does a call have to win to break even?`];
+  if (f.mdf !== null && !many) {
+    parts.push({ options: choices(f.mdf, [f.need, 1 - f.mdf, before / (before + 2 * toCall)]), answer: Math.round(f.mdf * 100),
+      why: `The bet stakes ${props.fmt(toCall)} to win the ${props.fmt(before)} that was there. With nothing, it profits if folds come more than ${pc(1 - f.mdf)} of the time, so ${pc(f.mdf)} has to continue.` });
+    asks.push("By the rule of thumb (minimum defence), how much of the range has to continue?");
+  }
+  return { asks, told: `The pot is ${props.fmt(pot)} with the bet in it, and it is ${props.fmt(toCall)} to call.`, parts, says: facingWords(f, { continues, river: v.board.length >= 5, callers: many ? 2 : 1, cost: props.fmt }).slice(1) };
+}
+
 /** Walks the solve from its start, by its own plays and random cards, to a decision of the chosen seat that can be asked about. */
 async function find(): Promise<Question | null> {
   if (!props.engine.node) throw new Error("This result cannot be read for the drill.");
   let fallback: Question | null = null;
   for (let tries = 0; tries < 14; tries++) {
-    const history: number[] = []; const said: string[] = []; let start = "";
+    const history: number[] = []; const said: string[] = []; let start = ""; let ownBet = false;
     for (let depth = 0; depth < 9; depth++) {
       const v = await props.engine.node(props.which, history);
       if (!start) start = `${STREET[Math.max(0, v.board.length - 3)][0].toUpperCase() + STREET[Math.max(0, v.board.length - 3)].slice(1)} ${showBoard(v.board).map(card).join(" ")}`;
-      if (v.kind === "chance") { if (!v.cards.length) break; const c = v.cards[Math.floor(Math.random() * v.cards.length)]; history.push(c[1]); said.push(`${STREET[Math.min(2, v.board.length - 2)]} ${/^[2-9TJQKA][shdc]$/.test(c[0]) ? card(c[0]) : c[0]}`); continue; }
+      if (v.kind === "chance") { if (!v.cards.length) break; const c = v.cards[Math.floor(Math.random() * v.cards.length)]; history.push(c[1]); said.push(`${STREET[Math.min(2, v.board.length - 2)]} ${/^[2-9TJQKA][shdc]$/.test(c[0]) ? card(c[0]) : c[0]}`); ownBet = false; continue; }
       if (v.kind !== "player") break;
       if (v.player === props.hero && v.actions.length > 1) {
-        const made = props.mode === "kind" ? { kind: makeKind(v) ?? undefined } : { bluff: makeBluff(v) ?? undefined };
-        if (made.kind || made.bluff) {
-          const put = (v as Node & { invested?: number[] }).invested ?? v.bets ?? []; const cand: Question = { history: [...history], node: v, line: asYou(`${start}${said.length ? " · " + said.join(", ") : ""}`), toCall: Math.max(0, Math.max(...put) - (put[v.player] ?? 0)), ...made };
+        const put = (v as Node & { invested?: number[] }).invested ?? v.bets ?? []; const owed = Math.max(0, Math.max(...put) - (put[v.player] ?? 0));
+        const made: { kind?: Kind; bluff?: Bluff; price?: Price } = props.mode === "kind" ? { kind: makeKind(v) ?? undefined } : props.mode === "bluff" ? { bluff: makeBluff(v) ?? undefined } : { price: makePrice(v, owed, ownBet, asYou(said[said.length - 1] ?? "A bet")) ?? undefined };
+        if (made.kind || made.bluff || made.price) {
+          const cand: Question = { history: [...history], node: v, line: asYou(`${start}${said.length ? " · " + said.join(", ") : ""}`), toCall: owed, potNow: (v as Node & { invested?: number[] }).invested ? v.pot : v.pot + owed, ...made };
           fallback ??= cand;
           // later decisions are worth asking about too: stop here two times in three
           if (Math.random() < 0.67) return cand;
@@ -184,6 +230,7 @@ async function find(): Promise<Question | null> {
       // carry on down a line the solve really takes
       let r = Math.random(), i = 0; for (; i < v.actions.length - 1; i++) { r -= v.action_freqs[i]; if (r <= 0) break; }
       const w = v.actions[i]; said.push(`${props.names[v.player]} ${/^Check/.test(w) ? "checks" : /^Call/.test(w) ? "calls" : /^Fold/.test(w) ? "folds" : /^All-in/.test(w) ? "goes all-in" : /^Raise/.test(w) ? `raises to ${props.fmt(v.action_amounts[i])}` : `bets ${props.fmt(v.action_amounts[i])}`}`);
+      if (v.player === props.hero && /^(Bet|Raise|All-in)/.test(w)) ownBet = true;
       history.push(i);
     }
     if (fallback && tries >= 5) return fallback;
@@ -192,24 +239,31 @@ async function find(): Promise<Question | null> {
 }
 let run = 0;
 async function next() {
-  const mine = ++run; q.value = null; error.value = ""; answered.value = false; picked.value = ""; ticked.value = new Set(); score.value = 0;
+  const mine = ++run; q.value = null; error.value = ""; answered.value = false; picked.value = ""; ticked.value = new Set(); score.value = 0; stage.value = 0; partDone.value = false; pickedN.value = -1;
   try {
     const found = await find(); if (mine !== run) return;
-    if (!found) error.value = props.mode === "bluff" ? `No decision was found in this solve where ${props.names[props.hero]} bets some weak hands and checks others. Try the other seat under “Play as”, or another result.` : `No decision was found in this solve for ${props.names[props.hero]} with enough kinds of hand to ask about. Try the other seat under “Play as”.`;
+    if (!found) error.value = props.mode === "price" ? `No decision was found in this solve where ${props.names[props.hero]} faces a bet. Try the other seat under “Play as”.` : props.mode === "bluff" ? `No decision was found in this solve where ${props.names[props.hero]} bets some weak hands and checks others. Try the other seat under “Play as”, or another result.` : `No decision was found in this solve for ${props.names[props.hero]} with enough kinds of hand to ask about. Try the other seat under “Play as”.`;
     else q.value = found;
   } catch (e) { if (mine === run) error.value = String((e as Error).message ?? e).replace(/^Error: /, ""); }
 }
 function done(ok: boolean) { answered.value = true; right.value = ok; asked.value += 1; if (ok) got.value += 1; logDecision({ street: STREET[Math.max(0, (q.value?.node.board.length ?? 3) - 3)], grade: ok ? "best" : "mistake", bb: 0, kind: props.mode }); }
+function answerPrice(n: number) {
+  const p = q.value?.price; if (!p || partDone.value) return;
+  const part = p.parts[stage.value]; pickedN.value = n; partDone.value = true; const ok = n === part.answer;
+  if (stage.value >= p.parts.length - 1) done(ok); else { right.value = ok; asked.value += 1; if (ok) got.value += 1; logDecision({ street: STREET[Math.max(0, q.value!.node.board.length - 3)], grade: ok ? "best" : "mistake", bb: 0, kind: "price" }); }
+}
+function nextPart() { if (!partDone.value || answered.value) return; stage.value += 1; partDone.value = false; pickedN.value = -1; }
 function answerKind(id: string) { if (answered.value || !q.value?.kind) return; picked.value = id; done(id === q.value.kind.answer); }
 function tick(hand: string) { if (answered.value) return; const s = new Set(ticked.value); if (s.has(hand)) s.delete(hand); else s.add(hand); ticked.value = s; }
 function answerBluff() { const b = q.value?.bluff; if (answered.value || !b) return; score.value = b.hands.filter((h) => ticked.value.has(h.hand) === h.bets).length; done(score.value === b.hands.length); }
 
 function onKey(ev: KeyboardEvent) {
   if (props.active === false || !q.value || (ev.target as HTMLElement | null)?.closest?.("input, select, textarea")) return;
-  if (ev.key === "Enter") { ev.preventDefault(); if (answered.value) void next(); else if (props.mode === "bluff") answerBluff(); return; }
+  if (ev.key === "Enter") { ev.preventDefault(); if (answered.value) void next(); else if (props.mode === "bluff") answerBluff(); else if (props.mode === "price" && partDone.value) nextPart(); return; }
   const n = Number(ev.key); if (!(n >= 1 && n <= 9) || answered.value) return;
   if (props.mode === "kind" && q.value.kind?.options[n - 1]) answerKind(q.value.kind.options[n - 1].id);
   else if (props.mode === "bluff" && q.value.bluff?.hands[n - 1]) tick(q.value.bluff.hands[n - 1].hand);
+  else if (props.mode === "price" && q.value.price) { const o = q.value.price.parts[stage.value]?.options[n - 1]; if (o !== undefined) answerPrice(o); }
 }
 onMounted(() => { window.addEventListener("keydown", onKey); void next(); });
 onBeforeUnmount(() => window.removeEventListener("keydown", onKey));

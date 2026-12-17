@@ -3,10 +3,11 @@
   <div class="practice flex-1 min-h-0 flex flex-col gap-2" data-practice>
     <div class="shrink-0 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-rule bg-surface px-3 py-1.5 text-sm" @change="letGo">
       <b>Practice</b>
-      <span class="seg" role="group" aria-label="Which drill" title="Hands: play hands through the solve, each decision priced. Kinds of hand: what a whole kind of hand does at a decision. Bluffs: which weak hands the solve bets.">
+      <span class="seg" role="group" aria-label="Which drill" title="Hands: play hands through the solve, each decision priced. Kinds of hand: what a whole kind of hand does at a decision. Bluffs: which weak hands the solve bets. Prices: what a call has to win, and how much of a range has to continue, at bets this solve makes.">
         <button :class="drill === 'hands' ? 'seg-on' : ''" data-drill="hands" @click="drill = 'hands'">Hands</button>
         <button :class="drill === 'kind' ? 'seg-on' : ''" data-drill="kind" @click="drill = 'kind'">Kinds of hand</button>
         <button :class="drill === 'bluff' ? 'seg-on' : ''" data-drill="bluff" @click="drill = 'bluff'">Pick the bluffs</button>
+        <button :class="drill === 'price' ? 'seg-on' : ''" data-drill="price" @click="drill = 'price'">Prices</button>
       </span>
       <label class="flex items-center gap-1">Play as
         <select v-model.number="hero" class="p-input" aria-label="Which player to play" :disabled="midHand && drill === 'hands'">
@@ -309,7 +310,7 @@ const emit = defineEmits<{ (e: "close"): void; (e: "show", history: number[]): v
 
 const hero = ref(props.heroDefault);
 /** hands played through the solve, or one of the two drills on the whole range */
-const drill = ref<"hands" | "kind" | "bluff">("hands");
+const drill = ref<"hands" | "kind" | "bluff" | "price">("hands");
 /** which solve the other player plays from, and the grades are made against */
 const foe = ref<"base" | "locked">(props.lockedName ? props.which : "base");
 const adjust = ref({ spots: 0, found: 0 });

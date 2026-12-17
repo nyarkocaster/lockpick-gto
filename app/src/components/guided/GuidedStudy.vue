@@ -1567,7 +1567,8 @@ const facingNotes = computed(() => {
   // nothing in on this street yet; after a bet of the player's own and a raise, only the price is given
   const sinceCard = crumbs.value.slice(crumbs.value.reduce((at, c, k) => (/^(Turn|River) /.test(c) ? k + 1 : at), 0));
   const betBefore = sinceCard.some((c) => c.startsWith(`${actorName.value}: `) && /: (Bet|Raise|All-in)/.test(c));
-  const f = priceOfCall(v.pot, toCall, betBefore ? undefined : toCall); if (!f) return [];
+  // the decision's pot counts matched chips only: the part of the bet still to be called is added
+  const f = priceOfCall(v.pot + toCall, toCall, betBefore ? undefined : toCall); if (!f) return [];
   const continues = 1 - v.actions.reduce((t, a, k) => t + (/^Fold/.test(a) ? v.action_freqs[k] : 0), 0);
   return facingWords(f, { continues, river: v.board.length >= 5, cost: fmt });
 });

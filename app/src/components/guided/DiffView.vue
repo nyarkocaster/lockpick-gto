@@ -464,7 +464,10 @@ async function sideOf(v0: api.NodeView, src: NodeApi, which: "base" | "locked", 
   const put = v.invested ?? v.bets ?? [0, 0]; const top = Math.max(...put.filter((_x, i) => !v.folded?.[i]));
   const behind = v.stacks ? v.stacks[v.player] : Math.max(0, (v.stack ?? 0) - put[v.player]);
   const others = v.other_grids ? v.other_grids.map((g) => ({ player: g.player, cells: g.grid })) : v.other_grid ? [{ player: 1 - v.player, cells: v.other_grid }] : [];
-  return { pot: v.pot, board: v.board, player: v.player, names: props.names, behind, toCall: Math.max(0, top - put[v.player]), plays, own: { player: v.player, combos: v.combos }, others, equity: v.equity, ev: v.ev };
+  // a two-player decision's pot counts matched chips only: with a bet to call, the rest of that bet is added, so that
+  // the price of the call is worked out on what is really in the middle
+  const owed = Math.max(0, top - put[v.player]);
+  return { pot: v.invested ? v.pot : v.pot + owed, board: v.board, player: v.player, names: props.names, behind, toCall: owed, plays, own: { player: v.player, combos: v.combos }, others, equity: v.equity, ev: v.ev };
 }
 /** What was set up differently: from what the two tabs were solved from, else read from the start of the two results. */
 async function partsOf(theirs: NodeApi, which: "base" | "locked", otherSlot: number, sameBoard: boolean): Promise<{ parts: WhyPart[]; from: "setup" | "read" }> {

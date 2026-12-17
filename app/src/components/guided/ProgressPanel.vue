@@ -70,7 +70,7 @@ const tiles = computed(() => [
 ]);
 const streets = computed(() => ["flop", "turn", "river"].map((name) => ({ name, sum: sum(hands.value.filter((e) => e.street === name)) })).filter((s) => s.sum.n));
 const misses = computed(() => ([["slip", "Slip (under 2% of the pot)"], ["mistake", "Mistake (2 to 8%)"], ["blunder", "Blunder (over 8%)"]] as const).map(([g, name]) => { const es = hands.value.filter((e) => e.grade === g); return { name, n: es.length, bb: es.reduce((t, e) => t + e.bb, 0) }; }));
-const drillRows = computed(() => ([["kind", "What a kind of hand does"], ["bluff", "Pick the bluffs"]] as const).map(([k, name]) => { const es = drills.value.filter((e) => e.kind === k); return { name, n: es.length, right: es.filter((e) => isRight(e.grade)).length }; }).filter((r) => r.n));
+const drillRows = computed(() => ([["kind", "What a kind of hand does"], ["bluff", "Pick the bluffs"], ["price", "Prices and minimum defence"]] as const).map(([k, name]) => { const es = drills.value.filter((e) => e.kind === k); return { name, n: es.length, right: es.filter((e) => isRight(e.grade)).length }; }).filter((r) => r.n));
 </script>
 
 <style scoped>

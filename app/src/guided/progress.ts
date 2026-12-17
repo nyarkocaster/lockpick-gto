@@ -2,10 +2,10 @@
 // One short entry a decision: when, which street, how it was graded, and what it gave up in big blinds.
 import type { Grade } from "./practice";
 
-export type DrillKind = "hand" | "kind" | "bluff";
+export type DrillKind = "hand" | "kind" | "bluff" | "price";
 export interface Entry { t: number; street: string; grade: Grade; bb: number; kind: DrillKind }
 const KEY = "lockpick-progress"; const CAP = 12000;
-const STREETS = ["flop", "turn", "river", "preflop"]; const GRADE: Grade[] = ["best", "good", "slip", "mistake", "blunder"]; const KINDS: DrillKind[] = ["hand", "kind", "bluff"];
+const STREETS = ["flop", "turn", "river", "preflop"]; const GRADE: Grade[] = ["best", "good", "slip", "mistake", "blunder"]; const KINDS: DrillKind[] = ["hand", "kind", "bluff", "price"];
 type Packed = [number, number, number, number, number];
 
 function load(): Packed[] { try { const a = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; } }
