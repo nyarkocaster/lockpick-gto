@@ -43,6 +43,7 @@
         <select v-model="dealKind" class="p-input" aria-label="Which hands to deal" :disabled="midHand">
           <option value="all">every hand</option>
           <option value="close">close decisions only</option>
+          <option v-if="store.practiceFocus" value="focus">only: {{ focusName(store.practiceFocus) }}</option>
         </select>
       </label>
       <label class="flex items-center gap-1" title="Shows a number from 1 to 100 at each decision, for choosing between plays the way a mixed strategy asks: say, bet when it is 30 or under."><input v-model="roll" type="checkbox" class="accent-felt" /> Roll</label>
@@ -260,7 +261,7 @@ import { useStore } from "../../store";
 import type * as Api from "../../guided/api";
 import type { PEngine, PStep } from "../../guided/practice";
 import { actionColors } from "../../guided/coach";
-import { logDecision } from "../../guided/progress";
+import { didOf, focusName, logDecision } from "../../guided/progress";
 import RangeDrill from "./RangeDrill.vue";
 import { facingBet, facingWords, addTo, grade, newTally, GRADES, GRADE_WORD, MIXED, type Graded } from "../../guided/practice";
 
@@ -308,6 +309,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ (e: "close"): void; (e: "show", history: number[]): void; (e: "beside"): void }>();
 
+const store = useStore();
 const hero = ref(props.heroDefault);
 /** hands played through the solve, or one of the two drills on the whole range */
 const drill = ref<"hands" | "kind" | "bluff" | "price">("hands");
@@ -315,7 +317,8 @@ const drill = ref<"hands" | "kind" | "bluff" | "price">("hands");
 const foe = ref<"base" | "locked">(props.lockedName ? props.which : "base");
 const adjust = ref({ spots: 0, found: 0 });
 /** which hands are dealt, and the dice for mixed plays */
-const dealKind = ref<"all" | "close">("all");
+const dealKind = ref<"all" | "close" | "focus">(store.practiceFocus ? "focus" : "all");
+let focusHit = false;
 const roll = ref(false);
 const rolled = ref(1);
 /** hands that cost something, waiting to be dealt again; and whether the hand on the table is one of them */
@@ -364,7 +367,6 @@ const seed = ref(0);
 const busy = ref(false);
 const waiting = ref("");
 const error = ref("");
-const store = useStore();
 const log = ref<string[]>([]);
 /** in a narrow pane the session is one line until its details are asked for */
 const sessionOpen = ref(false);
@@ -435,7 +437,7 @@ function note(step: PStep) {
 
 async function advance(history: number[]) {
   const d = hands.value; if (!d) return;
-  for (let tries = 0; tries < 4; tries++) {
+  for (let tries = 0; tries < 12; tries++) {
     const s = await props.engine.step(foe.value, history, hero.value, d, seed.value);
     if (s.need_turn) {
       // a library file: the turn that was dealt is solved here, then the same step is asked for again
@@ -449,6 +451,18 @@ async function advance(history: number[]) {
     note(s);
     // a hand that starts part-way down a line: what both had in before the bet being faced
     if (startMid) { startMid = false; if (!s.events.some((e) => e.kind === "card")) { const m = Math.min(...s.bets); streetBase.value = [m, m, m]; } }
+    // a weak spot is being drilled: decisions of another kind are played as the solve plays this hand, without a grade
+    const fc = dealKind.value === "focus" ? store.practiceFocus : null;
+    if (fc && !s.over && s.price && tries < 11) {
+      focusHit = s.street === fc.street && s.price.actions.some((a) => /^Fold/.test(a)) === fc.facing;
+      if (!focusHit) {
+        const f = s.price.freqs; let r = Math.random() * f.reduce((t, x) => t + x, 0), i = s.price.best;
+        if (r > 0) for (let k = 0; k < f.length; k++) { r -= f[k]; if (r <= 0) { i = k; break; } }
+        const word = s.price.actions[i].replace(/\s*-?\d+(\.\d+)?$/, "");
+        log.value.push(`${s.price.amounts[i] ? `You: ${word.toLowerCase()} ${props.fmt(s.price.amounts[i])}` : `You ${word.toLowerCase()}`} (as the solve plays it)`);
+        history = [...s.history, i]; continue;
+      }
+    }
     cur.value = s;
     if (s.over) {
       tally.value.hands += 1; stopClock(); keep();
@@ -476,13 +490,21 @@ async function deal() {
     dealt += 1;
     // every third hand is one that cost something earlier, until it is played clean
     // the costliest one first
-    const back = !fixed.value && !rotate.value && dealt % 3 === 0 ? [...missed.value].filter((m) => m.hero === hero.value).sort((x, y) => (y.loss ?? 0) - (x.loss ?? 0))[0] : undefined;
+    focusHit = false;
+    const back = !fixed.value && !rotate.value && dealKind.value !== "focus" && dealt % 3 === 0 ? [...missed.value].filter((m) => m.hero === hero.value).sort((x, y) => (y.loss ?? 0) - (x.loss ?? 0))[0] : undefined;
     again.value = !!back;
     for (let tries = 0; ; tries++) {
       if (tries) seed.value = Math.floor(Math.random() * 9007199254740000);
       hands.value = await props.engine.deal(foe.value, start, hero.value, seed.value, back ? back.hand : fixed.value);
       streetBase.value = [0, 0, 0]; startMid = start.length > 0; log.value = []; cur.value = null;
       await advance(start);
+      if (dealKind.value === "focus" && store.practiceFocus) {
+        // only hands that reach a decision of the kind asked for
+        if (focusHit && !(cur.value as PStep | null)?.over) break;
+        if (tries >= 60) { if ((cur.value as PStep | null)?.over) tally.value.hands -= 1; cur.value = null; throw new Error(`No hand in sixty reached a decision of this kind (${focusName(store.practiceFocus)}) for this seat in this spot. Try the other seat under “Play as”, or set Deal back to every hand.`); }
+        if ((cur.value as PStep | null)?.over) tally.value.hands -= 1;
+        continue;
+      }
       if (dealKind.value !== "close" || back || fixed.value || tries >= 60) break;
       // a close decision: the two best plays within 3% of the pot of each other (and never closer than the solve can tell)
       const p = (cur.value as PStep | null)?.price; const pot = (cur.value as PStep | null)?.pot ?? 0;
@@ -532,7 +554,7 @@ async function choose(i: number, timedOut = false) {
     } catch { row.baseNote = "The balanced grade could not be worked out for this decision."; }
   }
   handRows.value.push(row); all.value.push(row); addTo(tally.value, g, c.street);
-  logDecision({ street: c.street, grade: g.grade, bb: g.grade === "best" || g.grade === "good" ? 0 : g.loss / props.chipsPerBb, kind: "hand" });
+  logDecision({ street: c.street, grade: g.grade, bb: g.grade === "best" || g.grade === "good" ? 0 : g.loss / props.chipsPerBb, kind: "hand", facing: c.price.actions.some((a) => /^Fold/.test(a)), did: didOf(c.price.actions[i]), best: didOf(c.price.actions[c.price.best]) });
   if (timedOut) tally.value.timeouts += 1;
   const word = c.price.actions[i].replace(/\s*-?\d+(\.\d+)?$/, "");
   log.value.push(c.price.amounts[i] ? `You: ${word.toLowerCase()} ${props.fmt(c.price.amounts[i])}` : `You ${word.toLowerCase()}`);
@@ -596,6 +618,8 @@ watch(clock, () => { if (deciding.value) startClock(); });
 watch(rotate, () => { tally.value = newTally(); all.value = []; adjust.value = { spots: 0, found: 0 }; bringBack(); if (!midHand.value) void deal(); });
 watch(() => props.lockedName, (n) => { if (!n) foe.value = "base"; });
 watch(dealKind, () => { if (!midHand.value) void deal(); });
+// a weak spot asked for from the Progress page while Practice is already open
+watch(() => store.practiceFocus, (f) => { if (f) { if (dealKind.value === "focus") { if (!midHand.value) void deal(); } else dealKind.value = "focus"; } else if (dealKind.value === "focus") dealKind.value = "all"; });
 watch([hero, fromHere, foe], () => { if (!midHand.value) void deal(); });
 
 /** after a choice in the bar, the keys go back to the table (a text box keeps them until Enter) */

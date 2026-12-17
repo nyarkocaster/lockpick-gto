@@ -8,6 +8,20 @@
       <div class="mt-3 grid gap-3 grid-cols-4">
         <div v-for="t in tiles" :key="t.name" class="panel"><div class="text-xs text-muted">{{ t.name }}</div><div class="mt-0.5 font-display font-extrabold text-2xl tabular-nums" :data-tile="t.id">{{ t.value }}</div><div class="text-xs text-muted">{{ t.note }}</div></div>
       </div>
+      <!-- the habits that cost most, each with a way to practise exactly that -->
+      <section class="panel mt-3" data-weak>
+        <h2 class="font-display font-extrabold text-lg">Your three weak spots</h2>
+        <p class="hint">The habits that gave up most in hands played through a solve over the last 30 days. A habit is listed once it has happened three times. “Practise this” opens Practice dealing only hands that reach that kind of decision; the rest of each hand is played as the solve plays it.</p>
+        <p v-if="!weak.length" class="mt-2 text-sm" data-weak-none>{{ counted < 30 ? `Not enough yet: ${counted} decision${counted === 1 ? "" : "s"} recorded with the detail this needs. It fills in after about thirty.` : "No habit has cost three times in the last 30 days. Nothing stands out." }}</p>
+        <ol v-else class="mt-2 grid gap-2 grid-cols-3">
+          <li v-for="(w, i) in weak" :key="w.key" class="border border-rule px-3 py-2 flex flex-col" :data-weak-item="w.key">
+            <div class="flex items-baseline gap-2"><span class="font-display font-extrabold text-2xl leading-none text-muted">{{ i + 1 }}</span><b class="leading-snug">{{ w.says }}</b></div>
+            <div class="mt-1 text-sm tabular-nums text-muted">{{ w.times }} times in {{ w.of }} such decisions · <b class="text-ink">{{ w.bb.toFixed(1) }} bb</b> given up</div>
+            <div class="mt-auto pt-2"><button class="weak-go" data-weak-go @click="practise(w)">Practise this</button></div>
+          </li>
+        </ol>
+        <p v-if="told" class="mt-2 text-sm font-bold" role="status" data-weak-told>{{ told }}</p>
+      </section>
       <div class="mt-3 grid gap-3 grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <section class="panel">
           <h2 class="font-display font-extrabold text-lg">Day by day, the last {{ DAYS }} days</h2>
@@ -50,10 +64,22 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { byDay, clearLog, isRight, readLog, sum } from "../../guided/progress";
+import { byDay, clearLog, focusName, isRight, readLog, sum, weakSpots, type Weak } from "../../guided/progress";
+import { useStore } from "../../store";
 
 const DAYS = 14;
 const all = ref(readLog()); const sure = ref(false);
+const store = useStore();
+const weak = computed(() => weakSpots(all.value).slice(0, 3));
+const counted = computed(() => all.value.filter((e) => e.kind === "hand" && e.did).length);
+const told = ref("");
+/** Opens Practice on the result last looked at, dealing only this kind of decision. With no result open, says where to go. */
+function practise(w: Weak) {
+  store.practiceFocus = { street: w.street, facing: w.facing };
+  const ready = store.tabs.filter((t) => t.ready); const tab = ready.find((t) => t.id === store.activeTab) ?? ready[ready.length - 1];
+  if (tab) { told.value = ""; store.askPractice = tab.id; }
+  else told.value = `No result is open to practise on. Open one (the sample in About, a library spot, or a solve of your own) and press Practice: its Deal box will be set to “only: ${focusName(store.practiceFocus)}”.`;
+}
 /** hands played through a solve are priced in big blinds; the range drills are right or wrong */
 const hands = computed(() => all.value.filter((e) => e.kind === "hand"));
 const drills = computed(() => all.value.filter((e) => e.kind !== "hand"));
@@ -76,4 +102,5 @@ const drillRows = computed(() => ([["kind", "What a kind of hand does"], ["bluff
 <style scoped>
 .panel { @apply bg-surface border border-rule p-4; }
 .hint { @apply mt-1 text-xs text-muted; }
+.weak-go { @apply inline-flex items-center px-3 py-1 bg-felt text-onfelt text-sm font-bold; }
 </style>

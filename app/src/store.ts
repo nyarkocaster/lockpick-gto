@@ -209,6 +209,8 @@ export const useStore = defineStore("app", {
     /** a heads-up preflop line handed to Study a spot */
     /** a result tab the Practice page asks to open Practice on (0: none) */
     askPractice: 0,
+    /** a kind of decision Practice is asked to deal, from the weak spots on the Progress page (null: none) */
+    practiceFocus: null as { street: string; facing: boolean } | null,
     preflopLine: null as null | { stack: number; ante: number; path: string; button: string; bigBlind: string },
     /** "dark" or "light"; remembered between sessions when the browser allows it */
     /** A chime when a long solve finishes. */
