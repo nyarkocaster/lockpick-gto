@@ -3,13 +3,18 @@
   <div class="practice flex-1 min-h-0 flex flex-col gap-2" data-practice>
     <div class="shrink-0 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-rule bg-surface px-3 py-1.5 text-sm" @change="letGo">
       <b>Practice</b>
+      <span class="seg" role="group" aria-label="Which drill" title="Hands: play hands through the solve, each decision priced. Kinds of hand: what a whole kind of hand does at a decision. Bluffs: which weak hands the solve bets.">
+        <button :class="drill === 'hands' ? 'seg-on' : ''" data-drill="hands" @click="drill = 'hands'">Hands</button>
+        <button :class="drill === 'kind' ? 'seg-on' : ''" data-drill="kind" @click="drill = 'kind'">Kinds of hand</button>
+        <button :class="drill === 'bluff' ? 'seg-on' : ''" data-drill="bluff" @click="drill = 'bluff'">Pick the bluffs</button>
+      </span>
       <label class="flex items-center gap-1">Play as
-        <select v-model.number="hero" class="p-input" aria-label="Which player to play" :disabled="midHand">
+        <select v-model.number="hero" class="p-input" aria-label="Which player to play" :disabled="midHand && drill === 'hands'">
           <option v-for="(n, i) in names" :key="i" :value="i">{{ n }}</option>
         </select>
       </label>
       <button v-if="narrow" class="p-btn" :aria-expanded="moreOpen" data-more @click="moreOpen = !moreOpen">{{ moreOpen ? "Hide settings" : "Settings" }}</button>
-      <div v-show="!narrow || moreOpen" class="contents">
+      <div v-show="(!narrow || moreOpen) && drill === 'hands'" class="contents">
       <label v-if="(packSize ?? 0) > 1" class="flex items-center gap-1" title="Each new hand is dealt on another of the small library files, picked at random. A turn is solved when it is dealt. The result behind Practice changes to the spot being played.">Spots
         <select v-model="rotate" class="p-input" aria-label="Which spots to practice" :disabled="midHand">
           <option :value="false">this spot only</option>
@@ -33,7 +38,7 @@
         <button v-if="hand && hand.length === 4 && fixed !== hand" class="underline text-xs" :disabled="midHand" data-usehand @click="fixedIn = hand; setFixed()">use {{ hand }}</button>
         <button v-else-if="fixed" class="underline text-xs" :disabled="midHand" @click="fixedIn = ''; setFixed()">any hand</button>
       </label>
-      <label class="flex items-center gap-1" title="Close decisions: only hands whose first decision has two plays within 3% of the pot of each other, the ones worth practising. Missed hands: a hand that cost something comes back every third hand until it is played without a costly play.">Deal
+      <label class="flex items-center gap-1" title="Close decisions: only hands whose first decision has two plays within 3% of the pot of each other, the ones worth practising. Missed hands: a hand that cost something comes back every third hand, the costliest first, until it is played without a costly play. They are kept for the spot, so they come back the next time Practice is opened on it too.">Deal
         <select v-model="dealKind" class="p-input" aria-label="Which hands to deal" :disabled="midHand">
           <option value="all">every hand</option>
           <option value="close">close decisions only</option>
@@ -64,7 +69,8 @@
     </div>
 
     <p v-if="basis" class="shrink-0 text-xs text-muted px-1" data-basis>{{ basis }}</p>
-    <div class="flex-1 min-h-0 grid gap-2" :class="narrow ? 'grid-cols-1 grid-rows-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_21rem]'">
+    <RangeDrill v-if="drill !== 'hands'" :mode="drill" :engine="engine" :which="foe" :hero="hero" :names="names" :fmt="fmt" :narrow="narrow" :can-show="canShow && !beside" :active="active" @show="(h) => $emit('show', h)" />
+    <div v-else class="flex-1 min-h-0 grid gap-2" :class="narrow ? 'grid-cols-1 grid-rows-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_21rem]'">
       <!-- the table, with the decision docked under it so nothing has to be scrolled to -->
       <section class="min-h-0 min-w-0 rounded-xl border border-rule bg-surface flex flex-col overflow-hidden">
         <div class="stage flex-1 min-h-0 overflow-y-auto">
@@ -158,6 +164,7 @@
                 </tr>
               </tbody>
             </table>
+            <ul v-if="shown.facing" class="mt-2 space-y-0.5 text-sm" data-facing><li v-for="t in shown.facing" :key="t">{{ t }}</li></ul>
             <!-- the same play against balanced play: what the adjustment is worth, or what it would cost elsewhere -->
             <div v-if="shown.base" class="mt-2 rounded-md border border-rule px-2.5 py-1.5 text-sm" data-balanced>
               <span class="text-xs text-muted">Against balanced play</span>
@@ -252,7 +259,9 @@ import { useStore } from "../../store";
 import type * as Api from "../../guided/api";
 import type { PEngine, PStep } from "../../guided/practice";
 import { actionColors } from "../../guided/coach";
-import { addTo, grade, newTally, GRADES, GRADE_WORD, MIXED, type Graded } from "../../guided/practice";
+import { logDecision } from "../../guided/progress";
+import RangeDrill from "./RangeDrill.vue";
+import { facingBet, facingWords, addTo, grade, newTally, GRADES, GRADE_WORD, MIXED, type Graded } from "../../guided/practice";
 
 const props = defineProps<{
   /** how hands are dealt and priced: two players or three */
@@ -299,6 +308,8 @@ const props = defineProps<{
 const emit = defineEmits<{ (e: "close"): void; (e: "show", history: number[]): void; (e: "beside"): void }>();
 
 const hero = ref(props.heroDefault);
+/** hands played through the solve, or one of the two drills on the whole range */
+const drill = ref<"hands" | "kind" | "bluff">("hands");
 /** which solve the other player plays from, and the grades are made against */
 const foe = ref<"base" | "locked">(props.lockedName ? props.which : "base");
 const adjust = ref({ spots: 0, found: 0 });
@@ -307,7 +318,7 @@ const dealKind = ref<"all" | "close">("all");
 const roll = ref(false);
 const rolled = ref(1);
 /** hands that cost something, waiting to be dealt again; and whether the hand on the table is one of them */
-const missed = ref<{ hero: number; hand: string }[]>([]);
+const missed = ref<{ hero: number; hand: string; loss?: number }[]>([]);
 const again = ref(false);
 let dealt = 0;
 /** each new hand on another library spot */
@@ -340,7 +351,7 @@ const cost = (chips: number) => {
   return `${bb < 0.995 ? bb.toFixed(2) : bb.toFixed(1)} bb`;
 };
 
-interface Row { base?: { g: Graded; text: string }; baseNote?: string; names: string[]; g: Graded; price: Api.DrillPrice; chosen: number; history: number[]; street: string; hand: string; board: string; timedOut: boolean }
+interface Row { /** facing a bet: the price of the call and the rule of thumb, in sentences */ facing?: string[]; base?: { g: Graded; text: string }; baseNote?: string; names: string[]; g: Graded; price: Api.DrillPrice; chosen: number; history: number[]; street: string; hand: string; board: string; timedOut: boolean }
 const hands = ref<string[] | null>(null);
 const cur = ref<PStep | null>(null);
 const others = computed(() => props.names.map((_n, i) => i).filter((i) => i !== hero.value));
@@ -440,8 +451,9 @@ async function advance(history: number[]) {
       const mine = hands.value?.[hero.value];
       if (mine && s.over !== "unsolved") {
         const at = missed.value.findIndex((m) => m.hero === hero.value && m.hand === mine);
-        if (handLoss.value > 0) { if (at < 0) missed.value.push({ hero: hero.value, hand: mine }); }
+        if (handLoss.value > 0) { if (at < 0) missed.value.push({ hero: hero.value, hand: mine, loss: handLoss.value }); else missed.value[at].loss = Math.max(missed.value[at].loss ?? 0, handLoss.value); }
         else if (at >= 0 && again.value) missed.value.splice(at, 1);
+        keep();
       }
     } else { rolled.value = 1 + Math.floor(Math.random() * 100); startClock(); }
     return;
@@ -458,7 +470,8 @@ async function deal() {
     const start = !rotate.value && fromHere.value && props.canStartHere ? props.start : [];
     dealt += 1;
     // every third hand is one that cost something earlier, until it is played clean
-    const back = !fixed.value && !rotate.value && dealt % 3 === 0 ? missed.value.find((m) => m.hero === hero.value) : undefined;
+    // the costliest one first
+    const back = !fixed.value && !rotate.value && dealt % 3 === 0 ? [...missed.value].filter((m) => m.hero === hero.value).sort((x, y) => (y.loss ?? 0) - (x.loss ?? 0))[0] : undefined;
     again.value = !!back;
     for (let tries = 0; ; tries++) {
       if (tries) seed.value = Math.floor(Math.random() * 9007199254740000);
@@ -481,6 +494,17 @@ async function choose(i: number, timedOut = false) {
   stopClock();
   const g = grade(c.price, i, c.pot, noise.value, cost, !props.basis);
   const row: Row = { names: curNames.value, g, price: c.price, chosen: i, history: [...c.history], street: c.street, hand: d, board: c.board.join(" "), timedOut };
+  // facing a bet: what the call costs, and how the solve's defence compares with the rule of thumb
+  {
+    const others = props.names.map((_n, p) => p).filter((p) => p !== hero.value && !c.folded[p]);
+    const stake = Math.max(0, ...others.map(streetIn)); const f = facingBet(c.pot, Math.max(...c.bets) - c.bets[hero.value], stake);
+    if (f) {
+      let continues: number | null = null;
+      try { const r = await props.engine.range?.(foe.value, c.history); if (r) continues = 1 - r.actions.reduce((t, a, k) => t + (/^Fold/.test(a) ? r.freqs[k] : 0), 0); } catch { /* the price alone */ }
+      // with three players, those still to answer the bet share the defence
+      row.facing = facingWords(f, { continues, river: c.board.length >= 5, callers: others.length > 1 ? others.length : 1, cost });
+    }
+  }
   if (foe.value === "locked") {
     // the same decision priced in the balanced solve: is this a play balanced poker makes, and what is the adjustment worth
     try {
@@ -501,6 +525,7 @@ async function choose(i: number, timedOut = false) {
     } catch { row.baseNote = "The balanced grade could not be worked out for this decision."; }
   }
   handRows.value.push(row); all.value.push(row); addTo(tally.value, g, c.street);
+  logDecision({ street: c.street, grade: g.grade, bb: g.grade === "best" || g.grade === "good" ? 0 : g.loss / props.chipsPerBb, kind: "hand" });
   if (timedOut) tally.value.timeouts += 1;
   const word = c.price.actions[i].replace(/\s*-?\d+(\.\d+)?$/, "");
   log.value.push(c.price.amounts[i] ? `You: ${word.toLowerCase()} ${props.fmt(c.price.amounts[i])}` : `You ${word.toLowerCase()}`);
@@ -530,13 +555,13 @@ async function resume() {
 const storeAt = () => (rotate.value ? "pontiac-practice-count:library-pack" : props.sessionKey ? `pontiac-practice-count:${props.sessionKey}` : "");
 function keep() {
   if (!storeAt()) return;
-  try { localStorage.setItem(storeAt(), JSON.stringify({ tally: tally.value, adjust: adjust.value, worst: worst.value })); } catch { /* not kept */ }
+  try { localStorage.setItem(storeAt(), JSON.stringify({ tally: tally.value, adjust: adjust.value, worst: worst.value, missed: rotate.value ? [] : missed.value.slice(-40) })); } catch { /* not kept */ }
 }
 function bringBack() {
   if (!storeAt()) return;
   try {
     const s = JSON.parse(localStorage.getItem(storeAt()) || "null");
-    if (s?.tally?.counts && typeof s.tally.decisions === "number") { tally.value = { ...newTally(), ...s.tally }; adjust.value = s.adjust ?? { spots: 0, found: 0 }; all.value = Array.isArray(s.worst) ? s.worst : []; }
+    if (s?.tally?.counts && typeof s.tally.decisions === "number") { tally.value = { ...newTally(), ...s.tally }; adjust.value = s.adjust ?? { spots: 0, found: 0 }; all.value = Array.isArray(s.worst) ? s.worst : []; if (Array.isArray(s.missed)) missed.value = s.missed.filter((m: { hero?: unknown; hand?: unknown }) => typeof m?.hero === "number" && typeof m?.hand === "string"); }
   } catch { /* start from nothing */ }
 }
 function reset() { tally.value = newTally(); all.value = []; adjust.value = { spots: 0, found: 0 }; keep(); }
@@ -571,6 +596,7 @@ function letGo(ev: Event) { const t = ev.target as HTMLElement | null; if (t && 
 function onKey(ev: KeyboardEvent) {
   if (props.active === false || ev.ctrlKey || ev.metaKey || ev.altKey) return;
   if (ev.key === "Escape") { ev.preventDefault(); emit("close"); return; }
+  if (drill.value !== "hands") return; // the range drills take their own keys
   const t = ev.target as HTMLElement | null;
   if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
   if (ev.key === "Enter" || ev.key === " ") {
@@ -582,10 +608,15 @@ function onKey(ev: KeyboardEvent) {
   if (n >= 1 && n <= 9 && deciding.value && cur.value?.price && n <= cur.value.price.actions.length) { ev.preventDefault(); void choose(n - 1); }
 }
 onMounted(() => { bringBack(); window.addEventListener("keydown", onKey); void deal(); });
+// leaving the table for a range drill stops its clock; coming back deals a new hand
+watch(drill, (now) => { stopClock(); if (now === "hands") { paused.value = false; void deal(); } });
 onBeforeUnmount(() => { window.removeEventListener("keydown", onKey); stopClock(); });
 </script>
 
 <style scoped>
+.seg { @apply inline-flex border border-rule overflow-hidden; }
+.seg > button { @apply px-2.5 py-0.5 text-sm font-bold bg-surface hover:bg-paper disabled:opacity-50; }
+.seg > .seg-on { @apply bg-felt text-onfelt hover:bg-felt; }
 .p-input { @apply rounded-md border border-rule bg-surface px-1.5 py-0.5 text-sm font-bold disabled:opacity-50; }
 .p-btn { @apply px-3 py-1 rounded-md border border-rule bg-surface text-sm font-bold hover:border-felt disabled:opacity-40; }
 .p-go { @apply bg-felt text-onfelt border-felt; }

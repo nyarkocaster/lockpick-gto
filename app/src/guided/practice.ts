@@ -17,6 +17,10 @@ export interface PEngine {
   step(which: "base" | "locked", history: number[], hero: number, hands: string[], seed: number): Promise<PStep>;
   price(which: "base" | "locked", history: number[], hand: string): Promise<DrillPrice>;
   solveTurn?(history: number[]): Promise<unknown>;
+  /** a decision as the result page reads it: the board, the plays, and every hand of the range with what it does */
+  node?(which: "base" | "locked", history: number[]): Promise<Api2.NodeView>;
+  /** how the whole range plays a decision: the plays, and how often each is made */
+  range?(which: "base" | "locked", history: number[]): Promise<{ actions: string[]; freqs: number[] }>;
 }
 /** Two players: the solve of a result tab. */
 export function engine2(api: typeof Api2, threads: () => number): PEngine {
@@ -29,6 +33,8 @@ export function engine2(api: typeof Api2, threads: () => number): PEngine {
     },
     price: (which, history, hand) => api.studyDrillPrice(which, history, hand),
     solveTurn: (history) => api.studyTurn(history, 0.1, 60, threads()),
+    node: (which, history) => api.studyNode(which, history),
+    range: (which, history) => api.studyNode(which, history).then((v) => ({ actions: v.actions, freqs: v.action_freqs })),
   };
 }
 /** Three players. The solve counts a bet from the start of the spot; the screen shows it within the street. */
@@ -43,6 +49,8 @@ export function engine3(api: typeof Api3): PEngine {
       return { ...s, price, need_turn: null };
     },
     async price(which, history, hand) { return api.mwDrillPrice(which, history, hand); },
+    node: (which, history) => api.mwNode(which, history, false).then((v) => v as unknown as Api2.NodeView),
+    range: (which, history) => api.mwNode(which, history, false).then((v) => ({ actions: v.actions, freqs: v.action_freqs })),
   };
 }
 
@@ -90,3 +98,43 @@ export function addTo(t: Tally, g: Graded, street: string) {
   s.n += 1;
   if (g.grade !== "best" && g.grade !== "good") { s.loss += g.loss; s.wrong += 1; }
 }
+
+// ---- the arithmetic of facing a bet: the price of a call, and the rule of thumb for how much of a range continues
+
+export interface Facing {
+  /** what a call costs, and the pot it is called into (the bet included) */
+  toCall: number; pot: number;
+  /** how often the call has to win to break even (0 to 1) */
+  need: number;
+  /** minimum defence: the share of the range that has to continue so that a bet with nothing does not profit by
+   *  itself; null when the bettor's own stake on the street is not known */
+  mdf: number | null;
+}
+/**
+ * `pot`: everything in the middle, the bet being faced included. `toCall`: what it costs to call.
+ * `stake`: what the bettor has put in on this street (the bet, or the whole raise); leave out when it is not known.
+ */
+export function facingBet(pot: number, toCall: number, stake?: number): Facing | null {
+  if (!(toCall > 1e-9) || !(pot > 0)) return null;
+  return { toCall, pot, need: toCall / (pot + toCall), mdf: stake && stake > 0 && stake < pot ? 1 - stake / pot : null };
+}
+/**
+ * The price of the call and the rule of thumb, in sentences. `continues`: the share of the range the solve
+ * continues with here (0 to 1); `river`: no more cards to come; `callers`: how many players still have to answer
+ * the bet (1 with two players).
+ */
+export function facingWords(f: Facing, o: { continues?: number | null; river: boolean; callers?: number; cost: (chips: number) => string }): string[] {
+  const out = [`Price: ${o.cost(f.toCall)} to call into a pot of ${o.cost(f.pot)}. A call has to win ${pcw(f.need)} of the time to break even.`];
+  if (f.mdf === null) return out;
+  const many = (o.callers ?? 1) > 1;
+  let rule = `Rule of thumb (minimum defence): ${many ? "between them, the players facing this bet continue" : "continue"} with ${pcw(f.mdf)} of the range, so that a bet with nothing does not profit by itself.`;
+  if (o.continues !== undefined && o.continues !== null) {
+    const d = o.continues - f.mdf;
+    rule += ` This solve continues with ${pcw(o.continues)}${many ? " for this player alone" : ""}.`;
+    if (!many) rule += d < -0.05 ? (o.river ? " It folds more than the rule: the bettor's range here is strong enough that giving up is right more often." : " It folds more than the rule, as solves often do before the river: the bettor's range is the stronger one, and a bluff still has cards to come.")
+      : d > 0.05 ? " It continues more than the rule: the bettor has many bluffs or thin bets here, and folding would give up too much." : " That is close to the rule.";
+  }
+  out.push(rule);
+  return out;
+}
+const pcw = (x: number) => `${Math.round(x * 100)}%`;

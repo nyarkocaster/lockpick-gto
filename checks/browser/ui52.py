@@ -50,7 +50,7 @@ async def main():
         await pg.get_by_role("button", name="Solve this spot").click()
         await pg.wait_for_function("() => [...document.querySelectorAll('button.action-row')].some(e => e.offsetParent !== null)", timeout=900000); await pg.wait_for_timeout(3000)
         flat = lambda s: " ".join(s.split())
-        await pg.locator("button.btn-quiet:visible:text-is('Practice')").first.click()
+        await pg.locator("[data-toolrow] button:visible:text-is('Practice')").first.click()
         P = pg.locator("[data-practice]")
         await P.locator("button.act, [data-over]").first.wait_for(timeout=60000)
         print("play as:", [flat(t) for t in await P.get_by_label("Which player to play").locator("option").all_inner_texts()])

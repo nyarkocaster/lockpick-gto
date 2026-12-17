@@ -20,7 +20,7 @@ async def main():
         print("library rows with Open:", await pg.get_by_role("button", name="Open", exact=True).count())
         await pg.get_by_role("button", name="Open", exact=True).first.click()
         await pg.wait_for_function("() => [...document.querySelectorAll('.res-grid button.action-row')].some(e => e.offsetParent !== null)", timeout=60000); await pg.wait_for_timeout(1000)
-        await pg.locator("button.btn-quiet:visible:text-is('Practice')").first.click()
+        await pg.locator("[data-toolrow] button:visible:text-is('Practice')").first.click()
         P = pg.locator("[data-practice]")
         await P.locator("button.act, [data-over]").first.wait_for(timeout=30000)
         sel = P.get_by_label("Which spots to practice")

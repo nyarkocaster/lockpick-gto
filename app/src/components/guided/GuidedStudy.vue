@@ -636,7 +636,7 @@ import { noteSpec } from "../../guided/specs";
 import { working } from "../../guided/working";
 import type { Aside } from "./DiffView.vue";
 import AdjustQuiz from "./AdjustQuiz.vue";
-import { engine2 } from "../../guided/practice";
+import { facingBet as priceOfCall, facingWords, engine2 } from "../../guided/practice";
 import NotebookDrawer from "./NotebookDrawer.vue";
 import { verbOf, type ReviewOutcome } from "../../guided/leaks";
 import { notebook, addNote } from "../../guided/notebook";
@@ -1559,7 +1559,19 @@ const shortAction = (i: number) => {
   if (a.startsWith("All-in")) return "All-in";
   return a;
 };
-const notes = computed(() => (node.value ? describeNode(node.value, actorName.value, fmt) : []));
+/** at a decision facing a bet: the price of the call, and the rule of thumb beside what the solve does */
+const facingNotes = computed(() => {
+  const v = node.value; if (!v || v.kind !== "player" || !v.actions.some((a) => /^Fold/.test(a))) return [];
+  const toCall = Math.max(...v.bets) - v.bets[v.player];
+  // the rule needs the bettor's own stake on the street. It is the amount to call when the player facing it has put
+  // nothing in on this street yet; after a bet of the player's own and a raise, only the price is given
+  const sinceCard = crumbs.value.slice(crumbs.value.reduce((at, c, k) => (/^(Turn|River) /.test(c) ? k + 1 : at), 0));
+  const betBefore = sinceCard.some((c) => c.startsWith(`${actorName.value}: `) && /: (Bet|Raise|All-in)/.test(c));
+  const f = priceOfCall(v.pot, toCall, betBefore ? undefined : toCall); if (!f) return [];
+  const continues = 1 - v.actions.reduce((t, a, k) => t + (/^Fold/.test(a) ? v.action_freqs[k] : 0), 0);
+  return facingWords(f, { continues, river: v.board.length >= 5, cost: fmt });
+});
+const notes = computed(() => (node.value ? [...describeNode(node.value, actorName.value, fmt), ...facingNotes.value] : []));
 const compareNotes = computed(() => {
   if (!node.value || !compareNode.value || view.value !== "locked") return [];
   return compareNodes(compareNode.value, node.value, actorName.value, node.value.player === heroIdx.value, fmt);

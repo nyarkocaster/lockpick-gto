@@ -18,7 +18,7 @@ async def main():
         for c in ["K♥", "9♠", "6♦", "4♣"]: await pg.get_by_role("button", name=c, exact=True).click()
         await pg.wait_for_timeout(2000); await pg.get_by_role("button", name="Solve this spot").click()
         await pg.wait_for_function("() => [...document.querySelectorAll('.res-grid button.action-row')].some(e => e.offsetParent !== null)", timeout=600000); await pg.wait_for_timeout(1500)
-        await pg.locator("button.btn-quiet:visible:text-is('Practice')").first.click()
+        await pg.locator("[data-toolrow] button:visible:text-is('Practice')").first.click()
         P = pg.locator("[data-practice]")
         await P.locator("button.act").first.wait_for(timeout=20000)
         txt = lambda loc: loc.inner_text()
@@ -74,7 +74,7 @@ async def main():
             print("back in the result:", await pg.locator("[data-practice]").count() == 0, "| action rows:", await pg.locator(".res-grid button.action-row:visible").count())
             if await pg.locator("[data-practice]").count(): bad.append("Open did not leave practice")
             await pg.screenshot(path="/tmp/shots/practice5.png")
-            await pg.locator("button.btn-quiet:visible:text-is('Practice')").first.click(); await P.locator("button.act, [data-over]").first.wait_for(timeout=10000)
+            await pg.locator("[data-toolrow] button:visible:text-is('Practice')").first.click(); await P.locator("button.act, [data-over]").first.wait_for(timeout=10000)
             starts = await P.get_by_label("Where each hand starts").count(); print("can start at the decision on screen:", starts == 1)
             if starts: await P.get_by_label("Where each hand starts").select_option("true"); await pg.wait_for_timeout(1200); print("started part-way:", flat(await txt(P.locator(".felt")))[:160]); await pg.screenshot(path="/tmp/shots/practice6.png")
         # one hand every time: three deals all show it; a hand on the board is refused in words
