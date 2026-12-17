@@ -105,6 +105,23 @@ async def main():
                 a2 = flat(await R.locator("[data-rd-answer]").inner_text()); print("  then:", q2); print("  ", a2[:330])
                 if "minimum defence" not in q2 or "This solve continues with" not in a2: bad.append("the range question does not end with what the solve does")
             await pg.screenshot(path="/tmp/shots/train_price.png")
+        # --- the range chart beside a question: plain before the answer, the plays with it; the session tiles and dots
+        await P.locator('[data-drill="kind"]').click(); await R.locator("[data-rd-opt]").first.wait_for(timeout=90000); await pg.wait_for_timeout(600)
+        C = R.locator("[data-rd-chart]")
+        if not await C.count(): bad.append("no range chart beside the question")
+        else:
+            before = await C.evaluate("el => ({ tones: new Set([...el.querySelectorAll('[data-cell] div[style*=background]')].map(d => d.style.background)).size, says: el.innerText })")
+            if before["tones"] > 1 or "shows with the answer" not in before["says"]: bad.append(f"the chart gives the plays away before the answer ({before['tones']} tones)")
+            n0 = int(await R.locator("[data-rd-asked]").inner_text()); await R.locator("[data-rd-opt]").first.click(); await pg.wait_for_timeout(900)
+            after = await C.evaluate("el => ({ tones: new Set([...el.querySelectorAll('[data-cell] div[style*=background]')].map(d => d.style.background)).size, says: el.innerText })")
+            print("  chart: tones before", before["tones"], "after", after["tones"], "|", flat(after["says"])[-60:])
+            if after["tones"] < 2 or "What each hand does" not in after["says"]: bad.append("the chart does not show the plays with the answer")
+            if int(await R.locator("[data-rd-asked]").inner_text()) != n0 + 1 or await R.locator("[data-rd-dots] .rd-dot-right, [data-rd-dots] .rd-dot-wrong").count() != n0 + 1: bad.append("the session tiles and dots do not count the answer")
+            await pg.set_viewport_size({"width": 1100, "height": 700}); await pg.wait_for_timeout(500)
+            sec = R.locator("section").first; await sec.evaluate("el => el.scrollTo(0, 0)")
+            top = await R.locator("[data-rd-line]").evaluate("el => el.getBoundingClientRect().top - el.closest('section').getBoundingClientRect().top")
+            if top < 0: bad.append(f"in a small window the top of the question cannot be reached ({top:.0f})")
+            await pg.set_viewport_size({"width": 1600, "height": 950}); await pg.wait_for_timeout(400); await R.locator("[data-rd-next]").click()
         # --- pick the bluffs again, eight questions: the five hands differ, and the split is not lopsided
         await P.locator('[data-drill="bluff"]').click(); await P.get_by_label("Which player to play").select_option(index=1); await pg.wait_for_timeout(500)
         splits = []; same = 0; kinds = []

@@ -98,9 +98,9 @@
                   <span v-for="p in others" :key="p" class="chips" :class="streetIn(p) > 0 ? '' : 'invisible'" :title="`${nm[p]} has put in ${fmt(streetIn(p))} on this street`"><i></i>{{ fmt(streetIn(p)) }}</span>
                 </div>
                 <div class="flex gap-1.5 justify-center">
-                  <PlayingCard v-for="i in 5" :key="i" look="table" :size="narrow ? 'lg' : 'xl'" :card="showBoard(cur.board)[i - 1] ?? ''" />
+                  <PlayingCard v-for="i in 5" :key="`${i}${showBoard(cur.board)[i - 1] ?? ''}`" look="table" :size="narrow ? 'lg' : 'xl'" :card="showBoard(cur.board)[i - 1] ?? ''" :class="showBoard(cur.board)[i - 1] ? 'p-deal' : ''" :style="{ animationDelay: `${dealDelay(i - 1)}ms` }" />
                 </div>
-                <div class="mt-2.5 flex justify-center"><span class="pot tabular-nums">Pot {{ fmt(cur.pot) }}</span></div>
+                <div class="mt-2.5 flex justify-center"><span :key="cur.pot" class="pot tabular-nums p-tick">Pot {{ fmt(cur.pot) }}</span></div>
                 <div class="chips-row mt-1.5">
                   <span class="chips" :class="streetIn(hero) > 0 ? '' : 'invisible'" :title="`You have put in ${fmt(streetIn(hero))} on this street`"><i></i>{{ fmt(streetIn(hero)) }}</span>
                 </div>
@@ -109,8 +109,8 @@
               <div class="prow prow-bottom">
                 <div class="pseat">
                   <div class="flex gap-1.5">
-                    <PlayingCard look="table" :size="narrow ? 'lg' : 'xl'" :card="hands?.[hero]?.slice(0, 2) ?? ''" />
-                    <PlayingCard look="table" :size="narrow ? 'lg' : 'xl'" :card="hands?.[hero]?.slice(2) ?? ''" />
+                    <PlayingCard :key="`a${hands?.[hero] ?? ''}`" look="table" :size="narrow ? 'lg' : 'xl'" :card="hands?.[hero]?.slice(0, 2) ?? ''" class="p-deal p-deal-up" />
+                    <PlayingCard :key="`b${hands?.[hero] ?? ''}`" look="table" :size="narrow ? 'lg' : 'xl'" :card="hands?.[hero]?.slice(2) ?? ''" class="p-deal p-deal-up" style="animation-delay: 70ms" />
                   </div>
                   <div class="plate" :class="deciding ? 'plate-on seat-on' : ''"><b>{{ names[hero] }}<span v-if="!names[hero].startsWith('You')" class="font-normal text-muted"> you</span></b><span class="tabular-nums">{{ fmt(Math.max(0, cur.stacks[hero] - cur.bets[hero])) }} behind</span></div>
                 </div>
@@ -133,8 +133,8 @@
               <span class="text-sm font-bold">Your play</span>
               <span v-if="roll" class="text-sm tabular-nums rounded-md border border-rule px-2 py-0.5" data-roll>Roll: <b>{{ rolled }}</b></span>
             </div>
-            <div class="flex flex-wrap justify-center gap-2.5">
-              <button v-for="(a, i) in cur.price.actions" :key="i" class="act" :style="{ '--act': colors[i] }" :disabled="busy" :data-act="i" @click="choose(i)">
+            <div :key="cur.history.join('.')" class="flex flex-wrap justify-center gap-2.5 p-acts">
+              <button v-for="(a, i) in cur.price.actions" :key="i" class="act" :style="{ '--act': colors[i], animationDelay: `${i * 45}ms` }" :disabled="busy" :data-act="i" @click="choose(i)">
                 <span class="key">{{ i + 1 }}</span>
                 <span class="font-bold text-base leading-tight">{{ curNames[i] }}</span>
                 <span class="text-xs text-muted leading-tight min-h-[1rem]">{{ actNote(cur.price, i) }}</span>
@@ -143,7 +143,7 @@
           </div>
 
           <!-- the answer to the decision just made -->
-          <div v-if="shown" class="answer" :class="`g-${shown.g.grade}`" role="status" data-answer>
+          <div v-if="shown" :key="`${shown.history.join('.')}:${shown.chosen}`" class="answer p-rise" :class="`g-${shown.g.grade}`" role="status" data-answer>
             <div class="flex items-center gap-2 flex-wrap">
               <span class="badge badge-lg" :class="`b-${shown.g.grade}`">{{ GRADE_WORD[shown.g.grade] }}</span>
               <span class="font-bold text-base">{{ shown.timedOut ? "Out of time: " : "" }}{{ shown.names[shown.chosen] }}</span>
@@ -160,7 +160,7 @@
               <tbody>
                 <tr v-for="(a, i) in shown.price.actions" :key="i" :class="i === shown.chosen ? 'font-bold' : ''">
                   <td class="pr-2 whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-sm mr-1.5 align-middle" :style="{ background: shownColors[i] }"></span>{{ shown.names[i] }}<span v-if="i === shown.chosen" class="text-xs font-normal text-muted"> (yours)</span></td>
-                  <td class="w-1/2"><div class="flex items-center gap-2"><div class="flex-1 h-2.5 rounded bg-rule overflow-hidden"><div class="h-full" :style="{ width: `${shown.price.freqs[i] * 100}%`, background: shownColors[i] }"></div></div><span class="w-10 text-right">{{ Math.round(shown.price.freqs[i] * 100) }}%</span></div></td>
+                  <td class="w-1/2"><div class="flex items-center gap-2"><div class="flex-1 h-2.5 rounded bg-rule overflow-hidden"><div class="h-full p-grow" :style="{ width: `${shown.price.freqs[i] * 100}%`, background: shownColors[i], animationDelay: `${100 + i * 50}ms` }"></div></div><span class="w-10 text-right">{{ Math.round(shown.price.freqs[i] * 100) }}%</span></div></td>
                   <td class="text-right whitespace-nowrap">{{ i === shown.price.best ? "best" : cost(shown.price.evs[shown.price.best] - shown.price.evs[i]) }}</td>
                 </tr>
               </tbody>
@@ -358,6 +358,8 @@ const cur = ref<PStep | null>(null);
 // the result page calls one seat "You"; when another seat is being played here, that seat goes by its plain name
 const nm = computed(() => props.names.map((n, i) => (i === hero.value ? n : n.replace(/^You \((.*)\)$/, "$1"))));
 const others = computed(() => props.names.map((_n, i) => i).filter((i) => i !== hero.value));
+/** the flop is dealt one card after the other; the turn and the river arrive at once */
+const dealDelay = (i: number) => (i < 3 ? i * 60 : 0);
 const seed = ref(0);
 const busy = ref(false);
 const waiting = ref("");
@@ -644,7 +646,20 @@ onBeforeUnmount(() => { window.removeEventListener("keydown", onKey); stopClock(
 .chips { @apply inline-flex items-center gap-1.5 rounded-full pl-1 pr-2.5 py-0.5 text-sm font-bold text-white tabular-nums; background: rgba(0, 0, 0, 0.38); }
 .chips i { @apply inline-block w-4 h-4 rounded-full; background: #e8c66e; border: 3px solid #a67c1f; }
 .story { @apply mt-1.5 text-center text-base text-muted leading-snug min-h-[3rem]; }
-.story-now { @apply text-lg font-bold text-ink; }
+.story-now { @apply text-lg font-bold text-ink; animation: p-rise 0.22s ease-out both; }
+/* motion, kept short: cards are dealt, the plays and the answer settle in, the bars fill, the pot ticks when it changes */
+@keyframes p-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes p-deal { from { opacity: 0; transform: translateY(-16px) rotate(-4deg); } to { opacity: 1; transform: none; } }
+@keyframes p-deal-up { from { opacity: 0; transform: translateY(16px) rotate(3deg); } to { opacity: 1; transform: none; } }
+@keyframes p-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes p-tick { 0% { transform: scale(1); } 40% { transform: scale(1.08); } 100% { transform: scale(1); } }
+.p-deal { animation: p-deal 0.24s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.p-deal-up { animation-name: p-deal-up; }
+.p-rise { animation: p-rise 0.24s ease-out both; }
+.p-grow { transform-origin: left; animation: p-grow 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.p-tick { display: inline-block; animation: p-tick 0.26s ease-out both; }
+.p-acts > * { animation: p-rise 0.2s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .p-deal, .p-rise, .p-grow, .p-tick, .p-acts > *, .story-now { animation: none; } }
 .dock { @apply border-t border-rule px-3 py-3 overflow-y-auto; background: rgb(var(--paper) / 0.5); }
 .act { @apply relative flex flex-col items-center justify-center min-w-[9.5rem] min-h-[4.25rem] rounded-xl border-2 bg-surface px-5 py-2 disabled:opacity-50 transition-transform; border-color: var(--act); box-shadow: inset 0 -4px 0 var(--act); }
 .act:hover:not(:disabled) { transform: translateY(-2px); box-shadow: inset 0 -4px 0 var(--act); }
