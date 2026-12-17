@@ -144,14 +144,14 @@ pub fn library_packs() -> Vec<Pack> { crate::study_core::library_packs() }
 #[tauri::command]
 pub fn library_pack_add(path: String) -> Result<Vec<Pack>, String> { crate::study_core::library_pack_add(&path) }
 #[tauri::command]
-pub fn library_pack_offers() -> Vec<PackOffer> { crate::study_core::library_pack_offers() }
+pub fn library_pack_offers() -> Vec<crate::packs_fetch::PackOffer> { crate::packs_fetch::library_pack_offers() }
 /// Fetches one of the offered packs from the project's pages. The only command that goes online.
 #[tauri::command(async)]
-pub fn library_pack_fetch(file: String) -> Result<Vec<Pack>, String> { crate::study_core::library_pack_fetch(&file) }
+pub fn library_pack_fetch(file: String) -> Result<Vec<Pack>, String> { crate::packs_fetch::library_pack_fetch(&file) }
 #[tauri::command]
-pub fn library_pack_fetch_progress() -> [f64; 2] { crate::study_core::library_pack_fetch_progress() }
+pub fn library_pack_fetch_progress() -> [f64; 2] { crate::packs_fetch::library_pack_fetch_progress() }
 #[tauri::command]
-pub fn library_pack_fetch_cancel() { crate::study_core::library_pack_fetch_cancel() }
+pub fn library_pack_fetch_cancel() { crate::packs_fetch::library_pack_fetch_cancel() }
 #[tauri::command]
 pub fn library_pack_remove(id: String) -> Result<Vec<Pack>, String> { crate::study_core::library_pack_remove(&id) }
 #[tauri::command]

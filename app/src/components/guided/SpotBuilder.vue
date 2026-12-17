@@ -2,6 +2,12 @@
   <div class="h-full overflow-hidden bg-paper text-ink font-body">
     <div class="max-w-[1560px] h-full mx-auto px-6 pt-4 pb-3 flex flex-col">
       <div class="shrink-0">
+        <!-- first run: a ready-made solve to look at before setting anything up -->
+        <div v-if="welcome.card" class="mb-2 border border-rule bg-surface px-3 py-2 text-sm flex items-center gap-3 flex-wrap" style="border-left: 3px solid rgb(var(--gold))" data-welcome>
+          <span class="min-w-0 flex-1"><b>New to Lockpick?</b> Open a ready-made solve and take a three-step look around: what a result shows, how to practise against it, and how to compare two. It takes a minute and nothing has to be set up.<span v-if="welcome.error" class="block font-bold text-danger" role="alert">{{ welcome.error }}</span></span>
+          <button class="btn-quiet !py-1 shrink-0 font-bold" :disabled="welcome.busy" data-welcome-open @click="openSample">{{ welcome.busy ? "Opening…" : "Open the sample" }}</button>
+          <button class="underline shrink-0" data-welcome-skip @click="dismissWelcome">Not now</button>
+        </div>
         <!-- the spot on this page and the spot being solved can differ: say which is which, one click between them -->
         <div v-if="elsewhere && !leaksRunning && !queueRunning" class="mb-2 rounded-lg border border-mine bg-mine-light px-3 py-1.5 text-sm flex items-center gap-3" role="status" data-elsewhere>
           <span><b>A different spot is being solved.</b> This page has been changed since the solve started; the solve goes on with the spot as it was.</span>
@@ -715,6 +721,7 @@
 </template>
 
 <script setup lang="ts">
+import { welcome, openSample, dismissWelcome } from "../../guided/welcome";
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import RangeSlider from "./RangeSlider.vue";
 import PreflopHU from "./PreflopHU.vue";

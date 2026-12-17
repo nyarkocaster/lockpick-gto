@@ -28,6 +28,7 @@
     <!-- never shown: do the estimates and the flop report's quick solves, away from the open results -->
     <div v-show="false"><GuidedStudy ref="scratch" :slot="0" :active="false" /><ThreeWayRiver ref="scratch3" :slot="0" :active="false" /></div>
 
+    <Tour :on-result="store.navView === 'guided'" />
     <div v-show="store.navView === 'library'" style="height: calc(100% - 2.5rem)">
       <Library :active="store.navView === 'library'" :open2="open2" :open3="run3" :open3saved="open3saved" @done="showResult" />
     </div>
@@ -47,6 +48,8 @@
 </template>
 
 <script setup lang="ts">
+import Tour from "./guided/Tour.vue";
+import { setSampleOpener } from "../guided/welcome";
 import { computed, nextTick, ref, watch } from "vue";
 import { useStore } from "../store";
 
@@ -179,6 +182,8 @@ const quickFlop = async (p: Solve2, flop: number[]) => { if (!scratch.value) thr
 const open2 = (e: LibraryEntry) => inNewTab("two", e.name, e.name, (pane) => pane.openSaved(e));
 const open3saved = (e: LibraryEntry) => inNewTab("three", e.name, e.name, (pane) => pane.openSaved(e));
 const showResult = (_kind: "guided" | "threeway") => { store.lastResult = "guided"; store.navView = "guided"; };
+// the first-run sample: opened like any library entry, then the result page is shown
+setSampleOpener(open2, () => showResult("guided"));
 
 const store = useStore();
 // the three-player screen asked for the two-player results' memory: they are gone, so close their tabs

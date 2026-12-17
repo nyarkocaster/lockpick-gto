@@ -11,6 +11,7 @@
         <div class="mt-5 text-xs text-muted leading-relaxed">
           <p>Lockpick GTO v{{ VERSION }}</p>
           <p class="mt-1"><button class="link font-bold" data-report-about @click="reportOpen = true">Report a problem</button></p>
+          <p class="mt-1"><button class="link font-bold" :disabled="welcome.busy" data-sample-about @click="openSample">Open the sample solve</button><span v-if="welcome.error" class="block text-xs font-bold text-danger">{{ welcome.error }}</span></p>
           <p class="mt-1"><a target="_blank" class="link" :href="DISCORD" data-discord>Questions and requests: the Lockpick Discord</a></p>
           <p>Free and open source under the AGPL-3.0-or-later licence.</p>
           <p class="mt-1"><a target="_blank" class="link" href="https://github.com/nyarkocaster/lockpick-gto">github.com/nyarkocaster/lockpick-gto</a></p>
@@ -176,6 +177,7 @@
 </template>
 
 <script setup lang="ts">
+import { welcome, openSample } from "../guided/welcome";
 import HandGuide from "./guided/HandGuide.vue";
 import { DISCORD, VERSION, reportOpen } from "../guided/report";
 import { ref } from "vue";

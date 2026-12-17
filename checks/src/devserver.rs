@@ -1,6 +1,9 @@
 #[path = "../../app/src-tauri/src/study_core.rs"]
 mod study_core;
 use study_core::*;
+#[path = "../../app/src-tauri/src/packs_fetch.rs"]
+mod packs_fetch;
+use packs_fetch::*;
 use std::sync::{Arc, Mutex};
 use std::sync::atomic::Ordering;
 use serde_json::{json, Value};

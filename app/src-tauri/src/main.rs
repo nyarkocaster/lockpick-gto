@@ -6,6 +6,7 @@
 mod study;
 mod mw;
 mod study_core;
+mod packs_fetch;
 use crate::study::*;
 use crate::mw::*;
 use crate::study_core::{Slots, StudyProgress};
