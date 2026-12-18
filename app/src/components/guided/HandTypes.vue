@@ -4,7 +4,7 @@
     <template v-else>
       <div class="rowhead"><span>Type of hand</span><span class="text-right">Share</span><span>What it does</span></div>
       <div v-for="r in made" :key="r.name" class="row" :class="rowClass(r.name)" :title="tip(r)" role="button" tabindex="0" :aria-pressed="state(r.name) !== ''" @click="pick(r.name, $event)" @keydown.enter="pick(r.name, $event)">
-        <span class="font-bold truncate" :class="state(r.name) === 'hide' ? 'line-through text-muted' : ''">{{ r.name }}</span>
+        <span class="font-bold leading-tight" :class="state(r.name) === 'hide' ? 'line-through text-muted' : ''">{{ r.name }}</span>
         <span class="text-right tabular-nums">{{ share(r.share) }}</span>
         <span>
           <span class="flex h-3.5 rounded overflow-hidden bg-paper" role="img" :aria-label="tip(r)">
@@ -16,7 +16,7 @@
       <template v-if="draws.length">
         <div class="rowhead mt-3"><span>Draws</span><span class="text-right">Share</span><span>Counted in the rows above as well</span></div>
         <div v-for="r in draws" :key="r.name" class="row" :class="rowClass(r.name)" :title="tip(r)" role="button" tabindex="0" :aria-pressed="state(r.name) !== ''" @click="pick(r.name, $event)" @keydown.enter="pick(r.name, $event)">
-          <span class="font-bold truncate" :class="state(r.name) === 'hide' ? 'line-through text-muted' : ''">{{ r.name }}</span>
+          <span class="font-bold leading-tight" :class="state(r.name) === 'hide' ? 'line-through text-muted' : ''">{{ r.name }}</span>
           <span class="text-right tabular-nums">{{ share(r.share) }}</span>
           <span>
             <span class="flex h-3.5 rounded overflow-hidden bg-paper" role="img" :aria-label="tip(r)">

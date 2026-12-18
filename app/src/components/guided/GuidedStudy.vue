@@ -1489,7 +1489,7 @@ async function jumpTo(h: number[]) {
 type SideTab = "overview" | "ranges" | "hands" | "tools" | "review";
 const sideTab = ref<SideTab>("overview");
 const sideTabs = computed<{ id: SideTab; label: string }[]>(() => [
-  { id: "overview", label: "Overview" }, { id: "ranges", label: "Range details" }, { id: "hands", label: "Every hand" }, { id: "tools", label: "Simplify & notes" },
+  { id: "overview", label: "Overview" }, { id: "ranges", label: "Range details" }, { id: "hands", label: "Every hand" }, { id: "tools", label: "Simplify" },
   ...(review.value || reviewError.value ? [{ id: "review" as SideTab, label: "Hand review" }] : []),
 ]);
 watch(() => !!(review.value || reviewError.value), (on) => { sideTab.value = on ? "review" : sideTab.value === "review" ? "overview" : sideTab.value; });
@@ -1869,7 +1869,7 @@ const saveTakeaway = () => {
 .info { @apply inline-flex items-center justify-center w-4 h-4 ml-1 rounded-full border border-rule text-[10px] font-bold text-muted cursor-help align-middle; }
 .chip { @apply inline-flex items-center px-2 py-0.5 rounded-full border border-rule bg-surface font-bold hover:border-felt; }
 .tabs { @apply sticky top-0 z-10 flex gap-1 bg-paper pb-1 border-b border-rule overflow-x-auto; }
-.tabs > button { @apply shrink-0 whitespace-nowrap px-3 py-1.5 rounded-t-lg text-sm font-bold text-muted border border-transparent hover:text-ink; }
+.tabs > button { @apply shrink-0 whitespace-nowrap px-2 py-1.5 rounded-t-lg text-[13px] font-bold text-muted border border-transparent hover:text-ink; }
 .tabs > .tab-on { @apply text-ink bg-surface border-rule border-b-transparent; }
 .action-row { @apply w-full flex items-center gap-3 rounded-lg border border-rule px-3 py-1.5 hover:border-felt hover:bg-felt-light/40 transition-colors; }
 .action-row.action-row-kbd { @apply border-felt ring-2 ring-felt/40; }

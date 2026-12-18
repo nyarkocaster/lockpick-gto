@@ -17,7 +17,7 @@
           <li v-for="(w, i) in weak" :key="w.key" class="border border-rule px-3 py-2 flex flex-col" :data-weak-item="w.key">
             <div class="flex items-baseline gap-2"><span class="font-display font-extrabold text-2xl leading-none text-muted">{{ i + 1 }}</span><b class="leading-snug">{{ w.says }}</b></div>
             <div class="mt-1 text-sm tabular-nums text-muted">{{ w.times }} times in {{ w.of }} such decisions · <b class="text-ink">{{ w.bb.toFixed(1) }} bb</b> given up</div>
-            <div class="mt-auto pt-2"><button class="weak-go" data-weak-go @click="practise(w)">Practise this</button></div>
+            <div class="mt-auto pt-2"><button class="weak-go p-go" data-weak-go @click="practise(w)">Practise this</button></div>
           </li>
         </ol>
         <p v-if="told" class="mt-2 text-sm font-bold" role="status" data-weak-told>{{ told }}</p>

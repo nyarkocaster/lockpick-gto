@@ -7,7 +7,7 @@
       <b class="font-display text-lg leading-snug block" data-tour-title>{{ step.title }}</b>
       <p class="mt-1 text-sm">{{ step.text }}</p>
       <div class="mt-3 flex items-center gap-2">
-        <button class="tour-go" data-tour-next @click="next">{{ welcome.tour < STEPS.length ? "Next" : "Done" }}</button>
+        <button class="tour-go p-go" data-tour-next @click="next">{{ welcome.tour < STEPS.length ? "Next" : "Done" }}</button>
         <button class="underline text-sm text-muted" data-tour-skip @click="welcome.tour = 0">Skip</button>
       </div>
     </div>

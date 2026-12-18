@@ -12,7 +12,7 @@ async def main():
         await nav("Practice").click(); await pg.wait_for_timeout(500); await pg.locator("[data-boards-tab]").click(); await pg.wait_for_timeout(800)
         if not await pg.locator("[data-bd-none]").count(): bad.append("with no pack, the drill does not say one is needed")
         await nav("Library").click(); await pg.wait_for_timeout(600); await pg.locator('[data-tab="packs"]').click(); await pg.wait_for_timeout(600)
-        await pg.locator('[data-offer="lockpick-library-hu-15bb-no-ante"] [data-offer-get]').click(); await pg.locator("[data-offer-have]").wait_for(timeout=120000)
+        await pg.locator('[data-offer="lockpick-library-hu-15bb-no-ante"] [data-offer-get]').click(); await pg.locator("[data-offer-added]").wait_for(timeout=120000)
         await nav("Practice").click(); await pg.wait_for_timeout(1200)
         D = pg.locator("[data-boarddrill]"); await D.locator("[data-bd-question]").wait_for(timeout=20000)
         print("spots:", [flat(x) for x in await D.locator("[data-bd-pack] option").all_inner_texts()])

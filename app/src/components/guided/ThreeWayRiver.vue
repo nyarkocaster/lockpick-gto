@@ -1385,7 +1385,7 @@ const wide = computed(() => wideNow.value && !props.narrow);
 type SideTab = "overview" | "ranges" | "hands" | "tools" | "review";
 const sideTab = ref<SideTab>("overview");
 const sideTabs = computed<{ id: SideTab; label: string }[]>(() => [
-  { id: "overview", label: "Overview" }, { id: "ranges", label: "Range details" }, { id: "hands", label: "Every hand" }, { id: "tools", label: "Simplify & notes" },
+  { id: "overview", label: "Overview" }, { id: "ranges", label: "Range details" }, { id: "hands", label: "Every hand" }, { id: "tools", label: "Simplify" },
   ...(review.value || reviewError.value ? [{ id: "review" as SideTab, label: "Hand review" }] : []),
 ]);
 
@@ -1698,7 +1698,7 @@ onMounted(() => {
 .res-right-2 { display: grid; gap: 0.5rem; grid-template-columns: minmax(420px, 0.85fr) minmax(0, 1.15fr); overflow: hidden; padding-right: 0; }
 .res-right-2 > .res-col { overflow-y: auto; height: 100%; padding-right: 0.125rem; }
 .tabs { @apply sticky top-0 z-10 flex gap-1 bg-paper pb-1 border-b border-rule overflow-x-auto; }
-.tabs > button { @apply shrink-0 whitespace-nowrap px-3 py-1.5 rounded-t-lg text-sm font-bold text-muted border border-transparent hover:text-ink; }
+.tabs > button { @apply shrink-0 whitespace-nowrap px-2 py-1.5 rounded-t-lg text-[13px] font-bold text-muted border border-transparent hover:text-ink; }
 .tabs > .tab-on { @apply text-ink bg-surface border-rule border-b-transparent; }
 .seg { @apply inline-flex rounded-lg border border-ink overflow-hidden; }
 .seg button { @apply px-3 py-1.5 text-sm font-bold bg-surface; }

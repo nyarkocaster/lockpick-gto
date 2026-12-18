@@ -15,7 +15,8 @@
         </select>
       </label>
       <button v-if="narrow" class="p-btn" :aria-expanded="moreOpen" data-more @click="moreOpen = !moreOpen">{{ moreOpen ? "Hide settings" : "Settings" }}</button>
-      <div v-show="(!narrow || moreOpen) && drill === 'hands'" class="contents">
+      <!-- the settings for hands sit on a line of their own under the drills, so the bar is two tidy lines at any width -->
+      <div v-show="(!narrow || moreOpen) && drill === 'hands'" :class="narrow ? 'contents' : 'order-last basis-full flex flex-wrap items-center gap-x-4 gap-y-1'" data-hand-settings>
       <label v-if="(packSize ?? 0) > 1" class="flex items-center gap-1" title="Each new hand is dealt on another of the small library files, picked at random. A turn is solved when it is dealt. The result behind Practice changes to the spot being played.">Spots
         <select v-model="rotate" class="p-input" aria-label="Which spots to practice" :disabled="midHand">
           <option :value="false">this spot only</option>
@@ -29,8 +30,8 @@
         </select>
       </label>
       <!-- no locked solve here yet: an opponent type solves the spot again against that player's habits, in a new tab -->
-      <label v-else-if="opponents?.length" class="flex items-center gap-1" title="Balanced play: the other player plays as the solve does. An opponent type solves this spot again with that player's habits fixed, in a new tab, and opens Practice there: the other player then plays with those habits, and each play is graded against the best counter to them.">Against
-        <select v-model="againstPick" class="p-input max-w-[16rem]" aria-label="Which kind of opponent to practise against" :disabled="midHand || !!againstBusy" data-against @change="askAgainst">
+      <label v-else-if="opponents?.length && drill === 'hands'" class="flex items-center gap-1" title="Balanced play: the other player plays as the solve does. An opponent type solves this spot again with that player's habits fixed, in a new tab, and opens Practice there: the other player then plays with those habits, and each play is graded against the best counter to them.">Against
+        <select v-model="againstPick" class="p-input max-w-[11rem]" aria-label="Which kind of opponent to practise against" :disabled="midHand || !!againstBusy" data-against @change="askAgainst">
           <option value="">balanced play</option>
           <option v-for="o in opponents" :key="o.id" :value="o.id" :title="o.help">{{ o.label.toLowerCase().replace(/^(a|e|i|o|u)/, "an $1").replace(/^(?!an )/, "a ") }}</option>
         </select>
@@ -58,9 +59,9 @@
       <label class="flex items-center gap-1" title="Shows a number from 1 to 100 at each decision, for choosing between plays the way a mixed strategy asks: say, bet when it is 30 or under."><input v-model="roll" type="checkbox" class="accent-felt" /> Roll</label>
       <label class="flex items-center gap-1">Stop
         <select v-model="stopOn" class="p-input" aria-label="When to stop and show the answer">
-          <option value="wrong">only when a play costs something</option>
-          <option value="always">after every decision</option>
-          <option value="end">at the end of the hand</option>
+          <option value="wrong">when a play costs</option>
+          <option value="always">every decision</option>
+          <option value="end">end of the hand</option>
         </select>
       </label>
       <label class="flex items-center gap-1">Clock
@@ -72,7 +73,7 @@
         </select>
       </label>
       </div>
-      <span class="text-xs text-muted" :title="`The solve behind every grade is accurate to within ${accNow.toFixed(2)}% of the starting pot, which is ${cost(noise)}. A play that gives up less than that is never called a mistake, because the solve cannot tell the two apart.`">graded to within {{ cost(noise) }}</span>
+      <span class="text-xs text-muted whitespace-nowrap" :title="`The solve behind every grade is accurate to within ${accNow.toFixed(2)}% of the starting pot, which is ${cost(noise)}. A play that gives up less than that is never called a mistake, because the solve cannot tell the two apart.`">graded to within {{ cost(noise) }}</span>
       <span class="ml-auto flex gap-2">
         <button v-if="canBeside" class="p-btn" :aria-pressed="beside" title="Shows the result next to the table, at the decision being played, so the whole range can be read while practising" data-beside @click="$emit('beside')">{{ beside ? "Hide the result" : "Show the result beside" }}</button>
         <button class="p-btn" @click="$emit('close')">Back to the result</button>
@@ -84,7 +85,7 @@
     <div v-else class="flex-1 min-h-0 grid gap-2" :class="narrow ? 'grid-cols-1 grid-rows-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_21rem]'">
       <!-- the table, with the decision docked under it so nothing has to be scrolled to -->
       <section class="min-h-0 min-w-0 rounded-xl border border-rule bg-surface flex flex-col overflow-hidden">
-        <div class="stage flex-1 min-h-0 overflow-y-auto">
+        <div ref="stageEl" class="stage flex-1 min-h-0 overflow-y-auto">
           <div v-if="error" class="m-3 rounded-lg border border-danger px-3 py-2 text-sm" role="alert">{{ error }} <button class="underline font-bold" @click="deal">Deal another hand</button></div>
           <div v-if="cur" class="min-h-full flex flex-col items-center justify-center gap-1 px-3 py-3">
             <div class="text-center leading-tight">
@@ -92,13 +93,13 @@
               <div v-else-if="story" class="text-sm font-bold">{{ story }}</div>
               <div v-if="again" class="text-sm font-bold text-accent" data-again>Back again: this hand cost something earlier</div>
             </div>
-            <div class="ptable" :class="narrow ? 'ptable-narrow' : ''">
+            <div class="ptable" :class="[narrow ? 'ptable-narrow' : '', low ? 'ptable-low' : '']">
               <!-- the other players, on the far rail -->
               <div class="prow prow-top">
                 <div v-for="p in others" :key="p" class="pseat" :class="cur.folded[p] ? 'opacity-50' : ''">
                   <div class="flex gap-1">
-                    <PlayingCard look="table" :size="narrow ? 'md' : 'lg'" :back="!shownCards(p)" :card="shownCards(p).slice(0, 2)" />
-                    <PlayingCard look="table" :size="narrow ? 'md' : 'lg'" :back="!shownCards(p)" :card="shownCards(p).slice(2)" />
+                    <PlayingCard look="table" :size="narrow || low ? 'md' : 'lg'" :back="!shownCards(p)" :card="shownCards(p).slice(0, 2)" />
+                    <PlayingCard look="table" :size="narrow || low ? 'md' : 'lg'" :back="!shownCards(p)" :card="shownCards(p).slice(2)" />
                   </div>
                   <div class="plate"><b>{{ nm[p] }}</b><span v-if="cur.folded[p]" class="text-muted">folded</span><span v-else class="tabular-nums">{{ fmt(Math.max(0, cur.stacks[p] - cur.bets[p])) }} behind</span></div>
                 </div>
@@ -108,7 +109,7 @@
                   <span v-for="p in others" :key="p" class="chips" :class="streetIn(p) > 0 ? '' : 'invisible'" :title="`${nm[p]} has put in ${fmt(streetIn(p))} on this street`"><i></i>{{ fmt(streetIn(p)) }}</span>
                 </div>
                 <div class="flex gap-1.5 justify-center">
-                  <PlayingCard v-for="i in 5" :key="`${i}${showBoard(cur.board)[i - 1] ?? ''}`" look="table" :size="narrow ? 'lg' : 'xl'" :card="showBoard(cur.board)[i - 1] ?? ''" :class="showBoard(cur.board)[i - 1] ? 'p-deal' : ''" :style="{ animationDelay: `${dealDelay(i - 1)}ms` }" />
+                  <PlayingCard v-for="i in 5" :key="`${i}${showBoard(cur.board)[i - 1] ?? ''}`" look="table" :size="narrow || low ? 'lg' : 'xl'" :card="showBoard(cur.board)[i - 1] ?? ''" :class="showBoard(cur.board)[i - 1] ? 'p-deal' : ''" :style="{ animationDelay: `${dealDelay(i - 1)}ms` }" />
                 </div>
                 <div class="mt-2.5 flex justify-center"><span :key="cur.pot" class="pot tabular-nums p-tick">Pot {{ fmt(cur.pot) }}</span></div>
                 <div class="chips-row mt-1.5">
@@ -119,16 +120,16 @@
               <div class="prow prow-bottom">
                 <div class="pseat">
                   <div class="flex gap-1.5">
-                    <PlayingCard :key="`a${hands?.[hero] ?? ''}`" look="table" :size="narrow ? 'lg' : 'xl'" :card="hands?.[hero]?.slice(0, 2) ?? ''" class="p-deal p-deal-up" />
-                    <PlayingCard :key="`b${hands?.[hero] ?? ''}`" look="table" :size="narrow ? 'lg' : 'xl'" :card="hands?.[hero]?.slice(2) ?? ''" class="p-deal p-deal-up" style="animation-delay: 70ms" />
+                    <PlayingCard :key="`a${hands?.[hero] ?? ''}`" look="table" :size="narrow || low ? 'lg' : 'xl'" :card="hands?.[hero]?.slice(0, 2) ?? ''" class="p-deal p-deal-up" />
+                    <PlayingCard :key="`b${hands?.[hero] ?? ''}`" look="table" :size="narrow || low ? 'lg' : 'xl'" :card="hands?.[hero]?.slice(2) ?? ''" class="p-deal p-deal-up" style="animation-delay: 70ms" />
                   </div>
                   <div class="plate" :class="deciding ? 'plate-on seat-on' : ''"><b>{{ names[hero] }}<span v-if="!names[hero].startsWith('You')" class="font-normal text-muted"> you</span></b><span class="tabular-nums">{{ fmt(Math.max(0, cur.stacks[hero] - cur.bets[hero])) }} behind</span></div>
                 </div>
               </div>
             </div>
             <!-- what has happened in the hand, newest last, large enough to read at a glance -->
-            <ol class="story" aria-live="polite" data-story>
-              <li v-for="(l, i) in log.slice(narrow ? -3 : -5)" :key="log.length - i + l" :class="i === Math.min(log.length, narrow ? 3 : 5) - 1 ? 'story-now' : ''">{{ l }}</li>
+            <ol class="story" :class="storyLines < 3 ? '!min-h-0' : ''" aria-live="polite" data-story>
+              <li v-for="(l, i) in log.slice(-storyLines)" :key="log.length - i + l" :class="i === Math.min(log.length, storyLines) - 1 ? 'story-now' : ''">{{ l }}</li>
             </ol>
           </div>
           <div v-else-if="!error" class="min-h-full flex items-center justify-center text-sm text-muted" role="status">{{ waiting || "Dealing…" }}</div>
@@ -254,7 +255,7 @@
               </li>
             </ul>
           </template>
-          <p v-if="!store.proMode" class="mt-3 text-xs text-muted">Keys: 1 to 9 pick a play, Enter carries on, Esc goes back to the result. {{ names.length > 2 ? "The other players play" : "The other player plays" }} exactly as the {{ foe === "locked" ? "solve with the locks" : "solve" }} does with the {{ names.length > 2 ? "hands they hold" : "hand it holds" }}.</p>
+          <p v-if="!store.proMode && !low" class="mt-3 text-xs text-muted">Keys: 1 to 9 pick a play, Enter carries on, Esc goes back to the result. {{ names.length > 2 ? "The other players play" : "The other player plays" }} exactly as the {{ foe === "locked" ? "solve with the locks" : "solve" }} does with the {{ names.length > 2 ? "hands they hold" : "hand it holds" }}.</p>
           <button v-if="tally.decisions" class="mt-2 underline text-xs" @click="reset">Start the count again</button>
         </div>
       </aside>
@@ -377,6 +378,13 @@ const cur = ref<PStep | null>(null);
 // the result page calls one seat "You"; when another seat is being played here, that seat goes by its plain name
 const nm = computed(() => props.names.map((n, i) => (i === hero.value ? n : n.replace(/^You \((.*)\)$/, "$1"))));
 const others = computed(() => props.names.map((_n, i) => i).filter((i) => i !== hero.value));
+// How much height the table has. The story under it shows as many of the hand's last lines as fit, the newest
+// always among them; with little height the table is drawn flatter.
+const stageEl = ref<HTMLElement | null>(null); const stageH = ref(900);
+const low = computed(() => stageH.value < 600);
+const storyLines = computed(() => (props.narrow ? 3 : stageH.value < 470 ? 1 : stageH.value < 540 ? 2 : stageH.value < 660 ? 3 : 5));
+let stageWatch: ResizeObserver | null = null;
+watch(stageEl, (el) => { stageWatch?.disconnect(); if (el && typeof ResizeObserver !== "undefined") { stageWatch = new ResizeObserver(() => (stageH.value = el.clientHeight)); stageWatch.observe(el); stageH.value = el.clientHeight; } }, { immediate: true });
 /** the flop is dealt one card after the other; the turn and the river arrive at once */
 const dealDelay = (i: number) => (i < 3 ? i * 60 : 0);
 const seed = ref(0);
@@ -681,6 +689,11 @@ onBeforeUnmount(() => { window.removeEventListener("keydown", onKey); stopClock(
 .plate-on { @apply border-felt; box-shadow: 0 0 0 2px rgb(var(--felt)); }
 .felt { @apply w-full rounded-[999px] px-6 pt-10 pb-12; border: 10px solid; }
 .ptable-narrow .felt { @apply px-4 pt-8 pb-10; border-width: 8px; }
+/* little height (a small laptop screen, or the answer taking its share): a flatter table and smaller cards, so the
+   newest line of the hand is never pushed out of sight */
+.ptable-low .felt { @apply pt-7 pb-8; border-width: 8px; }
+.ptable-low .prow-top { margin-bottom: -1.2rem; }
+.ptable-low .prow-bottom { margin-top: -1.6rem; }
 .pot { @apply rounded-full px-4 py-1 text-white font-bold text-base; background: rgba(0, 0, 0, 0.38); border: 1px solid rgba(255, 255, 255, 0.14); }
 .chips-row { @apply flex justify-center gap-10 min-h-[1.5rem] mb-1.5; }
 .chips { @apply inline-flex items-center gap-1.5 rounded-full pl-1 pr-2.5 py-0.5 text-sm font-bold text-white tabular-nums; background: rgba(0, 0, 0, 0.38); }

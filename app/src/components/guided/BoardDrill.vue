@@ -94,6 +94,8 @@ const cardsOf = (flop: string) => flop.match(/.{2}/g) ?? [];
 /** "bet0.33" as the sweep wrote it: a bet of a third of the pot */
 const playName = (a: string) => { const m = /^bet([\d.]+)/.exec(a); return m ? `Bet ${Math.round(Number(m[1]) * 100)}% of the pot` : /^check/.test(a) ? "Check" : /^all/i.test(a) ? "All-in" : a; };
 const BANDS: [string, string, number, number][] = [["b0", "Under 25%", 0, 0.25], ["b1", "25 to 50%", 0.25, 0.5], ["b2", "50 to 75%", 0.5, 0.75], ["b3", "Over 75%", 0.75, 1.01]];
+/** a spot where the second size is a real choice: across its flops the less used size takes at least 15% of the bets */
+const twoSizes = (flops: api.PackFlop[]) => { let small = 0, all = 0; for (const o of flops) { const b = (o.second_plays ?? []).filter((x) => /^bet|^all/i.test(x[0])).map((x) => x[1]).sort((x, y) => y - x); all += b.reduce((t, x) => t + x, 0); small += b.slice(1).reduce((t, x) => t + x, 0); } return all > 0 && small / all >= 0.15; };
 const mean = (xs: number[]) => (xs.length ? xs.reduce((t, x) => t + x, 0) / xs.length : 0);
 const last: string[] = [];
 
@@ -103,7 +105,7 @@ function make(p: api.Pack, f: api.PackFlop): Question {
   const like = flops.filter((o) => o !== f && o.height === f.height); const likeWord = f.height ? `${f.height} flops` : "flops like it";
   const bets = (f.second_plays ?? []).filter((x) => /^bet|^all/i.test(x[0])).sort((x, y) => y[1] - x[1]);
   // which questions this flop can carry: the size only where there is a real choice of size, the first player's bet only where this spot has one
-  const kinds = ["freq", "edge"]; if (f.second_bets >= 0.4 && bets.length >= 2) kinds.push("size"); if (mean(flops.map((o) => o.first_bets)) >= 0.1) kinds.push("lead");
+  const kinds = ["freq", "edge"]; if (f.second_bets >= 0.4 && bets.length >= 2 && twoSizes(flops)) kinds.push("size"); if (mean(flops.map((o) => o.first_bets)) >= 0.1) kinds.push("lead");
   const fresh = kinds.filter((k) => k !== last[last.length - 1]); const kind = fresh[Math.floor(Math.random() * fresh.length)]; last.push(kind); if (last.length > 2) last.shift();
   const spreadOf = (get: (o: api.PackFlop) => number) => flops.map((o) => ({ v: get(o), me: o === f, flop: o.flop })).sort((x, y) => x.v - y.v);
   const med = (s: { v: number }[]) => s[Math.floor(s.length / 2)]?.v ?? 0;
@@ -120,7 +122,7 @@ function make(p: api.Pack, f: api.PackFlop): Question {
     const get = (o: api.PackFlop) => { const b = (o.second_plays ?? []).filter((x) => /^bet|^all/i.test(x[0])); const t = b.reduce((s, x) => s + x[1], 0); const big = [...b].sort((x, y) => y[0].localeCompare(x[0], undefined, { numeric: true }))[0]; return t > 0 && big ? big[1] / t : 0; };
     const spread = spreadOf(get);
     return { pack: p, flop: f, cards: cardsOf(f.flop), texture, asks: `${first} checks and ${second} bets ${pc(f.second_bets)} of the time. With which size, mostly?`, note: "“Mostly” is more than 60% of the bets.", options: opts, answer: even ? "even" : top[0],
-      says: even ? `No one size: ${bets.map((x) => `${playName(x[0]).replace(/^Bet /, "")} for ${pc(x[1] / total)} of the bets`).join(", ")}.` : `${playName(top[0]).replace(/^Bet /, "")}, for ${pc(top[1] / total)} of the bets.`, plays: f.second_plays ?? [], measure: "Share of the bets that use the biggest size", value: get(f), median: med(spread), spread,
+      says: even ? `No one size: ${bets.map((x) => `${playName(x[0]).replace(/^Bet /, "")} for ${pc(x[1] / total)} of the bets`).join(", ")}.` : `${playName(top[0]).replace(/^Bet /, "")}, for ${pc(top[1] / total)} of the bets.`, plays: f.second_plays ?? [], measure: "Share of bets at the biggest size", value: get(f), median: med(spread), spread,
       compare: `Across this spot's ${flops.length} flops the biggest size takes ${pc(mean(flops.map(get)))} of the bets on average${like.length >= 3 ? `, and ${pc(mean(like.map(get)))} on its other ${likeWord}` : ""}.` };
   }
   const a = p.players[0] ?? first, b = p.players[1] ?? second; const ea = f.equity[0], eb = f.equity[1]; const close = Math.abs(ea - eb) <= 0.03;

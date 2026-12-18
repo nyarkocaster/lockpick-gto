@@ -9,7 +9,7 @@
         <div class="rd-ask rd-in">
         <p class="text-sm text-muted" data-rd-line>{{ q.line }}</p>
         <div class="mt-2 flex items-center gap-4 flex-wrap">
-          <div class="flex gap-1.5 rd-deal"><PlayingCard v-for="i in 5" :key="i" look="table" :size="roomy ? 'xl' : 'lg'" :card="showBoard(q.node.board)[i - 1] ?? ''" /></div>
+          <div class="flex gap-1.5 rd-deal"><PlayingCard v-for="i in 5" :key="i" look="table" :size="roomy && tall ? 'xl' : tall || mode !== 'bluff' ? 'lg' : 'md'" :card="showBoard(q.node.board)[i - 1] ?? ''" /></div>
           <div class="text-base"><div><b>{{ names[q.node.player] }}</b> to act</div><div class="tabular-nums text-muted" data-rd-pot>Pot {{ fmt(q.potNow) }}{{ q.toCall > 0 ? ` · ${fmt(q.toCall)} to call` : "" }}</div></div>
         </div>
 
@@ -36,9 +36,9 @@
         <template v-if="mode === 'bluff' && q.bluff">
           <h2 class="mt-5 font-display font-extrabold text-2xl leading-snug" data-rd-question>{{ q.bluff.pairs ? "Each of these hands is weak here: no pair, or a small pair." : "None of these hands has a pair." }} Which does the solve {{ q.bluff.verb }} here as a bluff, more often than not?</h2>
           <p class="text-sm text-muted">Tick every hand you think it {{ q.bluff.verb }}s at least half the time, then check. The whole range {{ q.bluff.verb }}s {{ pc(q.bluff.rangeAgg) }} of the time here.</p>
-          <div class="mt-3 flex flex-wrap gap-3 rd-deal">
+          <div class="mt-3 flex flex-wrap rd-deal" :class="tall ? 'gap-3' : 'gap-2'">
             <button v-for="(h, i) in q.bluff.hands" :key="h.hand" class="rd-hand" :class="[ticked.has(h.hand) ? 'rd-ticked' : '', answered ? (ticked.has(h.hand) === h.bets ? 'rd-right rd-stamp' : 'rd-wrong rd-shake') : '']" :style="{ animationDelay: answered ? `${i * 70}ms` : '' }" :disabled="answered" :aria-pressed="ticked.has(h.hand)" :data-rd-hand="h.hand" @click="tick(h.hand)">
-              <span class="flex gap-1"><PlayingCard look="table" :size="roomy ? 'lg' : 'md'" :card="h.hand.slice(0, 2)" /><PlayingCard look="table" :size="roomy ? 'lg' : 'md'" :card="h.hand.slice(2)" /></span>
+              <span class="flex gap-1"><PlayingCard look="table" :size="roomy && tall ? 'lg' : 'md'" :card="h.hand.slice(0, 2)" /><PlayingCard look="table" :size="roomy && tall ? 'lg' : 'md'" :card="h.hand.slice(2)" /></span>
               <span class="mt-1 text-xs"><span class="key">{{ i + 1 }}</span> {{ ticked.has(h.hand) ? (q.bluff.verb === "bet" ? "Bets" : "Raises") : "Does not" }}</span>
               <span v-if="answered" class="mt-0.5 text-xs tabular-nums" :data-rd-freq="h.hand"><b>{{ pc(h.agg) }}</b> · {{ h.what }}</span>
             </button>
@@ -132,6 +132,8 @@ const answered = ref(false); const right = ref(false); const picked = ref(""); c
 const asked = ref(0); const got = ref(0);
 /** room for the large cards and the wide session panel */
 const roomy = ref(typeof window === "undefined" || window.innerWidth >= 1360);
+/** height for the large cards: on a short screen the five hands and their answer have to fit without scrolling */
+const tall = ref(typeof window === "undefined" || window.innerHeight >= 860);
 /** this session: the last answers, the run of right ones, and the count by street */
 const recent = ref<boolean[]>([]); const streak = ref(0); const bestRun = ref(0); const byStreet = ref<Record<string, [number, number]>>({}); const qid = ref(0);
 function count(ok: boolean) {
@@ -351,7 +353,7 @@ function onKey(ev: KeyboardEvent) {
   else if (props.mode === "bluff" && q.value.bluff?.hands[n - 1]) tick(q.value.bluff.hands[n - 1].hand);
   else if (props.mode === "price" && q.value.price) { const o = q.value.price.parts[stage.value]?.options[n - 1]; if (o !== undefined) answerPrice(o); }
 }
-const onSize = () => { roomy.value = window.innerWidth >= 1360; };
+const onSize = () => { roomy.value = window.innerWidth >= 1360; tall.value = window.innerHeight >= 860; };
 onMounted(() => { window.addEventListener("keydown", onKey); window.addEventListener("resize", onSize); void next(); });
 onBeforeUnmount(() => { window.removeEventListener("keydown", onKey); window.removeEventListener("resize", onSize); });
 watch(() => [props.mode, props.hero, props.which], () => { asked.value = 0; got.value = 0; recent.value = []; streak.value = 0; bestRun.value = 0; byStreet.value = {}; void next(); });

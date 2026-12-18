@@ -28,13 +28,15 @@ async def main():
         else:
             saw = ""
             for k in range(600):
-                if await first.locator("[data-offer-have]").count(): break
+                if await first.locator("[data-offer-have]").count() or await pg.locator("[data-offer-added]").count(): break
                 if await O.locator("[data-offer-error]").count(): bad.append("fetch failed: " + flat(await O.locator("[data-offer-error]").inner_text())); break
                 if await first.locator("[data-offer-progress]").count():
                     t = flat(await first.locator("[data-offer-progress]").inner_text())
                     if "MB" in t and not saw: saw = t; await pg.screenshot(path="/tmp/shots/packs_fetching.png")
                 await pg.wait_for_timeout(200)
             print("progress seen:", saw or "(none: it was too quick)")
+            added = flat(await pg.locator("[data-offer-added]").inner_text()) if await pg.locator("[data-offer-added]").count() else ""; print("said:", added)
+            if "Added: Heads-up, 15 bb, no ante (4 spots, 200 flops)" not in added: bad.append("after a download nothing says what was added")
             await pg.wait_for_timeout(800); n = await pg.locator("[data-packs] li").count(); t = flat(await pg.locator("[data-packs]").inner_text()) if n else ""
             print("packs listed:", n, "|", t[:120])
             if n != 4 or t.count("50 flops ready") != 4: bad.append("the fetched download is not listed as four spots of 50 flops")

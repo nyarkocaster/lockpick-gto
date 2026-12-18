@@ -51,6 +51,7 @@
         <!-- the ready-made packs, fetched on request: the one place the program goes online -->
         <div v-if="offers.length" class="mt-3" data-offers>
           <button v-if="packs.length" class="btn-quiet text-sm" :aria-expanded="offersOpen" data-offers-toggle @click="offersOpen = !offersOpen">{{ offersOpen ? "Hide the ready-made packs" : `Get ready-made packs (${offers.filter((o) => o.installed).length} of ${offers.length} on this computer)` }}</button>
+          <span v-if="fetched && !offersOpen" class="ml-3 text-sm font-bold" role="status" data-offer-added>{{ fetched }}</span>
           <div v-if="offersOpen || !packs.length" class="panel" :class="packs.length ? 'mt-2' : ''">
             <b class="font-display text-base">Ready-made packs</b>
             <p class="text-sm text-muted mt-0.5">Each download is four spots at one stack depth, solved on 50 flops each. Download fetches the file from the Lockpick page on GitHub and adds it here. This is the only time Lockpick uses the internet, and only when Download is pressed; everything else works with no connection.</p>
@@ -81,7 +82,7 @@
             <div class="flex items-start gap-3">
               <div class="flex-1 min-w-0">
                 <h2 class="font-display font-extrabold text-lg leading-tight">{{ cur.title }}</h2>
-                <p class="text-xs text-muted mt-0.5 truncate" :title="cur.path">{{ cur.detail || cur.name }} · {{ cur.path }}</p>
+                <p class="text-xs text-muted mt-0.5 break-words" :title="cur.path">{{ cur.detail || cur.name }} · {{ cur.path }}</p>
               </div>
               <button v-if="asking !== cur.id" class="text-xs text-muted underline shrink-0" @click="asking = cur.id">Take off the list</button>
               <button v-else class="text-xs font-bold text-danger underline shrink-0" title="The folder and its files are left alone" @click="dropPack(cur)">Really? (files are kept)</button>
@@ -139,15 +140,17 @@ const props = defineProps<{ active: boolean; open2: (e: api.LibraryEntry) => Pro
 const emit = defineEmits<{ (e: "done", kind: "guided" | "threeway"): void }>();
 const entries = ref<api.LibraryEntry[]>([]); const loaded = ref(false); const error = ref(""); const busy = ref(""); const asking = ref("");
 const packs = ref<api.Pack[]>([]);
-const offers = ref<api.PackOffer[]>([]); const offersOpen = ref(false); const fetching = ref(""); const fetchPct = ref(0); const fetchSays = ref(""); const fetchError = ref("");
+const offers = ref<api.PackOffer[]>([]); const offersOpen = ref(false); const fetched = ref(""); const fetching = ref(""); const fetchPct = ref(0); const fetchSays = ref(""); const fetchError = ref("");
 const refresh = async () => { try { [entries.value, packs.value] = await Promise.all([api.libraryEntries(), api.libraryPacks()]); loaded.value = true; } catch (e) { error.value = String((e as Error).message ?? e); } try { offers.value = await api.libraryPackOffers(); } catch { offers.value = []; } };
 /** Fetches one ready-made pack. Nothing goes online before this is pressed. */
 async function fetchPack(o: api.PackOffer) {
   if (fetching.value) return;
-  fetching.value = o.file; fetchPct.value = 0; fetchSays.value = "Connecting…"; fetchError.value = ""; offersOpen.value = true; // stays open, so the pack is seen to arrive
+  fetching.value = o.file; fetchPct.value = 0; fetchSays.value = "Connecting…"; fetchError.value = ""; offersOpen.value = true; fetched.value = "";
   const mb = (b: number) => (b / 1048576).toFixed(1);
   const tick = window.setInterval(async () => { try { const [done, total] = await api.libraryPackFetchProgress(); if (total > 0) { fetchPct.value = Math.min(100, (done / total) * 100); fetchSays.value = `${mb(done)} of ${mb(total)} MB`; } else if (done > 0) fetchSays.value = `${mb(done)} MB`; } catch { /* the next reading will do */ } }, 300);
-  try { const before = new Set(packs.value.map((p) => p.id)); packs.value = await api.libraryPackFetch(o.file); pick.value = packs.value.find((p) => !before.has(p.id))?.id ?? pick.value; offers.value = await api.libraryPackOffers(); }
+  try { const before = new Set(packs.value.map((p) => p.id)); packs.value = await api.libraryPackFetch(o.file); const added = packs.value.filter((p) => !before.has(p.id)); pick.value = added[0]?.id ?? pick.value; offers.value = await api.libraryPackOffers();
+    // the list folds away so the new spots have the room; this line says what arrived
+    fetched.value = `Added: ${o.title} (${added.length} spot${added.length === 1 ? "" : "s"}, ${added.reduce((t, p) => t + p.flops.length, 0)} flops). ${added.length ? "They are in the list below." : ""}`; offersOpen.value = false; }
   catch (x) { fetchError.value = String((x as Error).message ?? x).replace(/^Error: /, "").replace(/^"(.*)"$/s, "$1"); }
   window.clearInterval(tick); fetching.value = "";
 }

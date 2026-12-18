@@ -64,7 +64,7 @@
           <h2>Solving further</h2>
           <p><i>Solve further</i>, beside the accuracy figure, carries a solve on to a tighter accuracy from where it stopped. This also works after <i>Stop early</i>, which keeps the answer so far.</p>
           <h2>Making it simpler to play</h2>
-          <p>The <i>Simplify and notes</i> tab on a result has two tools. <i>Fewer sizes</i> finds the bets and raises the solve hardly uses and solves the spot again without them, in a new tab. <i>Less mixing</i> has each of your hands drop the actions it rarely takes and solves the other side again against it. The answer appears under the button: what it costs a hand and as a share of the pot, a plain verdict, and how many hands at the decision on screen play differently. Both tools take any percentage. A high one is a fair question ("what if this size is never used?"), and a note says when the number is past what counts as tidying up.</p>
+          <p>The <i>Simplify</i> tab on a result has two tools. <i>Fewer sizes</i> finds the bets and raises the solve hardly uses and solves the spot again without them, in a new tab. <i>Less mixing</i> has each of your hands drop the actions it rarely takes and solves the other side again against it. The answer appears under the button: what it costs a hand and as a share of the pot, a plain verdict, and how many hands at the decision on screen play differently. Both tools take any percentage. A high one is a fair question ("what if this size is never used?"), and a note says when the number is past what counts as tidying up.</p>
           <p>Click any square in the chart and that hand opens beside it, suit by suit.</p>
           <h2>Words used on the result</h2>
           <dl>
