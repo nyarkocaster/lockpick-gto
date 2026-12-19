@@ -1058,8 +1058,10 @@ fn main() {
                 // real flop solves for every common line, fed back in and repeated
                 // The flops: a built-in sample (the first --flops of it), or the ones named with --flop-list.
                 // Each hand class weights them by how it connects with all flops (--plain-flops: by plain count, as the first accurate runs did).
-                let flop_names: Vec<String> = match flag("--flop-list") {
-                    Some(t) => t.split(',').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
+                // --flop-file <path>: the same list read from a file (commas or line breaks between flops), for lists too long for a queue line
+                let flop_file_text: Option<String> = match flag("--flop-file") { Some(p) => Some(std::fs::read_to_string(p).map_err(|e| format!("--flop-file {p}: {e}"))?), None => None };
+                let flop_names: Vec<String> = match flop_file_text.as_deref().or(flag("--flop-list")) {
+                    Some(t) => t.split(|c: char| c == ',' || c == '\n' || c == '\r').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect(),
                     None => pushfold::flopweights::sample((num("--flops")?.unwrap_or(8.0) as usize).max(1)).iter().map(|x| x.to_string()).collect(),
                 };
                 let flop_cards: Vec<[u8; 3]> = flop_names.iter().map(|x| pushfold::flopweights::parse_flop(x)).collect::<Result<_, _>>()?;
