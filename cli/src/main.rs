@@ -71,6 +71,38 @@ fn sizes(v: Option<&Value>, what: &str, as_multiplier: bool) -> Result<String, S
     Ok(out.join(", "))
 }
 
+/// Tree changes that leave the river with one raise only, all-in: every river raise that is not all-in is taken out,
+/// and where no all-in raise stood beside it, one is put in. Bets and calls on the river are untouched.
+/// Used by `preflop --river-shove-under`, to fit the limped pot of a deep chart in memory.
+fn river_shove_edits(spec: &study_core::StudySpec) -> Result<Vec<String>, String> {
+    use postflop_solver::Action;
+    let mut tree = study_core::build_tree(spec)?;
+    let stack = spec.stack;
+    let code = |a: &Action| match *a { Action::Fold => "F".to_string(), Action::Check => "X".into(), Action::Call => "C".into(), Action::Bet(x) => format!("B{x}"), Action::Raise(x) => format!("R{x}"), Action::AllIn(x) => format!("A{x}"), _ => "?".into() };
+    // street of the node reached by a history: a call, or a second check in a row, ends a street
+    fn street(h: &[Action]) -> usize { let (mut st, mut checks) = (0usize, 0usize); for a in h { match a { Action::Call => { st += 1; checks = 0; } Action::Check => { checks += 1; if checks == 2 { st += 1; checks = 0; } } _ => { checks = 0; } } } st }
+    let mut edits: Vec<String> = vec![];
+    fn walk(tree: &mut postflop_solver::ActionTree, stack: i32, code: &dyn Fn(&Action) -> String, edits: &mut Vec<String>) -> Result<(), String> {
+        if tree.is_terminal_node() { return Ok(()); }
+        let acts: Vec<Action> = tree.available_actions().to_vec();
+        let hist: Vec<Action> = tree.history().to_vec();
+        let on_river = street(&hist) == 2;
+        let line = |a: &Action| { let mut v: Vec<String> = hist.iter().map(|x| code(x)).collect(); v.push(code(a)); v.join("-") };
+        let small: Vec<Action> = if on_river { acts.iter().filter(|a| matches!(a, Action::Raise(_))).cloned().collect() } else { vec![] };
+        if !small.is_empty() && !acts.iter().any(|a| matches!(a, Action::AllIn(_))) {
+            // the all-in raise: the bettor's bet on this street plus what the bettor has left
+            let prev = hist.iter().rev().find_map(|a| match a { Action::Bet(x) | Action::Raise(x) => Some(*x), _ => None }).ok_or("a river raise with no bet before it")?;
+            let total = tree.total_bet_amount();
+            edits.push(format!("+{}", line(&Action::Raise(stack - total[0].max(total[1]) + prev))));
+        }
+        for a in &small { edits.push(format!("-{}", line(a))); }
+        for a in acts { if small.contains(&a) { continue; } tree.play(a)?; walk(tree, stack, code, edits)?; tree.undo()?; }
+        Ok(())
+    }
+    walk(&mut tree, stack, &code, &mut edits)?;
+    Ok(edits)
+}
+
 fn street_sizes(tree: &Value, street: &str) -> Result<BetSizeOptions, String> {
     let st = tree.get(street).unwrap_or(&Value::Null);
     let bet = sizes(st.get("bet"), &format!("bet_tree.{street}.bet"), false)?;
@@ -1101,6 +1133,7 @@ fn main() {
                 };
                 if replay.is_some() && plain_flops { return Err("--flop-values cannot be used with --plain-flops".into()); }
                 let detail = flag("--flop-detail");
+                let river_shove_under: f64 = match flag("--river-shove-under") { Some(x) => x.parse::<f64>().map_err(|_| "--river-shove-under takes a pot size in big blinds, e.g. 3".to_string())?, None => 0.0 };
                 let mut detail_round = 0usize;
                 let mut detail_lines: Vec<Value> = vec![];
                 // --line-values <file>: take each line's per-hand values from a file instead of solving flops
@@ -1124,6 +1157,14 @@ fn main() {
                     let mut detail_flops: Vec<Value> = vec![];
                     // by_flop[player][flop][class] in big blinds, button first
                     let mut by_flop: [Vec<Vec<f64>>; 2] = [vec![], vec![]];
+                    // --river-shove-under <pot in bb>: in lines whose flop pot is under this, a river raise can only be all-in
+                    let shove_edits: Vec<String> = if l.pot_bb < river_shove_under {
+                        let probe = study_core::StudySpec { oop_range: "AA".into(), ip_range: "KK".into(), board: "2c3d4h".into(), pot: (l.pot_bb * chips).round() as i32, stack: (l.behind_bb * chips).round() as i32,
+                            oop_flop_bet: "50%".into(), ip_flop_bet: "50%".into(), turn_bet: "66%".into(), river_bet: "66%".into(), raise: "2.5x".into(), allin_threshold: 0.67, ..Default::default() };
+                        let e = river_shove_edits(&probe)?;
+                        if pass == 1 { say(format!("pass {pass} | {} | river raises all-in only ({} tree changes)", l.path, e.len())); }
+                        e
+                    } else { vec![] };
                     let make_spec = |board: &str, th: usize| study_core::StudySpec {
                             oop_range: if relative_floor { pushfold::preflop::range_with_floor(&pushfold::preflop::solved_range(&l.reach[1], floor, floor_share), 0.0) } else if floor > 0.0 || floor_share > 0.0 { pushfold::preflop::range_with_floor(&l.reach[1], pushfold::preflop::line_floor(&l.reach[1], floor, floor_share)) } else { l.big_blind_range.clone() },
                             ip_range: if relative_floor { pushfold::preflop::range_with_floor(&pushfold::preflop::solved_range(&l.reach[0], floor, floor_share), 0.0) } else if floor > 0.0 || floor_share > 0.0 { pushfold::preflop::range_with_floor(&l.reach[0], pushfold::preflop::line_floor(&l.reach[0], floor, floor_share)) } else { l.button_range.clone() },
@@ -1131,7 +1172,7 @@ fn main() {
                             oop_flop_bet: "50%".into(), ip_flop_bet: "50%".into(), turn_bet: "66%".into(), river_bet: "66%".into(), raise: "2.5x".into(),
                             allin_threshold: 0.67, accuracy_pct: accuracy, max_iter: 400, leaks: vec![], threads: th, low_memory: false, freeze_rest: true, confidence: 1.0, icm: None,
                             // --rake-pct / --rake-cap (cap in big blinds): every pot that sees a flop is raked by the flop solver itself
-                            rake_pct: spec.rake_pct, rake_cap: spec.rake_cap * chips, ..Default::default() };
+                            rake_pct: spec.rake_pct, rake_cap: spec.rake_cap * chips, tree_edits: shove_edits.clone(), ..Default::default() };
                     // --flop-parallel K: solve K flops at once, each with a share of the threads
                     type FlopOut = ([Vec<f64>; 2], f64, [Vec<f64>; 2]);
                     let mut pre: Vec<Option<(Result<FlopOut, String>, f64)>> = (0..flop_names.len()).map(|_| None).collect();
