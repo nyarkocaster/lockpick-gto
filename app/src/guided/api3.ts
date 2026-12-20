@@ -1,6 +1,7 @@
 // Three-way river solver API. Same transport as api.ts (Tauri in the app, dev server in a browser).
 import { tracked } from "./activity";
 import { whileWorking } from "./working";
+import { sharpeningNow, stopSharpening } from "./api";
 import { invoke } from "@tauri-apps/api";
 import * as me from "./api3";
 
@@ -35,6 +36,7 @@ export interface Spec3 {
   added_sizes?: string[];
 }
 export interface Summary3 {
+  /** an early look: the solve stopped short of its accuracy on purpose and is to be taken on */ early?: boolean;
   /** lock sets whose solves are kept aside and can be shown again without solving */
   shelf?: number[];
   base_ev: number[]; base_gain_pct: number[]; base_secs: number; base_iters: number;
@@ -64,7 +66,8 @@ export interface NodeView3 {
   other_grids?: { player: number; grid: Cell3[] }[];
 }
 
-export const mwSolve = (spec: Spec3) => call<Summary3>("mw_solve", { spec });
+/** `earlyPct` above the spot's accuracy: the solve stops once it is that close (an early look), to be taken on with mwContinue. */
+export const mwSolve = (spec: Spec3, earlyPct = 0) => call<Summary3>("mw_solve", { spec, earlyPct });
 /** phase, step, most steps, gap to balanced play in % of the pot, and the step at which that gap was measured */
 export const mwProgress = () => call<[number, number, number, number, number]>("mw_progress");
 export const mwCancel = () => call<void>("mw_cancel");
@@ -102,7 +105,7 @@ export const mwUnshelve = (id: number, keep?: number) => call<Summary3>("mw_unsh
 /** Drops a lock set's solve that was kept aside. */
 export const mwUnshelf = (id: number) => call<Summary3>("mw_unshelf", { id });
 /** Takes the normal solve on screen further, to a tighter accuracy or for more steps. */
-export const mwContinue = (accuracyPct: number, moreIters: number) => call<Summary3>("mw_continue", { accuracyPct, moreIters });
+export const mwContinue = (accuracyPct: number, moreIters: number, keepViews = false) => call<Summary3>("mw_continue", { accuracyPct, moreIters, keepViews });
 /** Puts a tab's solve aside on disk to free its memory; it comes back by itself when read. */
 export const mwPark = (slot: number) => call<void>("mw_park", { slot });
 /** Frees a tab's solve and deletes its file. */
@@ -113,7 +116,13 @@ const WORK: Record<string, string> = { mwSolve: "being solved again", mwContinue
 export function api3For(slot: number): Fns {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(me)) {
-    out[k] = typeof v !== "function" ? v : (...a: unknown[]) => { const before = slotNow; slotNow = slot; try { const r = (v as (...x: unknown[]) => unknown)(...a); return WORK[k] ? whileWorking(slot, WORK[k], r) : r; } finally { slotNow = before; } };
+    out[k] = typeof v !== "function" ? v : (...a: unknown[]) => {
+      const run = () => { const before = slotNow; slotNow = slot; try { return (v as (...x: unknown[]) => unknown)(...a); } finally { slotNow = before; } };
+      if (!WORK[k]) return run();
+      // one solve at a time: an early look being sharpened (in this tab or another) keeps what it has reached and makes way
+      const itself = k === "mwContinue" && a[2] === true;
+      return whileWorking(slot, WORK[k], itself || !sharpeningNow() ? run() : stopSharpening().then(run));
+    };
   }
   return out as Fns;
 }

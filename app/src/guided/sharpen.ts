@@ -7,3 +7,9 @@ export { noteSharpening, sharpeningNow, stopSharpening } from "./api";
 export const EARLY_PCT = 1;
 /** an early look is only taken when the target is well below it: there is little to wait for otherwise */
 export const wantsEarly = (targetPct: number) => targetPct > 0 && targetPct <= 0.6;
+
+// The early look is a standing choice, kept on this computer; on unless switched off in Settings.
+import { ref } from "vue";
+const KEY = "lockpick.early";
+export const earlyOn = ref((() => { try { return localStorage.getItem(KEY) !== "off"; } catch { return true; } })());
+export function setEarly(on: boolean) { earlyOn.value = on; try { localStorage.setItem(KEY, on ? "on" : "off"); } catch { /* not remembered */ } }

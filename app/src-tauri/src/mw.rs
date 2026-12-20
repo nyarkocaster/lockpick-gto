@@ -25,8 +25,8 @@ pub fn mw_estimate(spec: Spec3) -> Result<Estimate3, String> {
 }
 
 #[tauri::command(async)]
-pub fn mw_solve(state: tauri::State<Slots3>, prog: tauri::State<Arc<Progress3>>, slot: Option<u32>, spec: Spec3) -> Summary3 {
-    state.solve(slot, &spec, prog.inner())
+pub fn mw_solve(state: tauri::State<Slots3>, prog: tauri::State<Arc<Progress3>>, slot: Option<u32>, spec: Spec3, early_pct: Option<f64>) -> Summary3 {
+    state.solve_early(slot, &spec, prog.inner(), early_pct.unwrap_or(0.0))
 }
 
 #[tauri::command(async)]
@@ -86,8 +86,8 @@ pub fn mw_unshelf(state: tauri::State<Slots3>, slot: Option<u32>, id: u32) -> Su
 
 /// Takes the three-player solve on screen further, to a tighter accuracy or for more steps.
 #[tauri::command(async)]
-pub fn mw_continue(state: tauri::State<Slots3>, prog: tauri::State<Arc<Progress3>>, slot: Option<u32>, accuracy_pct: f64, more_iters: u32) -> Summary3 {
-    state.further(slot, accuracy_pct, more_iters, prog.inner())
+pub fn mw_continue(state: tauri::State<Slots3>, prog: tauri::State<Arc<Progress3>>, slot: Option<u32>, accuracy_pct: f64, more_iters: u32, keep_views: Option<bool>) -> Summary3 {
+    if keep_views.unwrap_or(false) { state.further_keeping(slot, accuracy_pct, more_iters, prog.inner()) } else { state.further(slot, accuracy_pct, more_iters, prog.inner()) }
 }
 
 /// Puts a three-player result tab's solve aside on disk; it comes back when the tab is read.

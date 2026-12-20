@@ -729,6 +729,7 @@
 </template>
 
 <script setup lang="ts">
+import { earlyOn } from "../../guided/sharpen";
 import { welcome, openSample, dismissWelcome } from "../../guided/welcome";
 import { computed, nextTick, reactive, ref, watch } from "vue";
 import RangeSlider from "./RangeSlider.vue";
@@ -775,6 +776,7 @@ export interface Solve2 { /** open the result early (within 1% of the pot) and g
 /** One step of a played hand for the three-player review: `who` is the player's place in the solve. */
 export type Line3Step = { kind: "action"; who: number; verb: "fold" | "check" | "call" | "bet" | "raise"; to: number } | { kind: "card"; card: string };
 export interface Solve3 {
+  /** open the result early (within 1% of the pot) and go on sharpening it; for a solve started by hand */ early?: boolean;
   /** the big blind, in the same money as `pot`: no opening bet is smaller */
   minBet?: number;
   format: "cash" | "tourney"; names: string[]; ranges: string[]; hero: number; pot: number; stacks: number[]; board: number[];
@@ -1479,7 +1481,8 @@ async function solveNow(saveAs?: string): Promise<{ ok: boolean; error: string }
   let out = { ok: false, error: "" };
   try {
     // a solve started by hand opens early and goes on sharpening; one that is saved or reviewed as soon as it ends does not
-    if (p.two) p.two.early = !saveAs && !leaksRunning.value && !queueRunning.value;
+    const early = earlyOn.value && !saveAs && !leaksRunning.value && !queueRunning.value;
+    if (p.two) p.two.early = early; if (p.three) p.three.early = early;
     const r = p.two ? await props.run2(p.two, saveAs) : await props.run3(p.three!, saveAs);
     out = { ok: r.ok, error: r.ok ? "" : r.error || "The solve was stopped before it produced a result." };
     if (r.ok) { noteRecent(spotName(), snap); if (!saveAs) emit("done", kind === "two" ? "guided" : "threeway"); }

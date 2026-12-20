@@ -172,11 +172,11 @@ export const equityCount = (rangeA: string, rangeB: string, board: string) => ca
 
 // ---- result tabs
 // An early look being sharpened: which tabs have one under way. Anything that starts another solve stops it first.
-const sharpRunning = new Map<number, Promise<unknown>>();
-/** Notes a sharpening under way on one result tab. */
-export function noteSharpening(slot: number, work: Promise<unknown>) {
-  sharpRunning.set(slot, work);
-  const done = () => { if (sharpRunning.get(slot) === work) sharpRunning.delete(slot); };
+const sharpRunning = new Map<number, { work: Promise<unknown>; stop: () => Promise<unknown> }>();
+/** Notes a sharpening under way on one result tab, and how to stop it (two- and three-player solves stop differently). */
+export function noteSharpening(slot: number, work: Promise<unknown>, stop: () => Promise<unknown> = studyCancel) {
+  sharpRunning.set(slot, { work, stop });
+  const done = () => { if (sharpRunning.get(slot)?.work === work) sharpRunning.delete(slot); };
   work.then(done, done);
 }
 export const sharpeningNow = (slot?: number) => (slot === undefined ? sharpRunning.size > 0 : sharpRunning.has(slot));
@@ -184,8 +184,8 @@ export const sharpeningNow = (slot?: number) => (slot === undefined ? sharpRunni
 export async function stopSharpening() {
   if (!sharpRunning.size) return;
   const all = [...sharpRunning.values()];
-  try { await studyCancel(); } catch { /* it will finish by itself */ }
-  await Promise.allSettled(all);
+  for (const x of all) { try { await x.stop(); } catch { /* it will finish by itself */ } }
+  await Promise.allSettled(all.map((x) => x.work));
 }
 type Fns = typeof import("./api");
 /** The same functions as this module, each addressed to one result tab's solve. */

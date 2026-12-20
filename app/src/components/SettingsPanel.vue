@@ -33,6 +33,14 @@
     </section>
 
     <section>
+      <h3>Solving</h3>
+      <button class="opt" :class="earlyOn ? 'opt-on' : ''" role="switch" :aria-checked="earlyOn" data-early @click="setEarly(!earlyOn)">
+        <span class="flex-1 text-left"><b class="block">Early look is {{ earlyOn ? "on" : "off" }}</b><span class="block text-xs text-muted">{{ earlyOn ? "A long solve opens its result once it is within 1% of the pot, and goes on sharpening to the accuracy asked for while it is read." : "A solve opens its result only when it has reached the accuracy asked for." }}</span></span>
+        <span class="tog" :class="earlyOn ? 'tog-on' : ''"><i></i></span>
+      </button>
+    </section>
+
+    <section>
       <h3>When a long solve finishes</h3>
       <div class="seg" role="group" aria-label="Finished-solve sound">
         <button v-for="k in SOUNDS" :key="k.id" :aria-pressed="store.soundKind === k.id" :class="store.soundKind === k.id ? 'seg-on' : ''" :data-sound="k.id" @click="setSound(k.id)">{{ k.name }}</button>
@@ -56,6 +64,7 @@ import { useStore } from "../store";
 import { playSound, type SoundKind } from "../guided/done";
 import { COLOUR_SETS, PALETTES, colourSet, setColours, type ColourSet } from "../guided/palette";
 import { reportOpen } from "../guided/report";
+import { earlyOn, setEarly } from "../guided/sharpen";
 
 const emit = defineEmits<{ (e: "close"): void }>();
 const store = useStore();

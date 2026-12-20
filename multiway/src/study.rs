@@ -20,7 +20,14 @@ pub struct Progress3 {
     /// at widening intervals and stands until the next one
     pub gain_iter: AtomicU32,
     pub cancel: AtomicBool,
+    /// set when the last solve stopped short on purpose, for an early look (see `Spec3::early_pct`)
+    pub early: AtomicBool,
 }
+
+/// What a request gets while an early look is being sharpened and it asks for more than was read beforehand.
+pub const SHARPENING3: &str = "This is an early look, and the solve is still being sharpened. Later streets and the tools open when that is done.";
+/// How long a solve runs at least before it may open as an early look.
+pub const EARLY_AFTER_SECS: f64 = 8.0;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct Leak3 {
@@ -142,6 +149,9 @@ pub struct Summary3 {
     /// the solver's working numbers are in memory, so the normal solve can be taken further
     #[serde(default)]
     pub can_continue: bool,
+    /// an early look: the solve stopped short of its accuracy on purpose and is to be taken on
+    #[serde(default)]
+    pub early: bool,
 }
 
 /// Each player's expected share of the prize pool (percent) after the spot: in the normal solve,
@@ -246,6 +256,12 @@ pub struct State3 {
     pub parked: Option<PathBuf>,
     /// locked solves kept aside in memory so the page can switch between lock sets without solving again
     pub shelf: Vec<Shelved3>,
+    /// an early look is being sharpened: the solve is away, and what can be shown is in `cache`
+    pub sharpening: bool,
+    /// which sharpening this is, so one that ends after its result was closed or replaced changes nothing
+    pub sharp_token: u64,
+    /// the decisions read before the sharpening began (first street, without values)
+    pub cache: HashMap<Vec<usize>, NodeView3>,
 }
 
 /// One locked solve kept aside, with its summary and any exact turn solve built on it.
@@ -411,7 +427,12 @@ fn run(game: &Game, spec: &Spec3, prog: &Progress3) -> (u32, [f64; 3], [f64; 3],
 
 /// Runs solver steps after step `start` (0 for a new solve; a continued solve passes the steps
 /// already done, since the step number sets how much weight later steps get).
-fn run_from(game: &Game, spec: &Spec3, prog: &Progress3, start: u32) -> (u32, [f64; 3], [f64; 3], bool) {
+fn run_from(game: &Game, spec: &Spec3, prog: &Progress3, start: u32) -> (u32, [f64; 3], [f64; 3], bool) { run_early(game, spec, prog, start, None) }
+
+/// As `run_from`; with `early` (percent of the pot, least seconds) the run also ends once it is that close, unless the
+/// target is nearly reached already, and says so in `prog.early`.
+fn run_early(game: &Game, spec: &Spec3, prog: &Progress3, start: u32, early: Option<(f64, f64)>) -> (u32, [f64; 3], [f64; 3], bool) {
+    prog.early.store(false, Ordering::Relaxed);
     let max_iter = spec.max_iter.max(start + 20);
     prog.iter.store(start, Ordering::Relaxed);
     prog.max_iter.store(max_iter, Ordering::Relaxed);
@@ -429,7 +450,7 @@ fn run_from(game: &Game, spec: &Spec3, prog: &Progress3, start: u32) -> (u32, [f
                 std::thread::sleep(std::time::Duration::from_millis(50));
             }
         });
-        let r = run_steps(game, spec, prog, start, max_iter, every, started);
+        let r = run_steps(game, spec, prog, start, max_iter, every, started, early);
         done.store(true, Ordering::Relaxed);
         r
     });
@@ -437,7 +458,7 @@ fn run_from(game: &Game, spec: &Spec3, prog: &Progress3, start: u32) -> (u32, [f
     out
 }
 
-fn run_steps(game: &Game, spec: &Spec3, prog: &Progress3, start: u32, max_iter: u32, every: u32, started: Instant) -> (u32, [f64; 3], [f64; 3], bool) {
+fn run_steps(game: &Game, spec: &Spec3, prog: &Progress3, start: u32, max_iter: u32, every: u32, started: Instant, early: Option<(f64, f64)>) -> (u32, [f64; 3], [f64; 3], bool) {
     let mut t = start;
     let (mut next_check, mut last): (u32, Option<(f64, f64)>) = (start + every, None);
     loop {
@@ -451,13 +472,19 @@ fn run_steps(game: &Game, spec: &Spec3, prog: &Progress3, start: u32, max_iter: 
             let worst = g.iter().cloned().fold(0.0, f64::max);
             prog.gain_milli_pct.store((worst * 1000.0).clamp(0.0, 1e9) as u32, Ordering::Relaxed); prog.gain_iter.store(t, Ordering::Relaxed);
             if (worst <= spec.accuracy_pct && t >= 20) || t >= max_iter || cancelled { return (t, ev, g, cancelled); }
+            // an early look: close enough to open the result, and far enough from the target to be worth opening early
+            let mut aim = spec.accuracy_pct;
+            if let Some((pct, secs)) = early {
+                if worst <= pct && worst >= spec.accuracy_pct * 1.5 && t >= 20 && started.elapsed().as_secs_f64() >= secs { prog.early.store(true, Ordering::Relaxed); return (t, ev, g, false); }
+                if worst > pct { aim = pct; }
+            }
             // The check costs several steps' worth of time, so the next one is placed where the
             // target should be reached if the gap keeps closing at the pace seen so far (never
             // sooner than the usual spacing, never later than twice the steps done).
             let mut guess = 2.0 * t as f64;
             if let Some((t0, w0)) = last {
                 let slope = (worst.max(1e-9) / w0).ln() / (t as f64 / t0).ln();
-                if slope < -0.05 && spec.accuracy_pct > 0.0 { guess = guess.min(t as f64 * (spec.accuracy_pct / worst.max(1e-9)).powf(1.0 / slope)); }
+                if slope < -0.05 && aim > 0.0 { guess = guess.min(t as f64 * (aim / worst.max(1e-9)).powf(1.0 / slope)); }
             }
             last = Some((t as f64, worst.max(1e-9)));
             next_check = ((guess / every as f64).ceil() as u32 * every).clamp(t + every, 2 * t);
@@ -690,7 +717,7 @@ fn merge_lock(game: &mut Game, id: usize, over: Vec<f32>) {
 
 /// Solves `cfg`. With habits, or locks that leave actions unlisted, a normal solve runs first and
 /// the returned pair is (normal, Some(locked)); otherwise (the one solve, None).
-fn solve_cfg(cfg: &Config, spec: &Spec3, leaks: &[Leak3], locks: &[NodeLock3], prog: &Progress3, pool: &rayon::ThreadPool) -> Result<(Game, Option<Game>, Summary3), String> {
+fn solve_cfg(cfg: &Config, spec: &Spec3, leaks: &[Leak3], locks: &[NodeLock3], prog: &Progress3, pool: &rayon::ThreadPool, early_pct: f64) -> Result<(Game, Option<Game>, Summary3), String> {
     let names = names_of(spec);
     let mut base = Game::new(cfg.clone(), true)?;
     let mut sum = Summary3 { nodes: base.nodes.len(), combos: [base.hands[0].len(), base.hands[1].len(), base.hands[2].len()], ..Default::default() };
@@ -711,7 +738,9 @@ fn solve_cfg(cfg: &Config, spec: &Spec3, leaks: &[Leak3], locks: &[NodeLock3], p
     prog.phase.store(1, Ordering::Relaxed);
     prog.iter.store(0, Ordering::Relaxed);
     let t0 = Instant::now();
-    let (it, ev, g, cancelled) = pool.install(|| run(&base, spec, prog));
+    let early = (!two_pass && early_pct > spec.accuracy_pct && spec.accuracy_pct > 0.0).then_some((early_pct, EARLY_AFTER_SECS));
+    let (it, ev, g, cancelled) = pool.install(|| run_early(&base, spec, prog, 0, early));
+    sum.early = prog.early.swap(false, Ordering::Relaxed);
     sum.base_iters = it; sum.base_ev = ev; sum.base_gain_pct = g; sum.base_secs = t0.elapsed().as_secs_f64();
     sum.memory_mb = base.memory_bytes() as f64 / 1e6;
     sum.cancelled = cancelled;
@@ -742,15 +771,19 @@ fn solve_cfg(cfg: &Config, spec: &Spec3, leaks: &[Leak3], locks: &[NodeLock3], p
     Ok((base, locked, sum))
 }
 
-pub fn solve3(spec: &Spec3, prog: &Progress3) -> Result<State3, String> {
+pub fn solve3(spec: &Spec3, prog: &Progress3) -> Result<State3, String> { solve3_early(spec, prog, 0.0) }
+
+/// As `solve3`; with `early_pct` above the spot's accuracy the solve stops once every player's gain is within that
+/// percent of the pot (an early look, `Summary3::early`), to be taken on with `Slots3::further_keeping`.
+pub fn solve3_early(spec: &Spec3, prog: &Progress3, early_pct: f64) -> Result<State3, String> {
     prog.cancel.store(false, Ordering::Relaxed);
     for l in &spec.leaks { if l.player > 2 { return Err("habit player must be 0, 1 or 2".into()); } }
     let pool = rayon::ThreadPoolBuilder::new().num_threads(thread_count(spec)).build().map_err(|e| e.to_string())?;
     let cfg = build_game(spec, false)?.cfg;
-    let (base, locked, sum) = solve_cfg(&cfg, spec, &spec.leaks, &spec.node_locks, prog, &pool)?;
+    let (base, locked, sum) = solve_cfg(&cfg, spec, &spec.leaks, &spec.node_locks, prog, &pool, early_pct)?;
     let mut sum = sum;
     sum.can_continue = true;
-    Ok(State3 { base: Some(base), locked, summary: Some(sum), spec: Some(spec.clone()), sub: None, parked: None, shelf: vec![] })
+    Ok(State3 { base: Some(base), locked, summary: Some(sum), spec: Some(spec.clone()), sub: None, parked: None, shelf: vec![], ..Default::default() })
 }
 
 /// Walks a history and returns the node reached and everyone's reach there.
@@ -882,7 +915,7 @@ pub fn resolve_turn(st: &State3, for_locked: bool, history: &[usize], card: u8, 
     let pool = rayon::ThreadPoolBuilder::new().num_threads(thread_count(spec)).build().map_err(|e| e.to_string())?;
     // habits carry on into the turn and river when continuing the habit solve
     let leaks: Vec<Leak3> = if for_locked { spec.leaks.clone() } else { vec![] };
-    let (base, locked, summary) = solve_cfg(&cfg, &sp, &leaks, &[], prog, &pool)?;
+    let (base, locked, summary) = solve_cfg(&cfg, &sp, &leaks, &[], prog, &pool, 0.0)?;
     let mut prefix = history.to_vec(); prefix.push(card as usize);
     Ok(Sub { for_locked, prefix, base, locked, summary })
 }
@@ -1297,10 +1330,12 @@ pub fn node_view_tracked(game: &Game, history: &[usize], with_ev: bool, track: O
 // What the app's commands do, kept here so the desktop app and the development server share it.
 impl Slots3 {
     /// Solves `spec` into a slot, replacing what it held.
-    pub fn solve(&self, slot: Option<u32>, spec: &Spec3, prog: &Progress3) -> Summary3 {
+    pub fn solve(&self, slot: Option<u32>, spec: &Spec3, prog: &Progress3) -> Summary3 { self.solve_early(slot, spec, prog, 0.0) }
+    /// As `solve`, opening as an early look when `early_pct` says so (see `solve3_early`).
+    pub fn solve_early(&self, slot: Option<u32>, spec: &Spec3, prog: &Progress3, early_pct: f64) -> Summary3 {
         let st = self.get(slot);
         st.write().unwrap().clear();
-        match solve3(spec, prog) {
+        match solve3_early(spec, prog, early_pct) {
             Ok(out) => { let summary = out.summary.clone().unwrap_or_default(); *st.write().unwrap() = out; prog.phase.store(4, Ordering::Relaxed); summary }
             Err(e) => { prog.phase.store(5, Ordering::Relaxed); Summary3 { error: Some(e), ..Default::default() } }
         }
@@ -1387,6 +1422,14 @@ impl Slots3 {
 /// on. Any locked solve and any exact turn solve were built on the old answer and are dropped.
 pub fn continue3(st: &mut State3, accuracy_pct: f64, more_iters: u32, prog: &Progress3) -> Result<Summary3, String> {
     let (Some(base), Some(spec), Some(old)) = (st.base.as_ref(), st.spec.as_ref(), st.summary.as_ref()) else { return Err("solve a spot first".into()) };
+    let sum = continue_game(base, spec, old, accuracy_pct, more_iters, prog)?;
+    st.locked = None; st.sub = None; st.shelf.clear();
+    st.summary = Some(sum.clone());
+    Ok(sum)
+}
+
+/// The solving part of `continue3`, on a solve that may have been taken out of its slot.
+fn continue_game(base: &Game, spec: &Spec3, old: &Summary3, accuracy_pct: f64, more_iters: u32, prog: &Progress3) -> Result<Summary3, String> {
     if !base.allocated { return Err("This solve was opened from a file, which keeps the answer but not the solver's working numbers, so it cannot be taken further. Solve the spot again from Study a spot.".into()); }
     let mut sp = spec.clone();
     sp.accuracy_pct = accuracy_pct; sp.max_iter = old.base_iters.saturating_add(more_iters.max(1)); sp.max_seconds = 0.0;
@@ -1400,10 +1443,52 @@ pub fn continue3(st: &mut State3, accuracy_pct: f64, more_iters: u32, prog: &Pro
     sum.cancelled = cancelled; sum.locked = false; sum.locked_nodes = 0; sum.error = None; sum.can_continue = true;
     sum.memory_mb = base.memory_bytes() as f64 / 1e6;
     if let (Some(icm), Some(i)) = (&base.icm, sum.icm.as_mut()) { i.base_share = [icm.share_pct(0, ev[0]), icm.share_pct(1, ev[1]), icm.share_pct(2, ev[2])]; i.locked_share = [0.0; 3]; }
-    st.locked = None; st.sub = None; st.shelf.clear();
-    let mut sum = sum; sum.shelf.clear();
-    st.summary = Some(sum.clone());
+    let mut sum = sum; sum.shelf.clear(); sum.early = false;
     Ok(sum)
+}
+
+/// Reads every decision before the first card to come into `st.cache`, so those can be shown while the solve is away.
+fn read_first_street3(st: &mut State3) {
+    let Some(g) = st.base.as_ref() else { return };
+    let began = Instant::now();
+    let mut cache = HashMap::new();
+    let mut todo: Vec<Vec<usize>> = vec![vec![]];
+    while let Some(h) = todo.pop() {
+        if cache.len() >= 600 || began.elapsed().as_secs_f64() > 6.0 { break; }
+        let Ok(v) = node_view(g, &h, false) else { continue };
+        if v.kind == "player" { for a in 0..v.actions.len() { let mut n = h.clone(); n.push(a); todo.push(n); } }
+        cache.insert(h, v);
+    }
+    st.cache = cache;
+}
+
+static SHARP_TOKEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+impl Slots3 {
+    /// As `further`, for an early look: the decisions before the first card to come are read first and stay on
+    /// show, the solve is taken out of the slot (so the slot is not held for the whole run), sharpened, and put
+    /// back. Anything else asked of the slot meanwhile gets `SHARPENING3`.
+    pub fn further_keeping(&self, slot: Option<u32>, accuracy_pct: f64, more_iters: u32, prog: &Progress3) -> Summary3 {
+        let fail = |old: Option<Summary3>, e: String| { prog.phase.store(5, Ordering::Relaxed); let mut s = old.unwrap_or_default(); s.error = Some(e); s };
+        let st = match self.awake(slot) { Ok(s) => s, Err(e) => return fail(None, e) };
+        let (base, spec, old, token) = {
+            let mut g = st.write().unwrap();
+            if g.base.is_none() || g.spec.is_none() || g.summary.is_none() { return fail(g.summary.clone(), "solve a spot first".into()); }
+            read_first_street3(&mut g);
+            let token = SHARP_TOKEN.fetch_add(1, Ordering::Relaxed);
+            g.sharpening = true; g.sharp_token = token;
+            g.locked = None; g.sub = None; g.shelf.clear();
+            (g.base.take().unwrap(), g.spec.clone().unwrap(), g.summary.clone().unwrap(), token)
+        };
+        let out = continue_game(&base, &spec, &old, accuracy_pct, more_iters, prog);
+        let mut g = st.write().unwrap();
+        if !g.sharpening || g.sharp_token != token { return fail(Some(old), "The result this solve belonged to was closed.".into()); }
+        g.sharpening = false; g.cache.clear(); g.base = Some(base);
+        match out {
+            Ok(s) => { g.summary = Some(s.clone()); prog.phase.store(4, Ordering::Relaxed); s }
+            Err(e) => { let mut s = old; s.early = false; g.summary = Some(s.clone()); fail(Some(s), e) }
+        }
+    }
 }
 
 impl State3 {
@@ -1479,6 +1564,7 @@ impl State3 {
     pub fn view(&self, locked: bool, history: &[usize], with_ev: bool) -> Result<NodeView3, String> { self.view_tracked(locked, history, with_ev, None) }
     /// The normal solve, or the locked one when asked for and there is one.
     pub fn pick(&self, locked: bool) -> Result<&Game, String> {
+        if self.sharpening { return Err(SHARPENING3.into()); }
         (if locked { self.locked.as_ref().or(self.base.as_ref()) } else { self.base.as_ref() }).ok_or_else(|| "solve a spot first".to_string())
     }
 
@@ -1502,6 +1588,10 @@ impl State3 {
     }
 
     pub fn view_tracked(&self, locked: bool, history: &[usize], with_ev: bool, track: Option<(usize, (u8, u8))>) -> Result<NodeView3, String> {
+        if self.sharpening {
+            // the solve is away: what was read beforehand, without values or a followed hand
+            return if with_ev { Err(SHARPENING3.into()) } else { self.cache.get(history).cloned().ok_or_else(|| SHARPENING3.to_string()) };
+        }
         // inside an exact turn re-solve, answer from it
         if let Some(sub) = &self.sub {
             let n = sub.prefix.len();

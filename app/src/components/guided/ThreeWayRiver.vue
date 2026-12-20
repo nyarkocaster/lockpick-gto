@@ -18,35 +18,51 @@
       <div v-if="(!diffOn && !adjustOn) || showBeside" class="flex-1 min-h-0 min-w-0 flex flex-col">
         <!-- which solve is on screen -->
         <div v-if="summary.locked || lockSets.length" class="shrink-0 rounded-lg border border-mine bg-mine-light px-3 py-1.5">
-          <LockSetBar :sets="setRows" :cur="curSet" :view="which" :busy="setsBusy || relocking" :can-add="!setsFull" @normal="setWhich('base')" @pick="pickSet" @add="newSet" />
+          <LockSetBar :sets="setRows" :cur="curSet" :view="which" :busy="setsBusy || tied" :can-add="!setsFull" @normal="setWhich('base')" @pick="pickSet" @add="newSet" />
         </div>
 
+        <!-- an early look: what it is, how far the sharpening has come, and what waits for it -->
+        <div v-if="sharpening" class="shrink-0 mb-1.5 border border-rule bg-surface px-3 py-1.5 text-sm" style="border-left: 3px solid rgb(var(--gold))" role="status" aria-live="polite" data-sharp>
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="lockpins" aria-hidden="true"><i v-for="k in 5" :key="k" :class="sharpPct >= k * 20 ? 'set' : sharpPct >= (k - 1) * 20 ? 'now' : ''"></i></span>
+            <span class="min-w-0 flex-1"><b>An early look,</b> within {{ sharpFrom.toFixed(1) }}% of the pot. It is being sharpened to {{ sharpTo }}% and this page updates by itself. {{ startLen < 5 ? "The next card, values and the tools" : "Values and the tools" }} open when that is done.</span>
+            <span class="tabular-nums whitespace-nowrap font-bold" data-sharp-now>±{{ sharpNow.toFixed(2) }}%</span>
+            <button class="btn-quiet !py-0.5 shrink-0" :disabled="sharpStopping" title="Keep what the solve has reached so far and open everything now" @click="stopSharp">{{ sharpStopping ? "Stopping…" : "Stop here" }}</button>
+          </div>
+          <div class="mt-1.5 h-1 bg-rule overflow-hidden" role="progressbar" aria-label="Sharpening" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(sharpPct)"><div class="h-full" :style="{ width: `${sharpPct}%`, background: 'rgb(var(--gold))', transition: 'width 0.5s linear' }"></div></div>
+          <p v-if="sharpNote" class="mt-1 font-bold" data-sharp-note>{{ sharpNote }}</p>
+        </div>
+        <p v-else-if="sharpNote" class="shrink-0 mb-1.5 text-sm font-bold text-danger" role="alert" data-sharp-note>{{ sharpNote }}</p>
         <!-- line so far -->
         <ActionBar class="mt-1 shrink-0" :start="['Flop', 'Turn', 'River'][startLen - 3]" :board="node.board" :compact="tight" :pre="spotTitle" pre-title="Three players" :pre-lines="startLines" :steps="steps" :now="nowText" :pot="money(node.pot)" @goto="goto">
           <template #before>
             <button v-if="!tight" class="btn-quiet stk self-center shrink-0" @click="newSpot">New spot</button>
             <div v-if="!showBeside" class="toolrow" role="group" aria-label="Study this result" data-toolrow>
-            <button v-if="!summary.icm || summary.icm.pct_per_chip" :title="toolWait || 'Play hands through this solve: the other two players play as the solve does, and every decision is priced'" :disabled="relocking" @click="startPot = rootPot(); practiceOn = true">Practice</button>
-            <button :title="toolWait || 'What changes at this decision in another three-player result (another bet size, stack or range), or in this result with its locks'" :disabled="relocking" data-diff-open3 @click="diffOn = true">Difference</button>
-            <button :title="toolWait || 'Questions on how to play against the player the locks describe: fold more or less, bet more or less. Needs a solve with a lock or a habit.'" :disabled="relocking" data-adjust-open3 @click="adjustOn = true">Adjust</button>
+            <button v-if="!summary.icm || summary.icm.pct_per_chip" :title="toolWait || 'Play hands through this solve: the other two players play as the solve does, and every decision is priced'" :disabled="tied" @click="startPot = rootPot(); practiceOn = true">Practice</button>
+            <button :title="toolWait || 'What changes at this decision in another three-player result (another bet size, stack or range), or in this result with its locks'" :disabled="tied" data-diff-open3 @click="diffOn = true">Difference</button>
+            <button :title="toolWait || 'Questions on how to play against the player the locks describe: fold more or less, bet more or less. Needs a solve with a lock or a habit.'" :disabled="tied" data-adjust-open3 @click="adjustOn = true">Adjust</button>
             </div>
             <h1 class="sr-only" :title="spotTitle">{{ spotTitle }}</h1>
           </template>
           <template #after>
             <div class="self-center text-right leading-tight text-xs text-muted">
               <div class="whitespace-nowrap cursor-help" :title="`${summary.cancelled ? 'Stopped early, accurate' : 'Accurate'} to within ${worstGain.toFixed(2)}% of the pot: the most any one player could gain by changing only their own play. Solved in ${(which === 'base' ? summary.base_secs : summary.locked_secs).toFixed(0)}s.`"><b class="text-ink">±{{ worstGain.toFixed(2) }}%</b> · {{ (which === "base" ? summary.base_secs : summary.locked_secs).toFixed(0) }}s<template v-if="summary.cancelled"> · stopped</template></div>
-              <template v-if="furthering">
+              <template v-if="sharpening">
+                <div class="whitespace-nowrap" role="status" data-sharp-head><b class="text-ink">±{{ sharpNow.toFixed(2) }}%</b> → ±{{ sharpTo }}%</div>
+                <div class="whitespace-nowrap text-muted">sharpening</div>
+              </template>
+              <template v-else-if="furthering">
                 <div class="font-bold whitespace-nowrap" role="status">step {{ progress[1] }}<template v-if="progress[3] < 100"> · ±{{ progress[3].toFixed(2) }}%</template></div>
                 <button class="underline font-bold text-accent" @click="api.mwCancel()">Stop</button>
               </template>
-              <template v-else-if="summary.can_continue && !relocking">
+              <template v-else-if="summary.can_continue && !tied">
                 <button v-if="!furtherOpen" class="underline font-bold text-accent whitespace-nowrap" title="Carry the normal solve on to a tighter accuracy, from where it stopped" data-further-top @click="openFurther">Solve further</button>
                 <span v-else class="inline-flex items-center gap-1 whitespace-nowrap">to ±<input v-model.number="furtherPct" type="number" min="0.02" step="0.05" class="input !w-14 !py-0 !px-1 text-xs" aria-label="Accuracy to reach, percent of the pot" @keyup.enter="solveFurther" />% <button class="underline font-bold text-accent" :disabled="!(furtherPct > 0)" @click="solveFurther">Go</button> <button class="underline" @click="furtherOpen = false">×</button></span>
               </template>
               <div v-if="furtherNote" class="font-bold max-w-[12rem]" :class="furtherBad ? 'text-danger' : 'text-accent'" role="status">{{ furtherNote }}</div>
             </div>
             <div class="self-center flex flex-col items-stretch gap-1 relative">
-              <button class="btn-mini" :disabled="saveState === 'busy'" title="Keeps this solve, so it opens again without solving." @click="saveSpot">{{ saveState === "done" ? "Saved ✓" : "Save to library" }}</button>
+              <button class="btn-mini" :disabled="saveState === 'busy' || sharpening" :title="sharpening ? 'The solve can be saved when the sharpening is done' : 'Keeps this solve, so it opens again without solving.'" @click="saveSpot">{{ saveState === "done" ? "Saved ✓" : "Save to library" }}</button>
               <button class="btn-mini" @click="notebookOpen = true">Notebook<span v-if="notebook.length" class="ml-1 inline-flex min-w-[1rem] justify-center rounded-full bg-felt text-onfelt text-[10px] px-1">{{ notebook.length }}</span></button>
               <p v-if="saveError" class="absolute right-0 top-full mt-1 z-30 rounded-lg border border-danger bg-surface px-2 py-1 text-xs font-bold text-danger whitespace-nowrap">{{ saveError }}</p>
             </div>
@@ -116,7 +132,7 @@
               </div>
               <template v-if="!resolving && node.cards.length > 1">
                 <h3 class="font-bold mt-4">Which cards matter</h3>
-                <CardReport class="mt-2" :board="node.board" :cards="node.cards" :names="players.map((p) => p.name)" :hero="heroSolved" :street="node.street === 'flop' ? 'turn' : 'river'" :reset-key="which + ':' + history.join(',')" :fmt="money" :load="loadCard" @pick="deal($event)" />
+                <CardReport v-if="!sharpening" class="mt-2" :board="node.board" :cards="node.cards" :names="players.map((p) => p.name)" :hero="heroSolved" :street="node.street === 'flop' ? 'turn' : 'river'" :reset-key="which + ':' + history.join(',')" :fmt="money" :load="loadCard" @pick="deal($event)" />
               </template>
               <div v-if="canExact" class="mt-3 text-sm">
                 <label class="flex items-start gap-2 font-bold">
@@ -191,7 +207,7 @@
                   <p class="hint">Fix what this player does at this exact point, then solve again to see how the other two should adjust. Use it for reads like "this player never raises here".</p>
                   <p v-if="node.exact" class="hint fact mt-1 font-bold">This point is inside an exact turn solve. Locks are set in the main solve: go back to the flop to add one.</p>
                   <template v-else>
-                    <LockSetList class="mt-2 rounded-lg border border-rule px-2.5 py-2" :sets="setRows" :cur="curSet" :shown="which === 'locked'" :busy="setsBusy || relocking" :can-add="!setsFull" :note="setsNote" :who="players[heroSolved]?.name ?? 'you'" :fmt="money1" @pick="pickSet" @add="newSet" @remove="removeSet" @duplicate="copySet" @rename="renameSet" />
+                    <LockSetList class="mt-2 rounded-lg border border-rule px-2.5 py-2" :sets="setRows" :cur="curSet" :shown="which === 'locked'" :busy="setsBusy || tied" :can-add="!setsFull" :note="setsNote" :who="players[heroSolved]?.name ?? 'you'" :fmt="money1" @pick="pickSet" @add="newSet" @remove="removeSet" @duplicate="copySet" @rename="renameSet" />
                     <h4 class="font-bold mt-3">Add a lock at this decision{{ currentSet && currentSet.kind === 'locks' ? ` to “${currentSet.name}”` : ", in a new set" }}</h4>
                     <p class="hint">No limit to the number of locks in a set. Where two locks at the same decision cover the same hand, the one added later decides.</p>
                     <div class="seg mt-2" role="group" aria-label="Which hands the lock covers">
@@ -214,17 +230,17 @@
                   <div v-if="manualLocks.length || hadHabit" class="mt-3 border-t border-rule pt-2">
                     <div class="flex items-center justify-between gap-2">
                       <h4 class="font-bold">What “{{ currentSet?.name ?? "the next set" }}” uses</h4>
-                      <button v-if="manualLocks.length" class="text-xs text-danger underline" :disabled="relocking" @click="removeAllLocks">Remove all locks</button>
+                      <button v-if="manualLocks.length" class="text-xs text-danger underline" :disabled="tied" @click="removeAllLocks">Remove all locks</button>
                     </div>
                     <label v-if="hadHabit" class="flex items-start gap-2 mt-1.5">
-                      <input v-model="habitOn" type="checkbox" class="mt-1 rounded text-accent" :disabled="relocking" @change="locksChanged" />
+                      <input v-model="habitOn" type="checkbox" class="mt-1 rounded text-accent" :disabled="tied" @change="locksChanged" />
                       <span><b>{{ players[habitSolved].name }}'s habit from the first solve.</b> <span class="hint">Untick to see your locks on their own, against otherwise balanced play.</span></span>
                     </label>
                     <ul class="mt-1 space-y-1">
                       <li v-for="(l, i) in manualLocks" :key="i" class="flex items-start gap-2 border-t border-rule pt-1" :class="l.off ? 'opacity-60' : ''">
-                        <input type="checkbox" class="mt-1 rounded text-accent" :checked="!l.off" :disabled="relocking" :aria-label="`Use this lock: ${l.label}`" :title="l.off ? 'Off: kept in the list but left out of the next solve' : 'On: used in the next solve'" @change="toggleLock(i)" />
+                        <input type="checkbox" class="mt-1 rounded text-accent" :checked="!l.off" :disabled="tied" :aria-label="`Use this lock: ${l.label}`" :title="l.off ? 'Off: kept in the list but left out of the next solve' : 'On: used in the next solve'" @change="toggleLock(i)" />
                         <span class="flex-1" :class="l.off ? 'line-through' : ''">{{ l.label }}</span>
-                        <button class="text-xs text-danger underline shrink-0" :disabled="relocking" @click="removeLock(i)">Remove</button>
+                        <button class="text-xs text-danger underline shrink-0" :disabled="tied" @click="removeLock(i)">Remove</button>
                       </li>
                     </ul>
                   </div>
@@ -422,7 +438,7 @@
                 <h4 class="font-bold mt-4">One play with every hand, here</h4>
                 <p class="hint">What does it cost {{ players[node.player].name }} to make the same play with the whole range at this decision, with the other two solved again against it?</p>
                 <div class="flex flex-wrap gap-1.5 mt-1.5">
-                  <button v-for="(a, i) in node.actions" :key="i" class="btn-quiet !px-2.5 inline-flex items-center gap-1.5" :disabled="relocking || furthering || setsBusy" :title="which !== 'base' ? 'Switch back to the normal strategy first' : `Solve again with ${players[node.player].name} always choosing: ${actionText(a)}`" @click="costOfOnePlay(i)">
+                  <button v-for="(a, i) in node.actions" :key="i" class="btn-quiet !px-2.5 inline-flex items-center gap-1.5" :disabled="tied || furthering || setsBusy" :title="which !== 'base' ? 'Switch back to the normal strategy first' : `Solve again with ${players[node.player].name} always choosing: ${actionText(a)}`" @click="costOfOnePlay(i)">
                     <span class="w-2.5 h-2.5 rounded-sm" :style="{ background: colors[i] }"></span>Always {{ actionText(a).toLowerCase().replace(/^(check|bet|raise|call|fold)s\b/, "$1") }}
                   </button>
                 </div>
@@ -437,7 +453,7 @@
               <div class="flex flex-wrap items-center gap-2 mt-1">
                 <span>With each of {{ players[heroSolved].name === "You" || players[heroSolved].name.startsWith("You ") ? "my" : players[heroSolved].name + "'s" }} hands dropping actions it takes under</span>
                 <span class="inline-flex items-center gap-1"><input v-model.number="roundPct" type="number" min="1" max="50" step="1" class="input !py-1 !px-2 !w-20" aria-label="How rarely a hand takes an action before the action is dropped, in percent" list="round-usual" />% of the time</span><datalist id="round-usual"><option value="10"></option><option value="25"></option><option value="50"></option></datalist>
-                <button class="btn-quiet" :disabled="relocking || furthering" @click="costOfRounding">{{ relocking && roundRunning ? `Solving… step ${progress[1]}` : "Solve it and show the cost" }}</button>
+                <button class="btn-quiet" :disabled="tied || furthering" @click="costOfRounding">{{ relocking && roundRunning ? `Solving… step ${progress[1]}` : "Solve it and show the cost" }}</button>
               </div>
               <div v-if="roundCost" class="mt-2 rounded-lg border border-felt bg-felt-light p-3 text-sm" role="status">
                 <p class="font-bold text-base">{{ roundCost.loss > 0 ? `It costs ${money1(roundCost.loss)} a hand, ${roundCost.pct.toFixed(1)}% of the pot.` : "It costs nothing that can be measured." }}</p>
@@ -456,7 +472,7 @@
                 Solved in {{ (which === "base" ? summary.base_secs : summary.locked_secs).toFixed(0) }}s<template v-if="summary.cancelled">, stopped early</template>.
               </p>
               <p v-if="furthering" class="mt-1.5 font-bold" role="status">Solving further: step {{ progress[1] }}<template v-if="progress[3] < 100">, {{ progress[3].toFixed(2) }}% of the pot left<template v-if="progress[4] > 0 && progress[1] - progress[4] >= 5"> at step {{ progress[4] }}</template></template>. <button class="underline text-accent" @click="api.mwCancel()">Stop</button></p>
-              <p v-else-if="summary.can_continue && !relocking" class="mt-1.5">To make it more accurate, use <b>Solve further</b> at the top right of the page.</p>
+              <p v-else-if="summary.can_continue && !tied" class="mt-1.5">To make it more accurate, use <b>Solve further</b> at the top right of the page.</p>
               <p v-if="node.exact && exactSummary" class="mt-1.5">
                 This turn card was then solved exactly: <b>{{ Math.max(0, ...(exactSummary.locked ? exactSummary.locked_gain_pct : exactSummary.base_gain_pct)).toFixed(2) }}% of the pot</b> left, in {{ (exactSummary.base_secs + exactSummary.locked_secs).toFixed(0) }}s.
               </p>
@@ -557,6 +573,7 @@ import { asYou } from "../../guided/data";
 import { lingering, reportWhile } from "../../guided/activity";
 import EvCompare from "./EvCompare.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import { EARLY_PCT, noteSharpening } from "../../guided/sharpen";
 import * as api from "../../guided/api3";
 import { studyRangeGrid } from "../../guided/api";
 import { formatRange, rangePercent } from "../../guided/rangeTools";
@@ -802,7 +819,7 @@ const progressPct = computed(() => {
   const byIter = progress.value[2] ? progress.value[1] / progress.value[2] : 0;
   return Math.round(100 * Math.max(byAccuracy, byIter));
 });
-type Custom3 = { minBet?: number; format: "cash" | "tourney"; names: string[]; ranges: string[]; hero: number; pot: number; stacks: number[]; board: number[]; rakePct: number; rakeCap: number; habitSeat: number; profile: string | null; sizingId: string; own?: Own3; accuracyPct?: number; laterId: string; icm?: { payouts: number[]; others: number[]; bounties?: number[]; bounty_paid_pct?: number; bounty_added_pct?: number }; /** bets and raises left out of the tree (the simpler tree) */ removed?: string[]; /** sizes added at single decisions, as Spec3.added_sizes takes them */ added?: string[]; /** the line to show once solved */ goto?: number[]; /** the cards of a pasted hand, tracked on the result */ heroHand?: string; /** the pasted hand's play after the flop, in the setup's units, for the review */ line?: api.Review3Step[] };
+type Custom3 = { /** open the result early and go on sharpening it (a plain solve started by hand) */ early?: boolean; minBet?: number; format: "cash" | "tourney"; names: string[]; ranges: string[]; hero: number; pot: number; stacks: number[]; board: number[]; rakePct: number; rakeCap: number; habitSeat: number; profile: string | null; sizingId: string; own?: Own3; accuracyPct?: number; laterId: string; icm?: { payouts: number[]; others: number[]; bounties?: number[]; bounty_paid_pct?: number; bounty_added_pct?: number }; /** bets and raises left out of the tree (the simpler tree) */ removed?: string[]; /** sizes added at single decisions, as Spec3.added_sizes takes them */ added?: string[]; /** the line to show once solved */ goto?: number[]; /** the cards of a pasted hand, tracked on the result */ heroHand?: string; /** the pasted hand's play after the flop, in the setup's units, for the review */ line?: api.Review3Step[] };
 /** Size and time of a spot from the spot builder, without touching what is on this screen. */
 async function previewCustom(p: Custom3): Promise<{ text: string; problem: string; slow?: string; mb?: number }> {
   const sz = sizingFor(p.sizingId, p.own);
@@ -860,19 +877,24 @@ async function loadCustom(p: Custom3): Promise<{ ok: boolean; error: string }> {
   await applyCustom(p);
   try { estimate.value = await api.mwEstimate(spec.value); } catch { /* the solve reports it */ }
   if (memoryProblem.value) return { ok: false, error: memoryProblem.value };
-  await solve();
+  earlyNext = !!p.early && !leaks.value.length;
+  try { await solve(); } finally { earlyNext = false; }
   const ok = (step.value as string) === "results" && !error.value;
-  if (ok && p.heroHand) await trackNamed(p.heroHand);
-  if (ok) await runReview();
-  // back to the decision the solve was asked from, as far as the new tree has the same steps
-  if (ok && p.goto?.length) {
-    for (const x of p.goto) {
-      const v = node.value; if (!v) break;
-      if (v.kind === "player" && x < v.actions.length) await play(x);
-      else if (v.kind === "chance" && dealable.value.has(x)) await deal(x);
-      else break;
+  // what follows a solve needs the whole of it; with an early look on screen it waits for the sharpening to end
+  const after = async () => {
+    if (p.heroHand) await trackNamed(p.heroHand);
+    await runReview();
+    // back to the decision the solve was asked from, as far as the new tree has the same steps
+    if (p.goto?.length) {
+      for (const x of p.goto) {
+        const v = node.value; if (!v) break;
+        if (v.kind === "player" && x < v.actions.length) await play(x);
+        else if (v.kind === "chance" && dealable.value.has(x)) await deal(x);
+        else break;
+      }
     }
-  }
+  };
+  if (ok) { if (sharpening.value) afterSharp = after; else await after(); }
   return { ok, error: error.value };
 }
 /** Shows a three-player solve kept in the library, without solving again. */
@@ -914,14 +936,53 @@ async function solve() {
   const timer = window.setInterval(async () => { elapsed.value = Math.round((Date.now() - began) / 1000); try { progress.value = await api.mwProgress(); } catch { /* ignore */ } }, 400);
   try {
     const usedScale = scale.value;
-    const s = await sapi.mwSolve(spec.value);
+    const s = await sapi.mwSolve(spec.value, earlyNext ? EARLY_PCT : 0);
     solvedScale.value = usedScale;
     if (s.error) { error.value = s.error; return; }
     noteSpec(props.slot, spec.value);
     await showSolved(s);
+    if (s.early) sharpen();
   } catch (e) { error.value = String((e as Error).message ?? e); }
   finally { window.clearInterval(timer); solving.value = false; }
 }
+
+// ---------- an early look, sharpened while it is read ----------
+// The solve stopped at 1% of the pot so the result could open, and is now taken on to its real accuracy. Meanwhile the
+// solve itself is away: what can be shown is what was read beforehand, every decision before the next card comes.
+let earlyNext = false; let afterSharp: (() => Promise<void>) | null = null;
+const sharpening = ref(false); const sharpFrom = ref(0); const sharpTo = ref(0); const sharpNow = ref(0); const sharpPct = ref(0); const sharpNote = ref(""); const sharpStopping = ref(false);
+const SHARP_WAIT = "early look";
+function sharpen() {
+  const target = spec.value.accuracy_pct; const from = Math.max(0, ...(summary.value?.base_gain_pct ?? [EARLY_PCT]));
+  sharpening.value = true; sharpFrom.value = from; sharpTo.value = target; sharpNow.value = from; sharpPct.value = 0; sharpNote.value = ""; sharpStopping.value = false;
+  const first = summary.value?.base_iters ?? 0;
+  const t = window.setInterval(async () => {
+    try {
+      const g = await api.mwProgress(); if (g[1] < first) return; // not started yet: the numbers are another solve's
+      if (g[3] < 100 && g[4] > first) sharpNow.value = Math.min(sharpNow.value, g[3]);
+      // how far the gap has closed, on the scale it closes on
+      const done = from > target ? Math.log(from / Math.max(sharpNow.value, target)) / Math.log(from / target) : 1;
+      sharpPct.value = Math.max(sharpPct.value, Math.min(98, 100 * done));
+    } catch { /* keep the last reading */ }
+  }, 400);
+  // what others wait for is the solve alone, not what this page does once it is back
+  const cont = sapi.mwContinue(target, 4000, true);
+  noteSharpening(props.slot, cont, () => api.mwCancel());
+  void (async () => {
+    try {
+      const s = await cont;
+      if (s.error) sharpNote.value = s.error;
+      summary.value = { ...s, error: null, early: false }; saveState.value = "";
+      sharpening.value = false; resolveError.value = ""; myHandError.value = "";
+      try { await load(); } catch { history.value = []; line.value = []; await load(); }
+      const next = afterSharp; afterSharp = null; if (next) await next();
+    } catch (e) { sharpNote.value = String((e as Error).message ?? e).replace(/^Error: /, ""); }
+    finally { window.clearInterval(t); sharpening.value = false; sharpStopping.value = false; refreshMemory(); }
+  })();
+}
+function stopSharp() { sharpStopping.value = true; void api.mwCancel(); }
+/** the three solving states in which the result's controls wait */
+const tied = computed(() => relocking.value || sharpening.value);
 
 // ---------- results ----------
 const which = ref<"base" | "locked">("base");
@@ -946,7 +1007,13 @@ async function play(i: number) {
   if (!node.value || node.value.kind !== "player" || loading) return;
   line.value.push({ player: node.value.player, label: actionText(node.value.actions[i]), p: lineProb.value * node.value.action_freqs[i] });
   history.value.push(i);
-  await load();
+  try { await load(); }
+  catch (e) {
+    if (!sharpening.value) throw e;
+    // not among the decisions read before the sharpening began: step back and say when it opens
+    history.value.pop(); line.value.pop(); sharpNote.value = "That line opens when the sharpening is done.";
+    await load().catch(() => undefined);
+  }
 }
 const dealable = computed(() => new Set((node.value?.cards ?? []).map((c) => c[1])));
 const onBoard = computed(() => new Set((node.value?.board ?? []).map((c) => RANK_CHARS.indexOf(c[0]) * 4 + SUIT_CHARS.indexOf(c[1]))));
@@ -955,7 +1022,7 @@ const canExact = computed(() => node.value?.kind === "chance" && node.value.stre
 const exactMode = ref(false);
 const resolving = ref(false);
 /** why the result's tools cannot be used this moment, for their tooltips */
-const toolWait = computed(() => (relocking.value ? "This result is being solved again with the lock. Practice, Difference and Adjust come back when it has finished." : ""));
+const toolWait = computed(() => (sharpening.value ? "This is an early look: the solve is still being sharpened. Practice, Difference and Adjust open when that is done." : relocking.value ? "This result is being solved again with the lock. Practice, Difference and Adjust come back when it has finished." : ""));
 const resolveError = ref("");
 const exactSummary = ref<api.Summary3 | null>(null);
 const exactAt = ref<{ which: string; prefix: number[] } | null>(null);
@@ -972,6 +1039,7 @@ async function deal(card: number) {
   const v = node.value;
   if (!v || v.kind !== "chance" || resolving.value || loading) return;
   resolveError.value = "";
+  if (sharpening.value) { sharpNote.value = `${v.street === "flop" ? "Turn" : "River"} cards open when the sharpening is done.`; return; }
   if (canExact.value && exactCard.value !== card && (exactMode.value || !dealable.value.has(card))) {
     resolving.value = true; progress.value = [1, 0, 300, 100, 0];
     const began = Date.now(); elapsed.value = 0;
@@ -1542,7 +1610,7 @@ watch(rareAt, () => { rare.value = null; });
 async function solveSimpler() {
   if (!lastPayload || !rare.value?.length || !props.openNew) return;
   // the habit is left out: the simpler tree is compared with normal play
-  const p: Custom3 = { ...lastPayload, habitSeat: -1, profile: null, removed: [...(lastPayload.removed ?? []), ...rare.value.map((r) => r.edit)] };
+  const p: Custom3 = { ...lastPayload, early: false, habitSeat: -1, profile: null, removed: [...(lastPayload.removed ?? []), ...rare.value.map((r) => r.edit)] };
   simplerBusy.value = "Solving the simpler tree…"; rareError.value = "";
   const cards = lastPayload.board.map((c) => { const r = RANK_CHARS[c >> 2]; return (r === "T" ? "10" : r) + SUIT_SYMBOL[SUIT_CHARS[c & 3]]; }).join(" ");
   try { const r = await props.openNew(p, `Simpler: ${cards} · ${lastPayload.names.join(", ")}`); if (!r.ok) rareError.value = r.error; }
@@ -1577,7 +1645,7 @@ async function solveWithSize(here: boolean) {
   sizeError.value = "";
   const chips = newSize.value.chips;
   // the habit is left out, as for the simpler tree: the new tree is compared with normal play
-  const p: Custom3 = { ...lastPayload, habitSeat: -1, profile: null, line: undefined, goto: [...history.value], added: [...(lastPayload.added ?? []), `${v.edit_line ?? ""}+${chips}`] };
+  const p: Custom3 = { ...lastPayload, early: false, habitSeat: -1, profile: null, line: undefined, goto: [...history.value], added: [...(lastPayload.added ?? []), `${v.edit_line ?? ""}+${chips}`] };
   const cards = lastPayload.board.map((c) => { const r = RANK_CHARS[c >> 2]; return (r === "T" ? "10" : r) + SUIT_SYMBOL[SUIT_CHARS[c & 3]]; }).join(" ");
   sizeBusy.value = "Solving with the new size…";
   try {
@@ -1603,6 +1671,7 @@ const myCell = computed(() => {
   return hi === lo ? hi * 13 + hi : myHand.value[1] === myHand.value[3] ? hi * 13 + lo : lo * 13 + hi;
 });
 async function trackHand() {
+  if (sharpening.value) { myHandError.value = "One hand can be followed when the sharpening is done."; return; }
   const h = normHand(myHandInput.value);
   if (!h) { myHandError.value = "Type two cards with suits, like AhKd or 7c7d."; return; }
   if (h.slice(0, 2) === h.slice(2)) { myHandError.value = "Those are the same card twice."; return; }

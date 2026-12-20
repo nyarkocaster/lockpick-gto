@@ -44,7 +44,7 @@ fn handle(mut req: tiny_http::Request, slots: Arc<Slots>, prog: Arc<StudyProgres
         }
         "mw_solve" => {
             let spec: mw::Spec3 = serde_json::from_value(args["spec"].clone()).map_err(|e| e.to_string())?;
-            Ok(serde_json::to_value(mslots.solve(slot, &spec, &mprog)).unwrap())
+            Ok(serde_json::to_value(mslots.solve_early(slot, &spec, &mprog, args["earlyPct"].as_f64().unwrap_or(0.0))).unwrap())
         }
         "mw_node" => {
             let hist: Vec<usize> = serde_json::from_value(args["history"].clone()).map_err(|e| e.to_string())?;
@@ -65,7 +65,10 @@ fn handle(mut req: tiny_http::Request, slots: Arc<Slots>, prog: Arc<StudyProgres
         "study_shelve" => Ok(serde_json::to_value(state.lock().unwrap().shelve(args["id"].as_u64().unwrap_or(0) as u32)?).unwrap()),
         "study_unshelve" => Ok(serde_json::to_value(state.lock().unwrap().unshelve(args["id"].as_u64().unwrap_or(0) as u32, args["keep"].as_u64().map(|x| x as u32))?).unwrap()),
         "study_unshelf" => Ok(serde_json::to_value(state.lock().unwrap().unshelf(args["id"].as_u64().unwrap_or(0) as u32)).unwrap()),
-        "mw_continue" => Ok(serde_json::to_value(mslots.further(slot, args["accuracyPct"].as_f64().unwrap_or(0.5), args["moreIters"].as_u64().unwrap_or(500) as u32, &mprog)).unwrap()),
+        "mw_continue" => {
+            let (pct, more) = (args["accuracyPct"].as_f64().unwrap_or(0.5), args["moreIters"].as_u64().unwrap_or(500) as u32);
+            Ok(serde_json::to_value(if args["keepViews"].as_bool().unwrap_or(false) { mslots.further_keeping(slot, pct, more, &mprog) } else { mslots.further(slot, pct, more, &mprog) }).unwrap())
+        }
         "mw_review" => {
             let steps: Vec<multiway::study::Review3Step> = serde_json::from_value(args["steps"].clone()).map_err(|e| e.to_string())?;
             Ok(serde_json::to_value(mslots.review(slot, args["which"].as_str() == Some("locked"), args["hero"].as_u64().unwrap_or(0) as usize, args["hand"].as_str().unwrap_or(""), &steps)?).unwrap())
