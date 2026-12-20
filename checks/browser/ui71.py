@@ -19,14 +19,14 @@ async def main():
         if not await D.count(): bad.append("the dialog did not open from Settings"); print(bad); return
         if await pg.locator("[data-settings]").count(): bad.append("Settings stayed open behind the dialog")
         text = await D.locator("[data-report-text]").input_value(); print(text)
-        for want in ("Lockpick GTO 0.15.0", "What happened:", "Version: 0.15.0", "System:", "Memory:", "Page: Study a spot", "Results open: 0", "a test error for the report"):
+        for want in ("Lockpick GTO 0.16.0", "What happened:", "Version: 0.16.0", "System:", "Memory:", "Page: Study a spot", "Results open: 0", "a test error for the report"):
             if want not in text: bad.append(f"the report lacks '{want}'")
         sel = await D.locator("[data-report-text]").evaluate("e => e.value.slice(e.selectionStart, e.selectionEnd)")
         if sel != "(write here)": bad.append("the first line to fill in is not selected")
         await pg.keyboard.type("The chart went blank.")
         await D.locator("[data-report-copy]").click(); await pg.wait_for_timeout(300)
         clip = await pg.evaluate("navigator.clipboard.readText()")
-        if "The chart went blank." not in clip or "Version: 0.15.0" not in clip: bad.append("the clipboard does not hold the edited report")
+        if "The chart went blank." not in clip or "Version: 0.16.0" not in clip: bad.append("the clipboard does not hold the edited report")
         places = [await x.inner_text() for x in await D.locator("[data-report-open]").all()]; print("places:", places)
         if len(places) != 2 or "Discord" not in places[0]: bad.append("the Discord is not the first place offered")
         await pg.screenshot(path="/tmp/shots/report.png")

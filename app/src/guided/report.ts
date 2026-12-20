@@ -4,7 +4,7 @@ import { ref } from "vue";
 import { memory } from "./memory";
 import { colourSet } from "./palette";
 
-export const VERSION = "0.15.0";
+export const VERSION = "0.16.0";
 export const DISCORD = "https://discord.gg/Fy643GuCgU";
 /** where reports go, the usual place first */
 export const REPORT_PLACES: { id: string; name: string; url: string; how: string }[] = [
