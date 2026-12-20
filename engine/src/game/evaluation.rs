@@ -12,6 +12,20 @@ fn min(x: f64, y: f64) -> f64 {
 }
 
 impl PostFlopGame {
+    /// `evaluate_internal` compiled for processors with AVX2. Same arithmetic, same order, same numbers.
+    #[cfg(target_arch = "x86_64")]
+    #[target_feature(enable = "avx2")]
+    pub(super) unsafe fn evaluate_internal_wide(
+        &self,
+        result: &mut [MaybeUninit<f32>],
+        node: &PostFlopNode,
+        player: usize,
+        cfreach: &[f32],
+    ) {
+        self.evaluate_internal(result, node, player, cfreach)
+    }
+
+    #[inline(always)]
     pub(super) fn evaluate_internal(
         &self,
         result: &mut [MaybeUninit<f32>],

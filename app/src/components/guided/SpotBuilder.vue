@@ -503,6 +503,10 @@
                 <label class="field"><span>Raises</span><input v-model="sizes.raise" class="input w-24" /></label>
                 <label class="field"><span>Accuracy (% of pot)</span><input v-model.number="accuracyPct" type="number" min="0.05" max="5" step="0.05" class="input w-24" /></label>
                 <p class="hint basis-full">Bet sizes are shares of the pot, separated by commas (“33%, 75%”). Raises are multiples of the bet (“3x”). “e” is the size that puts the stacks in with equal-sized bets over the streets left (“2e”: over two streets), and “a” is all-in. More sizes mean a slower solve and more memory.</p>
+                <label class="flex items-start gap-2 basis-full cursor-pointer" data-river-shove>
+                  <input v-model="sizes.riverShove" type="checkbox" class="mt-1" />
+                  <span><b>On the river, raises are all-in only.</b> <span class="hint">A smaller solve, and the deeper the stacks the more it saves: under a tenth of the memory at 25 bb, about a fifth at 100 bb, about a quarter at 200 bb (the figure by the Solve button shows what it does here). It changes the play a little: on a 50 bb chart solved both ways, no hand moved by more than 2 points.</span></span>
+                </label>
                 <label class="flex items-start gap-2 basis-full cursor-pointer">
                   <input v-model="autoSizes" type="checkbox" class="mt-1" />
                   <span><b>Pick the bet sizes for me.</b> <span class="hint">A rough first solve tries 33, 50, 75, 100 and 150% of the pot on the {{ board.length === 3 ? "flop" : board.length === 4 ? "turn" : "river" }} and keeps the two each player uses most; the real solve then uses those instead of the sizes typed above for that street. Later streets keep the sizes above. Adds time, and the first solve needs more memory than the figure shown.</span></span>
@@ -674,7 +678,7 @@
             <div class="flex items-center gap-2">
               <span class="lockpins" aria-hidden="true"><i v-for="k in 5" :key="k" :class="solvePct >= k * 20 ? 'set' : solvePct >= (k - 1) * 20 ? 'now' : ''"></i></span>
               <b class="flex-1 min-w-0">{{ phaseText }}</b>
-              <span class="text-sm tabular-nums font-bold">{{ elapsedText }}</span>
+              <span class="text-sm tabular-nums font-bold">{{ elapsedText }}<span v-if="timeLeft" class="font-normal text-muted" data-time-left> · {{ timeLeft }}</span></span>
             </div>
             <div class="blockbar mt-2" role="progressbar" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(solvePct)">
               <i v-for="k in 32" :key="k" :class="k <= Math.max(1, Math.round(solvePct / 100 * 32)) ? 'on' : ''"></i>
@@ -696,6 +700,10 @@
           <p v-if="spot.players.length && board.length >= 3 && !solving" class="mt-1.5 text-xs">
             <button class="underline text-muted hover:text-accent" title="Ranges, board, pot, stacks and bet sizes as plain text, to paste into another solver or a note" @click="copySetup">{{ setupCopied || "Copy this setup as text" }}</button>
           </p>
+          <div v-if="!problem && !solving && (estimate.problem || estimate.slow) && canShove" class="mt-2 text-sm" data-shove-offer>
+            <button class="btn-quiet" @click="sizes.riverShove = true">Make it smaller: river raises all-in only</button>
+            <p class="hint mt-1">Keeps every bet size. It takes off about a fifth of the memory at 100 bb and a quarter at 200 bb, less on short stacks; the figure above shows what it does here.</p>
+          </div>
           <div v-if="!problem && !solving && (estimate.problem || estimate.slow) && canShrink" class="mt-2 text-sm">
             <button class="btn-quiet" @click="shrink">Make it smaller: one bet size per street</button>
             <p class="hint mt-1">Keeps the first size typed for each street{{ spot.players.length === 3 ? " and a sample of later cards" : "" }}. Starting on the turn (a fourth board card) shrinks a spot far more.</p>
@@ -743,7 +751,8 @@ import type { ReviewStep } from "../../guided/api";
 import { useStore } from "../../store";
 import { RANGES, RANK_CHARS, SUIT_CHARS, SUIT_COLOR, SUIT_SYMBOL, cardStr, PROFILES, type ScenarioResult } from "../../guided/data";
 import { importRange, parseRange, rangePercent } from "../../guided/rangeTools";
-import { report, solvePercent } from "../../guided/activity";
+import { report } from "../../guided/activity";
+import { SolvePace, leftWords } from "../../guided/pace";
 import { working } from "../../guided/working";
 import { studyCancel, studyProgress } from "../../guided/api";
 import type { StudySpec } from "../../guided/api";
@@ -1006,7 +1015,7 @@ function randomBoard(kind: string) {
 // extras
 const exploitSeat = ref("");
 watch(() => opponentsInSpot.value.map((p) => p.seat).join(","), () => { if (!opponentsInSpot.value.some((p) => p.seat === exploitSeat.value)) exploitSeat.value = ""; });
-const sizes = reactive({ pfrFlop: "33%, 66%", callerFlop: "33%", turn: "75%", river: "75%", raise: "3x" });
+const sizes = reactive({ pfrFlop: "33%, 66%", callerFlop: "33%", turn: "75%", river: "75%", raise: "3x", riverShove: false });
 // what the old Classic solver tab had and this page did not: lead sizes, hand-made tree changes, folded players' cards
 /** Chips per big blind for tournament spots. It was 10, which rounded a pot with an ante in it (2.25 bb became 2.3). */
 const TOURNEY_CHIPS = 100;
@@ -1103,7 +1112,7 @@ function payload(): { two?: Solve2; three?: Solve3 } {
         description: pre.value.story + left, oopName: oop.name, ipName: ip.name,
       },
       format: tourney ? "hu" : "live", chips: k, board: [...board.value], profile, heroHand: heroHand.value, ...(practiceNext ? { practiceWorst: true } : {}), ...(preLine() ? { pre: preLine()! } : {}), line: board.value.length === 3 ? reviewLine(oop.seat, ip.seat, k) : undefined, autoSizes: autoSizes.value,
-      overrides: { oop_flop_bet: oop.raisedLast ? sizes.pfrFlop : sizes.callerFlop, ip_flop_bet: oop.raisedLast ? sizes.callerFlop : sizes.pfrFlop, turn_bet: sizes.turn, river_bet: sizes.river, raise: sizes.raise, accuracy_pct: accuracyPct.value, min_bet: Math.max(1, Math.round(table.bb * k)), ...advOverrides(),
+      overrides: { oop_flop_bet: oop.raisedLast ? sizes.pfrFlop : sizes.callerFlop, ip_flop_bet: oop.raisedLast ? sizes.callerFlop : sizes.pfrFlop, turn_bet: sizes.turn, river_bet: sizes.river, raise: sizes.raise, river_raise: sizes.riverShove ? "a" : "", accuracy_pct: accuracyPct.value, min_bet: Math.max(1, Math.round(table.bb * k)), ...advOverrides(),
         ...(icmActive.value && icmOthers.value.length && numList(icmPayouts.value).length ? { icm: { payouts: numList(icmPayouts.value), oop_stack: Math.round(oop.behind * k), ip_stack: Math.round(ip.behind * k), others: icmOthers.value.map((x) => Math.round(x * k)), ...bountyPart.value } } : {}) },
     } };
   }
@@ -1314,7 +1323,7 @@ async function restore(d: unknown): Promise<boolean> {
     for (const [k, v] of Object.entries(x.edits ?? {})) edits[k] = v;
     touched3.value = !!x.touched3;
     board.value = Array.isArray(x.board) ? [...x.board] : board.value;
-    if (x.sizes) Object.assign(sizes, x.sizes);
+    if (x.sizes) { Object.assign(sizes, x.sizes); sizes.riverShove = !!x.sizes.riverShove; }
     if (x.adv) Object.assign(adv, x.adv);
     accuracyPct.value = x.accuracyPct ?? 0.5; autoSizes.value = !!x.autoSizes;
     rakePct.value = x.rakePct ?? 0; rakeCap.value = x.rakeCap ?? 0;
@@ -1354,6 +1363,8 @@ async function copySetup() {
 
 // a spot that does not fit: the cheapest cut is one bet size a street
 const firstSize = (t: string) => t.split(",")[0].trim();
+/** the lighter cut: keeps every bet size, and makes river raises all-in only */
+const canShove = computed(() => spot.value.players.length === 2 && !sizes.riverShove);
 const canShrink = computed(() => (spot.value.players.length === 3 ? sizing3.value !== "simple" || later3.value !== "fast" : [sizes.pfrFlop, sizes.callerFlop, sizes.turn, sizes.river].some((t) => t.includes(",")) || autoSizes.value));
 function shrink() {
   if (spot.value.players.length === 3) { touched3.value = true; sizing3.value = "simple"; later3.value = "fast"; return; }
@@ -1408,6 +1419,11 @@ async function readProgress(kind: "two" | "three") {
 const stopping = ref(false);
 function stopNow() { stopping.value = true; void stopEarly(); }
 let first = { step: 0, gap: 0 }; let last = { step: 0, gap: 0 }; const solvePct = ref(0);
+// the bar is driven by the clock (see guided/pace.ts): it keeps an estimate of when the solve will end and always
+// moves at the speed that gets it there, so it neither stands still between measurements nor jumps at them
+let pace: SolvePace | null = null; const timeLeft = ref("");
+/** the stack behind over the pot of the solve under way: deep spots take more steps than shallow ones */
+let solveSpr = 0;
 const gapAt = ref(0); // three players: the step at which the gap on show was measured (it is measured at widening intervals)
 const targetGap = computed(() => (solving.value === "two" ? accuracyPct.value : 0));
 const stageText = computed(() => {
@@ -1419,14 +1435,18 @@ const stageText = computed(() => {
   return `Step ${step}. Within ${gap.toFixed(2)}% of the pot of balanced play${stale ? ` when last measured, at step ${gapAt.value}` : ""}${targetGap.value ? `; it stops at ${targetGap.value}%` : ""}.`;
 });
 watch(() => [solving.value, progress.value, elapsed.value] as const, ([on, g]) => {
-  if (!on) { first = { step: 0, gap: 0 }; last = { step: 0, gap: 0 }; solvePct.value = 0; pass.value = 1; stopping.value = false; report("builder", null); return; }
+  if (!on) { first = { step: 0, gap: 0 }; last = { step: 0, gap: 0 }; solvePct.value = 0; pass.value = 1; stopping.value = false; pace = null; timeLeft.value = ""; report("builder", null); return; }
   // the step count starting again is the next run of the same solve: the bar carries on, it does not start over
-  if (g[1] === 0 || g[1] < first.step || g[1] < last.step) { if (first.step > 0 || last.step > 0) pass.value = Math.min(passes.value, pass.value + 1); first = { step: 0, gap: 0 }; last = { step: 0, gap: 0 }; }
+  if (g[1] === 0 || g[1] < first.step || g[1] < last.step) { if (first.step > 0 || last.step > 0) { pass.value = Math.min(passes.value, pass.value + 1); pace = null; } first = { step: 0, gap: 0 }; last = { step: 0, gap: 0 }; }
   const read = g[1] > 0 && g[3] !== 100; // 100 stands for "no reading yet"
   const readAt = gapAt.value > 0 ? gapAt.value : g[1];
   if (!first.gap && read) first = { step: readAt, gap: g[3] };
   if (read && g[3] !== last.gap) last = { step: readAt, gap: g[3] }; // the reading is taken every few steps and stands until the next
-  solvePct.value = Math.max(solvePct.value, (100 * (pass.value - 1) + solvePercent(first, last, g[1], targetGap.value, g[2])) / passes.value);
+  if (!pace) pace = new SolvePace(targetGap.value, 1000, board.value.length, solveSpr);
+  const now = pace.tick(Date.now(), g[1], last.gap ? last : null, g[2]);
+  solvePct.value = Math.max(solvePct.value, (100 * (pass.value - 1) + now.pct) / passes.value);
+  // the time left is for the run under way; with a second run still to come it is not the whole wait, so it is not shown
+  timeLeft.value = pass.value === passes.value && !stopping.value ? leftWords(now.left) : "";
   const what = leaksRunning.value ? `Leak finder, hand ${leakAt.value} of ${leakGoal.value}` : queueRunning.value ? "Queue" : "Solving";
   report("builder", { label: what, pct: solvePct.value, clock: elapsedText.value, detail: stageText.value, view: "builder", open: () => void showSolving() });
 });
@@ -1448,6 +1468,7 @@ async function solveNow(saveAs?: string): Promise<{ ok: boolean; error: string }
   if (problem.value || estimate.problem) return { ok: false, error: problem.value || estimate.problem };
   const p = payload(); const kind = p.two ? "two" : "three"; const snap = snapshot();
   solvingSetup.value = snap; setupKey.value = JSON.stringify(snap);
+  solveSpr = p.two && p.two.res.pot > 0 ? p.two.res.stack / p.two.res.pot : 0;
   await markLeftOver(kind);
   solving.value = kind; runError.value = ""; progress.value = [0, 0, 1, 100]; withHabit.value = !!(p.two?.profile || (p.three && p.three.habitSeat >= 0));
   const began = Date.now(); elapsed.value = 0;

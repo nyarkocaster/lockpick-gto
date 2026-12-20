@@ -46,3 +46,6 @@ path="src/drill_check.rs"
 [[bin]]
 name="rules_audit"
 path="src/rules_audit.rs"
+[[bin]]
+name="speedprobe"
+path="src/speedprobe.rs"

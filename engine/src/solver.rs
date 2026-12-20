@@ -132,8 +132,98 @@ pub fn solve_step<T: Game>(game: &T, current_iteration: u32) {
     }
 }
 
+// The walk over the tree exists twice: once compiled for any 64-bit processor, and once compiled for processors
+// with AVX2 (2013 and later), where its inner loops handle eight numbers at a time instead of four. Which one runs
+// is decided once, when the program starts, from what the processor reports. Both do the same arithmetic in the
+// same order and give the same numbers.
+
+/// One of the two compiled copies of the walk.
+trait Lane {
+    const WIDE: bool;
+    fn go<T: Game>(
+        result: &mut [MaybeUninit<f32>],
+        game: &T,
+        node: &mut T::Node,
+        player: usize,
+        cfreach: &[f32],
+        params: &DiscountParams,
+    );
+}
+
+/// The copy that runs on any 64-bit processor.
+struct Plain;
+/// The copy for processors with AVX2.
+struct Wide;
+
+impl Lane for Plain {
+    const WIDE: bool = false;
+    #[inline(never)]
+    fn go<T: Game>(
+        result: &mut [MaybeUninit<f32>],
+        game: &T,
+        node: &mut T::Node,
+        player: usize,
+        cfreach: &[f32],
+        params: &DiscountParams,
+    ) {
+        solve_node::<T, Plain>(result, game, node, player, cfreach, params)
+    }
+}
+
+impl Lane for Wide {
+    const WIDE: bool = true;
+    #[inline(always)]
+    fn go<T: Game>(
+        result: &mut [MaybeUninit<f32>],
+        game: &T,
+        node: &mut T::Node,
+        player: usize,
+        cfreach: &[f32],
+        params: &DiscountParams,
+    ) {
+        #[cfg(target_arch = "x86_64")]
+        // only reached when `wide_lane()` found AVX2
+        unsafe {
+            solve_node_wide(result, game, node, player, cfreach, params)
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        solve_node::<T, Plain>(result, game, node, player, cfreach, params)
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+#[target_feature(enable = "avx2")]
+unsafe fn solve_node_wide<T: Game>(
+    result: &mut [MaybeUninit<f32>],
+    game: &T,
+    node: &mut T::Node,
+    player: usize,
+    cfreach: &[f32],
+    params: &DiscountParams,
+) {
+    solve_node::<T, Wide>(result, game, node, player, cfreach, params)
+}
+
 /// Recursively solves the counterfactual values.
+#[inline]
 fn solve_recursive<T: Game>(
+    result: &mut [MaybeUninit<f32>],
+    game: &T,
+    node: &mut T::Node,
+    player: usize,
+    cfreach: &[f32],
+    params: &DiscountParams,
+) {
+    if wide_lane() {
+        Wide::go(result, game, node, player, cfreach, params)
+    } else {
+        Plain::go(result, game, node, player, cfreach, params)
+    }
+}
+
+/// The walk itself, compiled into each copy.
+#[inline(always)]
+fn solve_node<T: Game, L: Lane>(
     result: &mut [MaybeUninit<f32>],
     game: &T,
     node: &mut T::Node,
@@ -143,7 +233,7 @@ fn solve_recursive<T: Game>(
 ) {
     // return the counterfactual values when the `node` is terminal
     if node.is_terminal() {
-        game.evaluate(result, node, player, cfreach);
+        game.evaluate_lane(result, node, player, cfreach, L::WIDE);
         return;
     }
 
@@ -153,7 +243,7 @@ fn solve_recursive<T: Game>(
     // simply recurse when the number of actions is one
     if num_actions == 1 && !node.is_chance() {
         let child = &mut node.play(0);
-        solve_recursive(result, game, child, player, cfreach, params);
+        L::go(result, game, child, player, cfreach, params);
         return;
     }
 
@@ -179,7 +269,7 @@ fn solve_recursive<T: Game>(
 
         // compute the counterfactual values of each action
         for_each_child(node, |action| {
-            solve_recursive(
+            L::go(
                 row_mut(cfv_actions.lock().spare_capacity_mut(), action, num_hands),
                 game,
                 &mut node.play(action),
@@ -226,7 +316,7 @@ fn solve_recursive<T: Game>(
     else if node.player() == player {
         // compute the counterfactual values of each action
         for_each_child(node, |action| {
-            solve_recursive(
+            L::go(
                 row_mut(cfv_actions.lock().spare_capacity_mut(), action, num_hands),
                 game,
                 &mut node.play(action),
@@ -340,7 +430,7 @@ fn solve_recursive<T: Game>(
 
         // compute the counterfactual values of each action
         for_each_child(node, |action| {
-            solve_recursive(
+            L::go(
                 row_mut(cfv_actions.lock().spare_capacity_mut(), action, num_hands),
                 game,
                 &mut node.play(action),
@@ -383,7 +473,7 @@ fn regret_matching(regret: &[f32], num_actions: usize) -> Vec<f32, StackAlloc> {
 
 /// Computes the strategy by regret-matching algorithm.
 #[cfg(not(feature = "custom-alloc"))]
-#[inline]
+#[inline(always)]
 fn regret_matching(regret: &[f32], num_actions: usize) -> Vec<f32> {
     let mut strategy = Vec::with_capacity(regret.len());
     let uninit = strategy.spare_capacity_mut();
@@ -427,7 +517,7 @@ fn regret_matching_compressed(regret: &[i16], num_actions: usize) -> Vec<f32, St
 
 /// Computes the strategy by regret-matching algorithm.
 #[cfg(not(feature = "custom-alloc"))]
-#[inline]
+#[inline(always)]
 fn regret_matching_compressed(regret: &[i16], num_actions: usize) -> Vec<f32> {
     let mut strategy = Vec::with_capacity(regret.len());
     strategy.extend(regret.iter().map(|&r| r.max(0) as f32));

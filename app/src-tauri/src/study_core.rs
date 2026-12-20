@@ -325,6 +325,10 @@ pub struct StudySpec {
     pub turn_bet: String,
     pub river_bet: String,
     pub raise: String,
+    /// raise sizes on the river when they differ from `raise` ("a": all-in only, which makes the solve a good deal
+    /// smaller on deep stacks); empty = the same as `raise`
+    #[serde(default)]
+    pub river_raise: String,
     pub allin_threshold: f64,
     pub accuracy_pct: f32,
     pub max_iter: u32,
@@ -552,7 +556,9 @@ pub fn build_tree(spec: &StudySpec) -> Result<ActionTree, String> {
         rake_cap: if spec.rake_pct > 0.0 { if spec.rake_cap > 0.0 { spec.rake_cap } else { 1e12 } } else { 0.0 }, // no cap given: none
         flop_bet_sizes: [bs(&spec.oop_flop_bet)?, bs(&spec.ip_flop_bet)?],
         turn_bet_sizes: [bs(&spec.turn_bet)?, bs(&spec.turn_bet)?],
-        river_bet_sizes: [bs(&spec.river_bet)?, bs(&spec.river_bet)?],
+        river_bet_sizes: { let r = if spec.river_raise.trim().is_empty() { spec.raise.as_str() } else { spec.river_raise.as_str() };
+            let rs = |b: &str| BetSizeOptions::try_from((b, r)).map_err(|e| format!("River sizes '{b}' with raises '{r}': {e}"));
+            [rs(&spec.river_bet)?, rs(&spec.river_bet)?] },
         turn_donk_sizes: lead(&spec.turn_lead, "turn")?,
         river_donk_sizes: lead(&spec.river_lead, "river")?,
         add_allin_threshold: spec.allin_threshold,

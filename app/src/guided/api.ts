@@ -27,7 +27,7 @@ export interface Leak { player: number; street: string; effect: string; strength
 export interface IcmSpec { payouts: number[]; oop_stack: number; ip_stack: number; others: number[]; bounties?: number[]; bounty_paid_pct?: number; bounty_added_pct?: number }
 export interface StudySpec {
   oop_range: string; ip_range: string; board: string; pot: number; stack: number;
-  oop_flop_bet: string; ip_flop_bet: string; turn_bet: string; river_bet: string; raise: string;
+  oop_flop_bet: string; ip_flop_bet: string; turn_bet: string; river_bet: string; raise: string; /** raises on the river when they differ ("a": all-in only) */ river_raise?: string;
   /** the smallest legal opening bet in chips (the big blind); 0 or absent = none */
   min_bet?: number;
   allin_threshold: number; accuracy_pct: number; max_iter: number; leaks: Leak[]; threads: number; low_memory: boolean; freeze_rest: boolean; confidence: number;

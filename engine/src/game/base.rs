@@ -51,6 +51,25 @@ impl Game for PostFlopGame {
     }
 
     #[inline]
+    fn evaluate_lane(
+        &self,
+        result: &mut [MaybeUninit<f32>],
+        node: &Self::Node,
+        player: usize,
+        cfreach: &[f32],
+        wide: bool,
+    ) {
+        #[cfg(target_arch = "x86_64")]
+        if wide && self.bunching_num_dead_cards == 0 {
+            // `wide` is only set by the copy of the solver that runs when the processor has AVX2
+            unsafe { self.evaluate_internal_wide(result, node, player, cfreach) };
+            return;
+        }
+        let _ = wide;
+        self.evaluate(result, node, player, cfreach)
+    }
+
+    #[inline]
     fn chance_factor(&self, node: &Self::Node) -> usize {
         if node.turn == NOT_DEALT {
             45 - self.bunching_num_dead_cards

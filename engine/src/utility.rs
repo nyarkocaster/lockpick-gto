@@ -122,6 +122,7 @@ fn slice_absolute_max(slice: &[f32]) -> f32 {
 
 /// Obtains the maximum absolute value of the given slice.
 #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+#[inline(always)]
 fn slice_absolute_max(slice: &[f32]) -> f32 {
     if slice.len() < 16 {
         slice.iter().fold(0.0, |a, x| max(a, x.abs()))
@@ -186,6 +187,7 @@ fn slice_nonnegative_max(slice: &[f32]) -> f32 {
 
 /// Obtains the maximum value of the given non-negative slice.
 #[cfg(not(all(target_arch = "wasm32", target_feature = "simd128")))]
+#[inline(always)]
 fn slice_nonnegative_max(slice: &[f32]) -> f32 {
     if slice.len() < 16 {
         slice.iter().fold(0.0, |a, &x| max(a, x))
@@ -203,19 +205,25 @@ fn slice_nonnegative_max(slice: &[f32]) -> f32 {
 }
 
 /// Encodes the `f32` slice to the `i16` slice, and returns the scale.
-#[inline]
+#[inline(always)]
 pub(crate) fn encode_signed_slice(dst: &mut [i16], slice: &[f32]) -> f32 {
     let scale = slice_absolute_max(slice);
     let scale_nonzero = if scale == 0.0 { 1.0 } else { scale };
     let encoder = i16::MAX as f32 / scale_nonzero;
     dst.iter_mut()
         .zip(slice)
-        .for_each(|(d, s)| *d = unsafe { (s * encoder).round().to_int_unchecked::<i32>() as i16 });
+        // Rounds half away from zero, as `round()` does, written out as "add just under a half with the number's
+        // own sign, then cut off". On a processor without SSE4.1 `round()` is a library call for every number,
+        // which stops the loop from being vectorized; this form gives the same integers and vectorizes anywhere.
+        .for_each(|(d, s)| {
+            let x = s * encoder;
+            *d = unsafe { (x + 0.49999997f32.copysign(x)).to_int_unchecked::<i32>() as i16 }
+        });
     scale
 }
 
 /// Encodes the `f32` slice to the `u16` slice, and returns the scale.
-#[inline]
+#[inline(always)]
 pub(crate) fn encode_unsigned_slice(dst: &mut [u16], slice: &[f32]) -> f32 {
     let scale = slice_nonnegative_max(slice);
     let scale_nonzero = if scale == 0.0 { 1.0 } else { scale };
@@ -225,6 +233,23 @@ pub(crate) fn encode_unsigned_slice(dst: &mut [u16], slice: &[f32]) -> f32 {
         *d = unsafe { (s * encoder + 0.49999997).to_int_unchecked::<i32>() as u16 }
     });
     scale
+}
+
+/// Whether this processor can run the copy of the solver compiled for AVX2. Read once. Setting the environment
+/// variable `LOCKPICK_PLAIN` to anything but `0` keeps the program on the copy that runs anywhere.
+#[inline]
+pub fn wide_lane() -> bool {
+    static WIDE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *WIDE.get_or_init(|| {
+        #[cfg(target_arch = "x86_64")]
+        {
+            std::env::var("LOCKPICK_PLAIN").map_or(true, |v| v == "0") && std::is_x86_feature_detected!("avx2")
+        }
+        #[cfg(not(target_arch = "x86_64"))]
+        {
+            false
+        }
+    })
 }
 
 /// Applies the given swap to the given slice.

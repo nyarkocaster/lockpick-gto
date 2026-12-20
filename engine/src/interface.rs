@@ -30,6 +30,21 @@ pub trait Game: Send + Sync {
         cfreach: &[f32],
     );
 
+    /// The same as `evaluate`, for the copy of the solver compiled for AVX2 when `wide` is set. A game with no such
+    /// copy of its own just evaluates.
+    #[doc(hidden)]
+    #[inline]
+    fn evaluate_lane(
+        &self,
+        result: &mut [MaybeUninit<f32>],
+        node: &Self::Node,
+        player: usize,
+        cfreach: &[f32],
+        _wide: bool,
+    ) {
+        self.evaluate(result, node, player, cfreach)
+    }
+
     /// Returns the effective number of chances.
     #[doc(hidden)]
     fn chance_factor(&self, node: &Self::Node) -> usize;
