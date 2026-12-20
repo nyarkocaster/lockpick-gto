@@ -122,7 +122,7 @@ fn handle(mut req: tiny_http::Request, slots: Arc<Slots>, prog: Arc<StudyProgres
         }
         "study_continue" => {
             let spec: StudySpec = serde_json::from_value(args["spec"].clone()).map_err(|e| e.to_string())?;
-            let s = continue_any(&state, &spec, args["accuracyPct"].as_f64().unwrap_or(0.1) as f32, args["moreIters"].as_u64().unwrap_or(500) as u32, &prog)?;
+            let s = continue_keeping(&state, &spec, args["accuracyPct"].as_f64().unwrap_or(0.1) as f32, args["moreIters"].as_u64().unwrap_or(500) as u32, &prog, args["keepViews"].as_bool().unwrap_or(false))?;
             Ok(serde_json::to_value(s).unwrap())
         }
         "equity_count" => Ok(serde_json::to_value(equity_calc(args["rangeA"].as_str().unwrap_or(""), args["rangeB"].as_str().unwrap_or(""), args["board"].as_str().unwrap_or(""))?).unwrap()),

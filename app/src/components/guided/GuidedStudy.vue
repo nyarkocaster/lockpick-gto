@@ -40,6 +40,18 @@
       <AdjustQuiz v-else-if="adjustOn" :api="sapi" :others="others ?? []" :locked-name="summary?.locked ? (setRows.find((x) => x.id === curSet)?.name || solvedWith || 'the locks') : ''" :read="summary?.locked ? (currentSet?.what ?? '') : ''" :names="[built.oopName, built.ipName]" :fmt="fmt" :narrow="tight" :beside="showBeside" :can-beside="!narrow" :active="active" @beside="besideOn = !besideOn" @show="showFromAdjust" @close="adjustOn = false" />
       </div>
       <div v-if="(!practiceOn && !diffOn && !adjustOn) || showBeside" class="flex-1 min-h-0 min-w-0 flex flex-col">
+        <!-- an early look: what it is, how far the sharpening has come, and what waits for it -->
+        <div v-if="sharpening" class="shrink-0 mb-1.5 border border-rule bg-surface px-3 py-1.5 text-sm" style="border-left: 3px solid rgb(var(--gold))" role="status" aria-live="polite" data-sharp>
+          <div class="flex items-center gap-3 flex-wrap">
+            <span class="lockpins" aria-hidden="true"><i v-for="k in 5" :key="k" :class="sharpPct >= k * 20 ? 'set' : sharpPct >= (k - 1) * 20 ? 'now' : ''"></i></span>
+            <span class="min-w-0 flex-1"><b>An early look,</b> within {{ sharpFrom.toFixed(1) }}% of the pot. It is being sharpened to {{ sharpTo }}% and this page updates by itself. Turn and river cards and the tools open when that is done.</span>
+            <span class="tabular-nums whitespace-nowrap font-bold" data-sharp-now>±{{ expl.toFixed(2) }}%<span v-if="sharpLeft" class="font-normal text-muted" data-sharp-left> · {{ sharpLeft }}</span></span>
+            <button class="btn-quiet !py-0.5 shrink-0" :disabled="sharpStopping" title="Keep what the solve has reached so far and open everything now" @click="stopSharp">{{ sharpStopping ? "Stopping…" : "Stop here" }}</button>
+          </div>
+          <div class="mt-1.5 h-1 bg-rule overflow-hidden" role="progressbar" aria-label="Sharpening" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(sharpPct)"><div class="h-full" :style="{ width: `${sharpPct}%`, background: 'rgb(var(--gold))', transition: 'width 0.5s linear' }"></div></div>
+          <p v-if="sharpNote" class="mt-1 font-bold" data-sharp-note>{{ sharpNote }}</p>
+        </div>
+        <p v-else-if="sharpNote" class="shrink-0 mb-1.5 text-sm font-bold text-danger" role="alert" data-sharp-note>{{ sharpNote }}</p>
         <!-- which solve is on screen -->
         <div v-if="summary?.locked || lockSets.length" class="shrink-0 rounded-lg border border-mine bg-mine-light px-3 py-1.5">
           <div class="flex flex-wrap items-center gap-3">
@@ -58,9 +70,9 @@
             <!-- New spot on its own; the result's three tools joined in one row, the same whether or not New spot is here -->
             <button v-if="!tight" class="btn-quiet stk self-center shrink-0" @click="newSpot">New spot</button>
             <div v-if="!showBeside" class="toolrow" role="group" aria-label="Study this result" data-toolrow>
-            <button v-if="!summary?.icm || summary.icm.pct_per_chip" :title="toolWait || 'Play hands through this solve: the other player plays as the solve does, and every decision is priced'" :disabled="busy || relocking" @click="openPractice()">Practice</button>
-            <button :title="toolWait || 'What changes at this decision in another result (another bet size, stack or range), or in this result with its locks'" :disabled="busy || relocking" @click="diffOn = true">Difference</button>
-            <button :title="toolWait || 'Questions on how to play against the player the locks describe: fold more or less, bet more or less. Needs a solve with a lock or a habit.'" :disabled="busy || relocking" data-adjust-open @click="adjustOn = true">Adjust</button>
+            <button v-if="!summary?.icm || summary.icm.pct_per_chip" :title="toolWait || 'Play hands through this solve: the other player plays as the solve does, and every decision is priced'" :disabled="busy || relocking || sharpening" @click="openPractice()">Practice</button>
+            <button :title="toolWait || 'What changes at this decision in another result (another bet size, stack or range), or in this result with its locks'" :disabled="busy || relocking || sharpening" @click="diffOn = true">Difference</button>
+            <button :title="toolWait || 'Questions on how to play against the player the locks describe: fold more or less, bet more or less. Needs a solve with a lock or a habit.'" :disabled="busy || relocking || sharpening" data-adjust-open @click="adjustOn = true">Adjust</button>
             </div>
             <h1 class="sr-only" :title="built.description">{{ built.description }}</h1>
           </template>
@@ -68,6 +80,10 @@
             <!-- how good the solve is, in two short lines; the full sentence is the tooltip -->
             <div class="self-center text-right leading-tight text-xs text-muted">
               <span v-if="fromFile" class="whitespace-nowrap cursor-help" :title="`From a library file.${summary?.base_expl_pct ? ` Its flop was solved to within ${summary.base_expl_pct.toFixed(2)}% of the pot.` : ''} The flop is stored; each turn is solved when you pick its card.`">Library file<template v-if="summary?.base_expl_pct"><br />±{{ summary.base_expl_pct.toFixed(2) }}%</template></span>
+              <template v-else-if="sharpening">
+                <div class="whitespace-nowrap" role="status" data-sharp-head><b class="text-ink">±{{ expl.toFixed(2) }}%</b> → ±{{ sharpTo }}%</div>
+                <div class="whitespace-nowrap text-muted">sharpening</div>
+              </template>
               <template v-else-if="furthering">
                 <div class="whitespace-nowrap" role="status">step {{ iter }}<template v-if="expl < 100"> · ±{{ expl.toFixed(2) }}%</template></div>
                 <button class="underline font-bold text-accent" @click="cancel">Stop</button>
@@ -83,7 +99,7 @@
             </div>
             <!-- saving and the notebook, one above the other -->
             <div class="self-center flex flex-col items-stretch gap-1 relative">
-              <button v-if="!fromFile" class="btn-mini" title="Keep this solve in the library" @click="toggleSave">{{ savedId ? "Saved ✓" : "Save to library" }}</button>
+              <button v-if="!fromFile" class="btn-mini" :disabled="sharpening" :title="sharpening ? 'The solve can be saved when the sharpening is done' : 'Keep this solve in the library'" @click="toggleSave">{{ savedId ? "Saved ✓" : "Save to library" }}</button>
               <button class="btn-mini" @click="notebookOpen = true">Notebook<span v-if="notebook.length" class="ml-1 inline-flex min-w-[1rem] justify-center rounded-full bg-felt text-onfelt text-[10px] px-1">{{ notebook.length }}</span></button>
               <div v-if="saveOpen" class="absolute right-0 top-full mt-1 z-30 rounded-xl border border-rule bg-surface shadow-lg p-2 flex items-center gap-2 whitespace-nowrap">
                 <input v-model="saveName" class="input !w-64" aria-label="Name for this solve" @keyup.enter="saveNow" />
@@ -150,7 +166,7 @@
                   </template>
                 </div>
                 <h3 class="font-bold mt-5">Which cards matter</h3>
-                <CardReport class="mt-2" :board="node.board" :cards="node.cards" :names="[built.oopName, built.ipName]" :hero="heroIdx" :street="node.board.length === 3 ? 'turn' : 'river'" :reset-key="view + ':' + history.join(',')" :fmt="fmt" :load="loadCard" @pick="play($event, cardLabel($event))" />
+                <CardReport v-if="!sharpening" class="mt-2" :board="node.board" :cards="node.cards" :names="[built.oopName, built.ipName]" :hero="heroIdx" :street="node.board.length === 3 ? 'turn' : 'river'" :reset-key="view + ':' + history.join(',')" :fmt="fmt" :load="loadCard" @pick="play($event, cardLabel($event))" />
               </template>
 
               <template v-else>
@@ -214,7 +230,7 @@
                   The {{ turnNote.card[0] === "T" ? "10" : turnNote.card[0] }}{{ SUIT_SYMBOL[turnNote.card[1]] }} turn was solved on this computer in {{ turnNote.secs < 10 ? turnNote.secs.toFixed(1) : Math.round(turnNote.secs) }}s, to within {{ turnNote.expl_pct.toFixed(2) }}% of the pot.
                   The stored flop solve valued this card at {{ fmt(Math.round(turnNote.stored_ev[heroIdx] * 10) / 10) }} for {{ heroIdx === 0 ? built.oopName : built.ipName }}; this solve says {{ fmt(Math.round(turnNote.ev[heroIdx] * 10) / 10) }}.
                 </p>
-                <details v-if="!fromFile || node.board.length > 3" class="mt-3 rounded-lg border border-rule px-3 py-2" :open="lockOpen" @toggle="lockOpen = ($event.target as HTMLDetailsElement).open">
+                <details v-if="(!fromFile || node.board.length > 3) && !sharpening" class="mt-3 rounded-lg border border-rule px-3 py-2" :open="lockOpen" @toggle="lockOpen = ($event.target as HTMLDetailsElement).open">
                   <summary class="cursor-pointer text-sm font-bold">Change how {{ actorName }} plays here (node lock){{ manualLocks.length ? ` · ${manualLocks.length} set` : "" }}</summary>
                   <div v-if="lockOpen" class="mt-2 text-sm">
                     <p class="hint">Fix what this player does at this exact point, then solve again to see how everyone should adjust. Use it for reads like "this player never raises here".</p>
@@ -267,7 +283,7 @@
                     <p v-if="lockNote" class="text-sm font-bold text-accent mt-2" role="status">{{ lockNote }}</p>
                   </div>
                 </details>
-                <details v-if="!fromFile && canAddSize" class="mt-2 rounded-lg border border-rule px-3 py-2" :open="sizeOpen" @toggle="sizeOpen = ($event.target as HTMLDetailsElement).open">
+                <details v-if="!fromFile && canAddSize && !sharpening" class="mt-2 rounded-lg border border-rule px-3 py-2" :open="sizeOpen" @toggle="sizeOpen = ($event.target as HTMLDetailsElement).open">
                   <summary class="cursor-pointer text-sm font-bold">Add a {{ facingBet ? "raise" : "bet" }} size for {{ actorName }} here</summary>
                   <div v-if="sizeOpen" class="mt-2 text-sm">
                     <p class="hint">Gives this one decision an extra size, any size, and solves the spot again: in a new tab so the two can be compared, or here in place of this result. Use it to ask "what if a big overbet were allowed here?". To make the player always use the new size, add a node lock on it in the new tab.</p>
@@ -441,7 +457,8 @@
               <EquityGraph brief class="mt-1" :curves="node.curves" :names="[built.oopName, built.ipName]" />
             </section>
               </div>
-              <div v-show="sideTab === 'tools'" class="space-y-2 mt-2">
+              <p v-if="sharpening && sideTab !== 'overview'" class="mt-2 text-sm font-bold" role="status">These open when the sharpening is done{{ sharpLeft ? ` (${sharpLeft})` : "" }}.</p>
+              <div v-show="sideTab === 'tools' && !sharpening" class="space-y-2 mt-2">
             <section v-if="!fromFile" class="panel">
               <h3 class="font-bold">Make it simpler to play</h3>
               <p class="hint mt-1">A solved strategy uses more bet sizes and more mixing than a person can carry to the table. These two tools show what can be dropped and what dropping it costs.</p>
@@ -490,7 +507,7 @@
               <div class="flex flex-wrap items-center gap-2 mt-1 text-sm">
                 <span>With each of my hands dropping actions it takes under</span>
                 <span class="inline-flex items-center gap-1"><input v-model.number="roundPct" type="number" min="1" max="50" step="1" class="input !py-1 !px-2 !w-20" aria-label="How rarely a hand takes an action before the action is dropped, in percent" list="round-usual" />% of the time</span><datalist id="round-usual"><option value="10"></option><option value="25"></option><option value="50"></option></datalist>
-                <button class="btn-quiet" :disabled="relocking || furthering" @click="costOfRounding">{{ relocking && roundRunning ? `Solving… ${iter} of ${maxIter}` : "Solve it and show the cost" }}</button>
+                <button class="btn-quiet" :disabled="relocking || furthering || sharpening" @click="costOfRounding">{{ relocking && roundRunning ? `Solving… ${iter} of ${maxIter}` : "Solve it and show the cost" }}</button>
               </div>
               <div v-if="roundCost" class="mt-2 rounded-lg border border-felt bg-felt-light p-3 text-sm" role="status">
                 <p class="font-bold text-base">{{ roundCost.loss > 0 ? `It costs ${fmt(roundCost.loss)} a hand, ${roundCost.pct.toFixed(1)}% of the pot.` : "It costs nothing that can be measured." }}</p>
@@ -511,7 +528,7 @@
               </div>
             </section>
               </div>
-              <div v-show="sideTab === 'ranges'" class="space-y-2 mt-2">
+              <div v-show="sideTab === 'ranges' && !sharpening" class="space-y-2 mt-2">
             <section v-if="node.curves && node.curves.length" class="panel">
               <h3 class="font-bold">Who has the stronger range</h3>
               <EquityGraph class="mt-2" :curves="node.curves" :names="[built.oopName, built.ipName]" />
@@ -524,7 +541,7 @@
             </section>
                 <p v-if="node.kind !== 'player' && !(node.curves && node.curves.length)" class="text-sm text-muted">Range details show at a decision. Pick a card or go back a step.</p>
               </div>
-              <div v-show="sideTab === 'hands'" class="mt-3">
+              <div v-show="sideTab === 'hands' && !sharpening" class="mt-3">
         <section v-if="node.kind === 'player' && node.combos.length" class="panel">
           <h3 class="font-bold">Every hand {{ actorName }} can hold</h3>
           <HandsTable class="mt-2" :combos="node.combos" :actions="node.actions.map((_x, a) => shortAction(a))" :colors="colors" :pot="node.pot" :selected="selectedCell" :fmt-ev="fmt" :only="typeHands" :act="soloAct" @select="selectCell" />
@@ -608,6 +625,8 @@
 </template>
 
 <script setup lang="ts">
+import { EARLY_PCT, noteSharpening, wantsEarly } from "../../guided/sharpen";
+import { SolvePace, leftWords } from "../../guided/pace";
 import { useStore } from "../../store";
 import { activity, lingering, reportWhile } from "../../guided/activity";
 import EvCompare from "./EvCompare.vue";
@@ -724,7 +743,7 @@ const tight = computed(() => props.narrow || showBeside.value);
 const wide = computed(() => wideNow.value && !tight.value);
 const newSpot = () => emit("new"); // the result stays open in its tab
 watch(step, (v) => { if (v === "setup" && custom.value) emit("new"); });
-type Custom2 = { practiceWorst?: boolean; pre?: PreLine; res: ScenarioResult; format: "live" | "hu"; board: number[]; profile: string | null; overrides: Record<string, unknown>; heroHand?: string; line?: api.ReviewStep[]; autoSizes?: boolean; /** chips per big blind for "hu" spots; 10 when missing (spots saved before 0.13.13) */ chips?: number; /** the decision to open the result at (actions and cards from the start) */ goto?: number[] };
+type Custom2 = { /** open the result early and go on sharpening it (a plain solve started by hand) */ early?: boolean; practiceWorst?: boolean; pre?: PreLine; res: ScenarioResult; format: "live" | "hu"; board: number[]; profile: string | null; overrides: Record<string, unknown>; heroHand?: string; line?: api.ReviewStep[]; autoSizes?: boolean; /** chips per big blind for "hu" spots; 10 when missing (spots saved before 0.13.13) */ chips?: number; /** the decision to open the result at (actions and cards from the start) */ goto?: number[] };
 /** "Pick the bet sizes for me": a rough first solve tries these sizes (percent of pot) and keeps each player's two most used */
 const SIZES_TRIED = [33, 50, 75, 100, 150];
 const autoSizes = ref(false);
@@ -765,16 +784,21 @@ async function loadCustom(p: Custom2): Promise<{ ok: boolean; error: string }> {
   await nextTick();
   oopRangeEdit.value = p.res.oopRange; ipRangeEdit.value = p.res.ipRange;
   await nextTick();
-  await startSolve();
-  if (step.value === "results" && p.heroHand) { myHandInput.value = p.heroHand; await trackHand(); }
-  if (step.value === "results") await runReview();
-  if (step.value === "results" && p.practiceWorst) {
-    // asked for from the leak report: straight to practising the decision that cost the most
-    p.practiceWorst = false;
-    const worst = reviewRows.value.map((x) => x.r).filter((r) => r.loss > 0).sort((a, b) => b.loss - a.loss)[0];
-    if (worst) { try { await practiceRow(worst); } catch { /* the review stays on screen */ } }
-  }
-  if (step.value === "results" && p.goto?.length) { try { await jumpTo(p.goto); } catch { /* stay at the start */ } }
+  earlyNext = !!p.early && !p.profile && !p.practiceWorst;
+  try { await startSolve(); } finally { earlyNext = false; }
+  // what follows a solve needs the whole of it; with an early look on screen it waits for the sharpening to end
+  const after = async () => {
+    if (step.value === "results" && p.heroHand) { myHandInput.value = p.heroHand; await trackHand(); }
+    if (step.value === "results") await runReview();
+    if (step.value === "results" && p.practiceWorst) {
+      // asked for from the leak report: straight to practising the decision that cost the most
+      p.practiceWorst = false;
+      const worst = reviewRows.value.map((x) => x.r).filter((r) => r.loss > 0).sort((a, b) => b.loss - a.loss)[0];
+      if (worst) { try { await practiceRow(worst); } catch { /* the review stays on screen */ } }
+    }
+    if (step.value === "results" && p.goto?.length) { try { await jumpTo(p.goto); } catch { /* stay at the start */ } }
+  };
+  if (sharpening.value) afterSharp = after; else await after();
   return { ok: step.value === "results", error: error.value };
 }
 
@@ -1369,7 +1393,8 @@ const startSolve = async () => {
       finally { picking.value = false; }
       phaseStartedAt.value = Date.now(); iter.value = 0; expl.value = 100;
     }
-    const s = await sapi.studySolve(spec.value);
+    const early = earlyNext && !spec.value.leaks?.length && wantsEarly(spec.value.accuracy_pct);
+    const s = await sapi.studySolve(early ? { ...spec.value, early_pct: EARLY_PCT } : spec.value);
     window.clearInterval(timer);
     if (s.error) { error.value = s.error; step.value = "setup"; return; }
     noteSpec(props.slot, spec.value);
@@ -1380,6 +1405,7 @@ const startSolve = async () => {
     takeaway.value = ""; saved.value = false;
     await load();
     step.value = "results";
+    if (s.early) sharpen();
   } catch (e) {
     window.clearInterval(timer);
     error.value = String(e);
@@ -1387,6 +1413,46 @@ const startSolve = async () => {
   }
 };
 const cancel = () => sapi.studyCancel();
+
+// ---------- an early look, sharpened while it is read ----------
+// The solve stopped at 1% of the pot so the result could open. It is now taken on to its real accuracy. Meanwhile the
+// solve itself is away, and what can be shown is what was read beforehand: every decision of the first street.
+let earlyNext = false; let afterSharp: (() => Promise<void>) | null = null;
+const sharpening = ref(false); const sharpFrom = ref(0); const sharpTo = ref(0); const sharpLeft = ref(""); const sharpPct = ref(0); const sharpNote = ref(""); const sharpStopping = ref(false);
+function sharpen() {
+  const target = spec.value.accuracy_pct; const from = summary.value?.base_expl_pct ?? EARLY_PCT;
+  sharpening.value = true; sharpFrom.value = from; sharpTo.value = target; sharpLeft.value = ""; sharpPct.value = 0; sharpNote.value = ""; sharpStopping.value = false;
+  iter.value = summary.value?.base_iters ?? 0; expl.value = from;
+  const first = iter.value; const pace = new SolvePace(target, 1000, board.value.length, spec.value.pot > 0 ? spec.value.stack / spec.value.pot : 0);
+  // the pace already knows the first reading: the early look's own
+  pace.tick(Date.now(), first, { step: first, gap: from });
+  const t = window.setInterval(async () => {
+    try {
+      const [, it, mx, ex] = await sapi.studyProgress(); if (it < first) return; // not started yet: the numbers are another solve's
+      iter.value = it; maxIter.value = mx || 1; if (ex < 1e5 && it > first) expl.value = ex;
+      const now = pace.tick(Date.now(), it, ex < 1e5 && it > first ? { step: it - (it % 10), gap: ex } : null);
+      // the bar covers the sharpening alone: from the step the early look stopped at to the expected end
+      sharpPct.value = Math.max(sharpPct.value, Math.min(98, (100 * (it - first)) / Math.max(1, now.steps - first)));
+      sharpLeft.value = leftWords(now.left);
+    } catch { /* keep the last reading */ }
+  }, 500);
+  // what others wait for is the solve alone, not what this page does once it is back
+  const cont = sapi.studyContinue(spec.value, target, 5000, true);
+  noteSharpening(props.slot, cont);
+  void (async () => {
+    try {
+      const s = await cont;
+      if (s.error) sharpNote.value = s.error;
+      summary.value = { ...s, error: null, early: false }; savedId.value = "";
+      sharpening.value = false; myHandError.value = ""; // the whole solve is back: the page may read anything again
+      // the decision on screen is read again as it now stands; the place in the hand is kept
+      try { await load(); } catch { history.value = []; crumbs.value = []; probs.value = []; await load(); }
+      const next = afterSharp; afterSharp = null; if (next) await next();
+    } catch (e) { sharpNote.value = String((e as Error).message ?? e).replace(/^Error: /, ""); }
+    finally { window.clearInterval(t); sharpening.value = false; sharpStopping.value = false; }
+  })();
+}
+function stopSharp() { sharpStopping.value = true; void sapi.studyCancel(); }
 
 // ---------- results ----------
 const view = ref<"base" | "locked">("base");
@@ -1402,7 +1468,7 @@ const saved = ref(false);
 const compareOn = ref(true);
 const busy = ref(false); const slow = lingering(busy);
 /** why the result's tools cannot be used this moment, for their tooltips */
-const toolWait = computed(() => (relocking.value ? "This result is being solved again with the lock. Practice, Difference and Adjust come back when it has finished." : busy.value ? "This decision is still loading." : ""));
+const toolWait = computed(() => (sharpening.value ? "This is an early look: the solve is still being sharpened. Practice, Difference and Adjust open when that is done." : relocking.value ? "This result is being solved again with the lock. Practice, Difference and Adjust come back when it has finished." : busy.value ? "This decision is still loading." : ""));
 const introDismissed = ref(store("ns-intro") === "1");
 const dismissIntro = () => { introDismissed.value = true; persist("ns-intro", "1"); };
 
@@ -1416,7 +1482,7 @@ const load = async () => {
     turnNote.value = fromFile.value && node.value.board.length > 3 ? await sapi.studyTurnNote(history.value) : null;
     await refreshMyHand();
   } finally { busy.value = false; }
-  if (!takeaway.value) takeaway.value = await suggestTakeaway();
+  if (!takeaway.value) { try { takeaway.value = await suggestTakeaway(); } catch { /* it needs a later street than can be read just now */ } }
 };
 const setView = async (v: "base" | "locked") => { view.value = v; await load(); };
 const play = async (action: number, label: string) => {
@@ -1431,8 +1497,10 @@ const play = async (action: number, label: string) => {
   try { await load(); }
   catch (e) {
     // a library file's turn could not be solved (or was stopped): stay where the card is picked
-    if (!(fromFile.value && v.kind === "chance")) throw e;
+    const early = sharpening.value && String((e as Error).message ?? e).includes(api.SHARPENING);
+    if (!(fromFile.value && v.kind === "chance") && !early) throw e;
     history.value = history.value.slice(0, -1); probs.value = probs.value.slice(0, -1); crumbs.value = crumbs.value.slice(0, -1);
+    if (early) { sharpNote.value = `${v.kind === "chance" ? "Turn and river cards open" : "That line opens"} when the sharpening is done${sharpLeft.value ? ` (${sharpLeft.value})` : ""}.`; try { await load(); } catch { /* the page stays as it was */ } }
   }
 };
 const goTo = async (n: number) => {
@@ -1757,6 +1825,7 @@ const myCell = computed(() => {
   return suited ? hi * 13 + lo : lo * 13 + hi;
 });
 const trackHand = async () => {
+  if (sharpening.value) { myHandError.value = "One hand can be followed when the sharpening is done."; return; }
   const h = normHand(myHandInput.value);
   if (!h) { myHandError.value = "Type two cards with suits, like AhKd or 7c7d."; return; }
   if (h.slice(0, 2) === h.slice(2)) { myHandError.value = "Those are the same card twice."; return; }

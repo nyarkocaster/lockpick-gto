@@ -44,6 +44,11 @@ pub struct StudyState {
     pub lib: Option<plib::LibGame>,
     /// which result tab this solve belongs to; its files on disk live in a folder of their own
     pub slot: u32,
+    /// an early look is on screen while the solve is being taken to its full accuracy: the solve itself is out of
+    /// this slot for the moment, and only the decisions read beforehand (the first street's) can be shown
+    pub sharpening: bool,
+    /// goes up each time the slot is emptied, so a solve that was away being continued knows not to come back
+    pub epoch: u64,
     /// locked solves put aside so the page can switch between several lock sets without solving again
     pub shelf: Vec<Shelved>,
 }
@@ -188,6 +193,7 @@ impl StudyState {
     }
 
     pub fn reset(&mut self) {
+        self.epoch += 1; self.sharpening = false;
         self.shelf.clear();
         self.base = None;
         self.locked = None;
@@ -247,6 +253,7 @@ impl StudyState {
         let have = if locked { self.locked.is_some() } else { self.base.is_some() };
         if !have {
             let file = if locked { self.locked_file.clone() } else { self.base_file.clone() };
+            if self.sharpening && !locked { return Err(SHARPENING.into()); }
             let file = file.ok_or("No solved game yet")?;
             if self.swap_mode {
                 // park the other game first
@@ -294,6 +301,9 @@ impl StudyState {
     }
 }
 
+/// What a request gets while an early look is being sharpened and it asks for more than was read beforehand.
+pub const SHARPENING: &str = "This is an early look, and the solve is still being sharpened. Later streets and the tools open when that is done.";
+
 pub struct SolveOutcome {
     pub confidence: f32,
     pub base: Option<PostFlopGame>,
@@ -329,6 +339,14 @@ pub struct StudySpec {
     /// smaller on deep stacks); empty = the same as `raise`
     #[serde(default)]
     pub river_raise: String,
+    /// An early look: once the solve is within this many percent of the pot (and not yet within `accuracy_pct`), it
+    /// stops there so the result can be opened, and is then taken on to `accuracy_pct` with `continue_any`. 0 = off.
+    /// Only for a plain solve (no habit).
+    #[serde(default)]
+    pub early_pct: f32,
+    /// ...and only when the solve has already run this long, so quick solves are not interrupted for nothing
+    #[serde(default = "default_early_secs")]
+    pub early_after_secs: f32,
     pub allin_threshold: f64,
     pub accuracy_pct: f32,
     pub max_iter: u32,
@@ -411,6 +429,7 @@ pub fn pot_icm(spec: &StudySpec) -> Result<Option<pushfold::icm::PotIcm>, String
     pushfold::icm::PotIcm::new(behind, i.others.clone(), i.payouts.clone(), spec.pot as f64)?.with_bounties(&i.bounties, i.bounty_paid_pct, i.bounty_added_pct).map(Some)
 }
 
+fn default_early_secs() -> f32 { 8.0 }
 fn default_one() -> f32 {
     1.0
 }
@@ -452,6 +471,9 @@ pub struct StudySummary {
     /// the solver's working numbers are on disk, so the normal solve can be taken further
     #[serde(default)]
     pub can_continue: bool,
+    /// this is an early look: the solve stopped at `StudySpec::early_pct` and is to be taken on to its full accuracy
+    #[serde(default)]
+    pub early: bool,
 }
 
 /// A turn of a library file solved again with locks. Values are each player's average over their
@@ -729,6 +751,13 @@ fn run_solve(game: &PostFlopGame, spec: &StudySpec, prog: &StudyProgress) -> f32
 /// iteration number matters to the solver's discounting, so a continued solve passes where it
 /// stopped. Returns the last measured exploitability in chips (`f32::MAX` if never measured).
 fn run_solve_from(game: &PostFlopGame, pot: i32, accuracy_pct: f32, start: u32, end: u32, prog: &StudyProgress) -> f32 {
+    run_solve_early(game, pot, accuracy_pct, start, end, prog, None).0
+}
+
+/// The same, with an early stop: `early` is (percent of the pot, seconds). Once the solve is within that percent, has
+/// run that long and is not yet at its target, it stops and the second value returned is true.
+fn run_solve_early(game: &PostFlopGame, pot: i32, accuracy_pct: f32, start: u32, end: u32, prog: &StudyProgress, early: Option<(f32, f32)>) -> (f32, bool) {
+    let began = Instant::now();
     let target = pot as f32 * accuracy_pct / 100.0;
     prog.max_iter.store(end, Ordering::Relaxed);
     prog.expl_milli_pct.store(u32::MAX, Ordering::Relaxed); // "not measured yet"
@@ -746,9 +775,13 @@ fn run_solve_from(game: &PostFlopGame, pot: i32, accuracy_pct: f32, start: u32, 
             if expl <= target {
                 break;
             }
+            if let Some((pct, secs)) = early {
+                // not when the target is close already: an early look that lasts a few seconds is only a flicker
+                if expl <= pot as f32 * pct / 100.0 && expl >= target * 1.5 && began.elapsed().as_secs_f32() >= secs && i + 1 < end { return (expl, true); }
+            }
         }
     }
-    expl
+    (expl, false)
 }
 
 /// Name of the file holding a solve's working numbers, so it can be continued later.
@@ -1192,7 +1225,9 @@ pub fn solve_inner_in(spec: &StudySpec, prog: &StudyProgress, dir: &Path) -> Res
         summary.memory_mb = mem as f64 / 1_048_576.0;
         base.allocate_memory(true);
         let t = Instant::now();
-        let mut expl = run_solve(&base, spec, prog);
+        // an early look is only for a plain solve whose working numbers can be kept: without them it could not go on
+        let early = if spec.leaks.is_empty() && spec.early_pct > spec.accuracy_pct && base.regrets_bytes() <= REGRET_LIMIT { Some((spec.early_pct, spec.early_after_secs.max(0.0))) } else { None };
+        let (mut expl, mut early_stop) = run_solve_early(&base, spec.pot, spec.accuracy_pct, 0, spec.max_iter, prog, early);
         summary.base_iters = prog.iter.load(Ordering::Relaxed);
         // Stopped by the user: the work so far is a usable answer, so it is kept and its accuracy
         // measured, unless nothing was done yet.
@@ -1204,6 +1239,14 @@ pub fn solve_inner_in(spec: &StudySpec, prog: &StudyProgress, dir: &Path) -> Res
         }
         // with a habit the first solve is only a step on the way, and memory is tighter
         summary.can_continue = spec.leaks.is_empty() && keep_regrets(&base, dir);
+        if early_stop && !summary.can_continue && !stopped {
+            // the working numbers could not be written, so there is no going on later: finish the solve now
+            expl = run_solve_from(&base, spec.pot, spec.accuracy_pct, summary.base_iters, spec.max_iter, prog);
+            summary.base_iters = prog.iter.load(Ordering::Relaxed).max(summary.base_iters);
+            if prog.cancel.load(Ordering::Relaxed) { summary.stopped = true; }
+            early_stop = false;
+        }
+        summary.early = early_stop && !stopped;
         finalize(&mut base);
         summary.base_secs = t.elapsed().as_secs_f64();
         summary.base_expl_pct = (expl / spec.pot as f32 * 100.0) as f64;
@@ -1901,8 +1944,27 @@ pub fn relock_any(state: &Mutex<StudyState>, spec: &StudySpec, locks: &[ManualLo
 /// iterations, whichever comes first. Needs the working numbers kept at the end of the last run
 /// (`can_continue`). Any locked solve is dropped, since it was built on the answer being replaced.
 pub fn continue_any(state: &Mutex<StudyState>, spec: &StudySpec, accuracy_pct: f32, more_iters: u32, prog: &StudyProgress) -> Result<StudySummary, String> {
+    continue_keeping(state, spec, accuracy_pct, more_iters, prog, false)
+}
+
+/// Reads every decision of the starting street (and what each of its plays leads to) into the slot's store of
+/// decisions already shown, so they can still be shown while the solve itself is away being sharpened.
+fn read_first_street(st: &mut StudyState) {
+    let mut todo: Vec<Vec<usize>> = vec![vec![]]; let mut read = 0;
+    while let Some(h) = todo.pop() {
+        if read >= 800 { break; }
+        if let Ok(v) = st.view(false, &h) {
+            read += 1;
+            if v.kind == "player" { for i in 0..v.actions.len() { let mut c = h.clone(); c.push(i); todo.push(c); } }
+        }
+    }
+}
+
+/// `continue_any`; with `keep_views` the first street stays on show meanwhile (an early look being sharpened).
+pub fn continue_keeping(state: &Mutex<StudyState>, spec: &StudySpec, accuracy_pct: f32, more_iters: u32, prog: &StudyProgress, keep_views: bool) -> Result<StudySummary, String> {
     let dir = slot_dir(state.lock().unwrap().slot);
     let path = dir.join(REGRET_FILE);
+    let epoch;
     let (mut base, mut summary) = {
         let mut st = state.lock().unwrap();
         if st.parked() { st.game(false)?; } // a tab that was put aside comes back into memory first
@@ -1913,6 +1975,8 @@ pub fn continue_any(state: &Mutex<StudyState>, spec: &StudySpec, accuracy_pct: f
         st.clear_shelf();
         let summary = st.summary.clone().unwrap_or(summary);
         st.locked = None; st.locked_file = None; st.base_file = None; st.cache.clear();
+        if keep_views { read_first_street(&mut st); st.sharpening = true; }
+        epoch = st.epoch;
         (st.base.take().unwrap(), summary)
     };
     prog.cancel.store(false, Ordering::Relaxed);
@@ -1948,9 +2012,13 @@ pub fn continue_any(state: &Mutex<StudyState>, spec: &StudySpec, accuracy_pct: f
             Ok(())
         })
     })();
+    summary.early = false;
     let mut st = state.lock().unwrap();
+    // the slot was emptied meanwhile (its tab closed, or another spot opened in it): this solve has no place to go back to
+    if st.epoch != epoch { return Err("The result this solve belonged to was closed.".into()); }
     st.base = Some(base);
     st.cache.clear();
+    st.sharpening = false;
     st.summary = Some(summary.clone());
     prog.phase.store(if out.is_ok() { 4 } else { 5 }, Ordering::Relaxed);
     match out { Ok(()) => Ok(summary), Err(e) => { summary.error = Some(e); Ok(summary) } }

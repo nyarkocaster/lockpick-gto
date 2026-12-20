@@ -769,7 +769,7 @@ const props = defineProps<{
   /** solves one hand out of sight and prices its decisions, for the leak finder */
   review2: (p: Solve2) => Promise<ReviewOutcome>; review3: (p: Solve3) => Promise<ReviewOutcome>;
 }>();
-export interface Solve2 { /** open Practice at the costliest reviewed decision once the solve is done */ practiceWorst?: boolean; /** a heads-up hand's plays before the flop, for pricing them from a solved chart */ pre?: PreLine; autoSizes?: boolean; res: ScenarioResult; format: "live" | "hu"; chips?: number; board: number[]; profile: string | null; heroHand?: string; overrides: Record<string, unknown>;
+export interface Solve2 { /** open the result early (within 1% of the pot) and go on sharpening it; for a solve started by hand, not the queue or the leak finder */ early?: boolean; /** open Practice at the costliest reviewed decision once the solve is done */ practiceWorst?: boolean; /** a heads-up hand's plays before the flop, for pricing them from a solved chart */ pre?: PreLine; autoSizes?: boolean; res: ScenarioResult; format: "live" | "hu"; chips?: number; board: number[]; profile: string | null; heroHand?: string; overrides: Record<string, unknown>;
   /** from a pasted hand history: what happened after the flop, for the hand review (amounts in the solve's chips) */
   line?: ReviewStep[] }
 /** One step of a played hand for the three-player review: `who` is the player's place in the solve. */
@@ -1478,6 +1478,8 @@ async function solveNow(saveAs?: string): Promise<{ ok: boolean; error: string }
   }, 400);
   let out = { ok: false, error: "" };
   try {
+    // a solve started by hand opens early and goes on sharpening; one that is saved or reviewed as soon as it ends does not
+    if (p.two) p.two.early = !saveAs && !leaksRunning.value && !queueRunning.value;
     const r = p.two ? await props.run2(p.two, saveAs) : await props.run3(p.three!, saveAs);
     out = { ok: r.ok, error: r.ok ? "" : r.error || "The solve was stopped before it produced a result." };
     if (r.ok) { noteRecent(spotName(), snap); if (!saveAs) emit("done", kind === "two" ? "guided" : "threeway"); }

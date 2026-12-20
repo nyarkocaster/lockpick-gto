@@ -28,6 +28,7 @@ export interface IcmSpec { payouts: number[]; oop_stack: number; ip_stack: numbe
 export interface StudySpec {
   oop_range: string; ip_range: string; board: string; pot: number; stack: number;
   oop_flop_bet: string; ip_flop_bet: string; turn_bet: string; river_bet: string; raise: string; /** raises on the river when they differ ("a": all-in only) */ river_raise?: string;
+  /** an early look: stop once within this percent of the pot (and `early_after_secs` have passed), to be taken on with studyContinue */ early_pct?: number; early_after_secs?: number;
   /** the smallest legal opening bet in chips (the big blind); 0 or absent = none */
   min_bet?: number;
   allin_threshold: number; accuracy_pct: number; max_iter: number; leaks: Leak[]; threads: number; low_memory: boolean; freeze_rest: boolean; confidence: number;
@@ -44,6 +45,8 @@ export interface TreeAction { code: string; kind: string; amount: number; ends: 
 export interface TreeLook { actions: TreeAction[]; over: boolean; street: string; player: number; pot: number; street_bets: [number, number]; bets: [number, number]; stack: number; lines: number }
 export const studyTreeLook = (spec: StudySpec, line: string[]) => call<TreeLook>("study_tree_look", { spec, line });
 export interface StudySummary {
+  /** an early look: the solve stopped short of its accuracy on purpose and is to be taken on */
+  early?: boolean;
   /** lock sets whose solves are put aside and can be shown again without solving */
   shelf?: number[];
   base_ev: [number, number]; base_expl_pct: number; base_secs: number;
@@ -73,7 +76,9 @@ export const studySolve = (spec: StudySpec) => call<StudySummary>("study_solve",
 /** Bet sizes chosen by a first, rough solve with a wide menu. `used`: per player [first to act, other], [size in percent of pot, how often used]. */
 export interface SizePick { street: string; overrides: Partial<StudySpec>; used: [number, number][][]; chosen: number[][]; secs: number; expl_pct: number; memory_mb: number }
 export const studyPickSizes = (spec: StudySpec, offered: number[], keep: number, maxMemoryMb: number) => call<SizePick>("study_pick_sizes", { spec, offered, keep, maxMemoryMb });
-export const studyContinue = (spec: StudySpec, accuracyPct: number, moreIters: number) => call<StudySummary>("study_continue", { spec, accuracyPct, moreIters });
+export const studyContinue = (spec: StudySpec, accuracyPct: number, moreIters: number, keepViews = false) => call<StudySummary>("study_continue", { spec, accuracyPct, moreIters, keepViews });
+/** what a request gets while an early look is being sharpened and it asks for more than the first street */
+export const SHARPENING = "early look";
 export const studyProgress = () => call<[number, number, number, number]>("study_progress");
 export const studyCancel = () => call<void>("study_cancel");
 export const studyMemory = (spec: StudySpec) => call<[number, number]>("study_memory_estimate", { spec });
@@ -166,6 +171,22 @@ export interface EquitySide { equity: number; combos: number; hands: Combo[]; cu
 export const equityCount = (rangeA: string, rangeB: string, board: string) => call<[EquitySide, EquitySide]>("equity_count", { rangeA, rangeB, board });
 
 // ---- result tabs
+// An early look being sharpened: which tabs have one under way. Anything that starts another solve stops it first.
+const sharpRunning = new Map<number, Promise<unknown>>();
+/** Notes a sharpening under way on one result tab. */
+export function noteSharpening(slot: number, work: Promise<unknown>) {
+  sharpRunning.set(slot, work);
+  const done = () => { if (sharpRunning.get(slot) === work) sharpRunning.delete(slot); };
+  work.then(done, done);
+}
+export const sharpeningNow = (slot?: number) => (slot === undefined ? sharpRunning.size > 0 : sharpRunning.has(slot));
+/** Stops every sharpening under way and waits until each has put its solve back. What it had reached is kept. */
+export async function stopSharpening() {
+  if (!sharpRunning.size) return;
+  const all = [...sharpRunning.values()];
+  try { await studyCancel(); } catch { /* it will finish by itself */ }
+  await Promise.allSettled(all);
+}
 type Fns = typeof import("./api");
 /** The same functions as this module, each addressed to one result tab's solve. */
 // the calls that replace or extend a tab's solve, and how a page that has to wait for one says it
@@ -173,7 +194,13 @@ const WORK: Record<string, string> = { studyPickSizes: "having its bet sizes pic
 export function apiFor(slot: number): Fns {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(me)) {
-    out[k] = typeof v !== "function" ? v : (...a: unknown[]) => { const before = slotNow; slotNow = slot; try { const r = (v as (...x: unknown[]) => unknown)(...a); return WORK[k] ? whileWorking(slot, WORK[k], r) : r; } finally { slotNow = before; } };
+    out[k] = typeof v !== "function" ? v : (...a: unknown[]) => {
+      const run = () => { const before = slotNow; slotNow = slot; try { return (v as (...x: unknown[]) => unknown)(...a); } finally { slotNow = before; } };
+      if (!WORK[k]) return run();
+      // one solve at a time: an early look being sharpened (in this tab or another) keeps what it has reached and makes way
+      const itself = k === "studyContinue" && a[3] === true;
+      return whileWorking(slot, WORK[k], itself || !sharpeningNow() ? run() : stopSharpening().then(run));
+    };
   }
   return out as Fns;
 }

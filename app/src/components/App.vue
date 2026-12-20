@@ -48,6 +48,7 @@
 </template>
 
 <script setup lang="ts">
+import { sharpeningNow, stopSharpening } from "../guided/sharpen";
 import { libraryPackEntry } from "../guided/api";
 import Tour from "./guided/Tour.vue";
 import { setSampleOpener } from "../guided/welcome";
@@ -107,7 +108,8 @@ function settle() {
 function closeTab(id: number) {
   const tab = store.tabs.find((t) => t.id === id);
   store.tabs = store.tabs.filter((t) => t.id !== id);
-  if (tab) void (tab.kind === "two" ? slotDrop(id) : mwDrop(id)).then(refreshMemory).catch(() => undefined);
+  // a tab closed while its early look is being sharpened: the solve stops first, then its files go
+  if (tab) void (tab.kind === "two" && sharpeningNow(id) ? stopSharpening() : Promise.resolve()).then(() => (tab.kind === "two" ? slotDrop(id) : mwDrop(id))).then(refreshMemory).catch(() => undefined);
   settle();
 }
 function showTab(id: number) {
@@ -141,6 +143,7 @@ const seatShort = (name: string) => SEAT_SHORT.find(([re]) => re.test(name))?.[1
 const tabName = (board: number[], names: string[]) => `${boardText(board)} ${names.map(seatShort).join(names.length === 2 ? " v " : ", ")}`;
 /** Opens a new tab of one kind, runs `fill` on its screen, and keeps the tab only if that worked. */
 async function inNewTab<K extends "two" | "three">(kind: K, title: string, full: string, fill: (p: K extends "two" ? Pane : Pane3) => Promise<{ ok: boolean; error: string }>, inWin?: 0 | 1) {
+  await stopSharpening(); // one solve at a time: an early look being sharpened keeps what it has reached and makes way
   await parkHidden(true); // a solve gets all the memory there is; the open results wait on disk
   while (store.tabs.length >= MAX_TABS) { const old = store.tabs.find((t) => !onScreen(t.id)) ?? store.tabs[0]; closeTab(old.id); }
   const id = store.nextTab++;
@@ -177,9 +180,9 @@ const preview2 = async (p: Solve2) => (await scratch.value?.previewCustom(p)) ??
 const preview3 = async (p: Solve3) => (await scratch3.value?.previewCustom(p)) ?? { text: "", problem: "" };
 // one hand of a session solved and priced out of sight, for the leak finder; open results are put aside first to leave it the memory
 const noReview = (error: string) => ({ ok: false, error, rows: [], startPot: 0, stopped: null, secs: 0 });
-const review2 = async (p: Solve2) => { if (!scratch.value) return noReview(fail.error); await parkHidden(true); return scratch.value.reviewCustom(p); };
-const review3 = async (p: Solve3) => { if (!scratch3.value) return noReview(fail.error); await parkHidden(true); return scratch3.value.reviewCustom(p); };
-const quickFlop = async (p: Solve2, flop: number[]) => { if (!scratch.value) throw new Error(fail.error); await parkHidden(true); return scratch.value.quickFlop(p, flop); };
+const review2 = async (p: Solve2) => { if (!scratch.value) return noReview(fail.error); await stopSharpening(); await parkHidden(true); return scratch.value.reviewCustom(p); };
+const review3 = async (p: Solve3) => { if (!scratch3.value) return noReview(fail.error); await stopSharpening(); await parkHidden(true); return scratch3.value.reviewCustom(p); };
+const quickFlop = async (p: Solve2, flop: number[]) => { if (!scratch.value) throw new Error(fail.error); await stopSharpening(); await parkHidden(true); return scratch.value.quickFlop(p, flop); };
 const open2 = (e: LibraryEntry) => inNewTab("two", e.name, e.name, (pane) => pane.openSaved(e));
 const open3saved = (e: LibraryEntry) => inNewTab("three", e.name, e.name, (pane) => pane.openSaved(e));
 const showResult = (_kind: "guided" | "threeway") => { store.lastResult = "guided"; store.navView = "guided"; };

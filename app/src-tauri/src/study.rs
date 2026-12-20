@@ -51,9 +51,9 @@ pub fn study_solve(
 
 /// Takes the normal solve on screen further, to a tighter accuracy or for more iterations.
 #[tauri::command(async)]
-pub fn study_continue(state: tauri::State<Slots>, slot: Option<u32>, prog: tauri::State<Arc<StudyProgress>>, spec: StudySpec, accuracy_pct: f32, more_iters: u32) -> Result<StudySummary, String> {
+pub fn study_continue(state: tauri::State<Slots>, slot: Option<u32>, prog: tauri::State<Arc<StudyProgress>>, spec: StudySpec, accuracy_pct: f32, more_iters: u32, keep_views: Option<bool>) -> Result<StudySummary, String> {
     let prog: Arc<StudyProgress> = prog.inner().clone();
-    continue_any(&state.get(slot), &spec, accuracy_pct, more_iters, &prog)
+    crate::study_core::continue_keeping(&state.get(slot), &spec, accuracy_pct, more_iters, &prog, keep_views.unwrap_or(false))
 }
 
 /// A first, rough solve with a wide menu of bet sizes; returns the sizes each player used most.
