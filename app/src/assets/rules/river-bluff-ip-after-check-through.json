@@ -1,0 +1,514 @@
+{
+ "v": 1,
+ "id": "river-bluff-ip-after-check-through",
+ "revision": 1,
+ "title": "In position on the river after the turn checks through: which hands bet",
+ "aliases": [
+  "river stab after check check",
+  "bluffing the river when the turn checked through",
+  "delayed river bluff in position",
+  "bluff more rivers against players who give up",
+  "bet when checked to twice"
+ ],
+ "family": "River betting in position",
+ "where": {
+  "players": [
+   "players:2"
+  ],
+  "depth": [
+   "depth:mid"
+  ],
+  "pot": [
+   "pot:raised"
+  ],
+  "seat": [
+   "seat:ip"
+  ],
+  "role": [
+   "role:raiser"
+  ],
+  "street": [
+   "street:river"
+  ],
+  "facing": [
+   "facing:check"
+  ],
+  "line": [
+   "line:checked_through",
+   "line:flop_bet_called"
+  ]
+ },
+ "about": [
+  "play:bluff",
+  "play:value",
+  "play:check",
+  "hand:air",
+  "hand:medium",
+  "hand:missed_draw",
+  "idea:price",
+  "idea:showdown_value",
+  "play:delayed_cbet",
+  "idea:plan_ahead"
+ ],
+ "chain": [
+  {
+   "id": "balanced",
+   "kind": "balanced",
+   "from": [],
+   "title": "Bet strong hands and some of the hands with nothing; check the rest",
+   "says": "After the turn checks through and the big blind checks the river, balanced play bets most of its strong hands and fewer than half of the hands that cannot win a showdown. Weak made hands and middling hands mostly check.",
+   "figures": [
+    {
+     "label": "Hands with nothing that bet",
+     "value": 42.79,
+     "unit": "pct",
+     "low": 19.7,
+     "high": 82.97
+    },
+    {
+     "label": "Weak made hands that bet",
+     "value": 10.23,
+     "unit": "pct",
+     "low": 0.0,
+     "high": 32.69
+    },
+    {
+     "label": "Middling hands that bet",
+     "value": 6.95,
+     "unit": "pct",
+     "low": 0.0,
+     "high": 24.04
+    },
+    {
+     "label": "Strong hands that bet",
+     "value": 75.33,
+     "unit": "pct",
+     "low": 58.83,
+     "high": 91.63
+    },
+    {
+     "label": "All hands that bet",
+     "value": 42.69,
+     "unit": "pct",
+     "low": 32.4,
+     "high": 51.2
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "8c3d3c.plib",
+     "board": "3c3d8c2cAd",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=2c/BB_check/SB_check/river=Ad/BB_check",
+     "look": "By type of hand: which hands bet and which check."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "Kc6d3h.plib",
+     "board": "3h6dKc5h6h",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=5h/BB_check/SB_check/river=6h/BB_check",
+     "look": "By type of hand: which hands bet and which check."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "Jc6d3c.plib",
+     "board": "3c6dJc2d4c",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=2d/BB_check/SB_check/river=4c/BB_check",
+     "look": "By type of hand: which hands bet and which check."
+    }
+   ]
+  },
+  {
+   "id": "price",
+   "kind": "reason",
+   "from": [
+    "balanced"
+   ],
+   "title": "The big blind folds just often enough that a bluff barely pays",
+   "says": "A bluff with a hand that can never win has to work as often as its price. A balanced big blind folds only a little more often than that, so bluffing with nothing gains very little over giving up, and only some of those hands bluff.",
+   "figures": [
+    {
+     "label": "How often the big blind folds to the bet",
+     "value": 43.45,
+     "unit": "pct",
+     "low": 37.12,
+     "high": 54.66
+    },
+    {
+     "label": "How often a bluff of that size must work",
+     "value": 40.56,
+     "unit": "pct",
+     "low": 35.11,
+     "high": 51.19
+    },
+    {
+     "label": "What a hand with nothing gains by bluffing",
+     "value": 0.05,
+     "unit": "bb",
+     "low": -0.1,
+     "high": 0.27
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "8c3d3c.plib",
+     "board": "3c3d8c2cAd",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=2c/BB_check/SB_check/river=Ad/BB_check",
+     "look": "The big blind's answer to the bet: fold, call and raise."
+    }
+   ]
+  },
+  {
+   "id": "showdown",
+   "kind": "reason",
+   "from": [
+    "balanced"
+   ],
+   "title": "A hand that can win by checking loses by betting",
+   "says": "A weak pair or ace-high wins the pot some of the time just by checking. A bet gives that up whenever it is called, and against balanced folding it does not make enough back, so these hands check.",
+   "figures": [
+    {
+     "label": "What a weak made hand wins by checking",
+     "value": 1.6,
+     "unit": "bb",
+     "low": 1.1,
+     "high": 2.07
+    },
+    {
+     "label": "What its best bet is worth",
+     "value": 1.2,
+     "unit": "bb",
+     "low": 0.57,
+     "high": 1.82
+    },
+    {
+     "label": "What a weak made hand loses by betting",
+     "value": 0.4,
+     "unit": "bb",
+     "low": -0.09,
+     "high": 0.86
+    },
+    {
+     "label": "What a middling hand loses by betting",
+     "value": 0.52,
+     "unit": "bb",
+     "low": -0.04,
+     "high": 1.12
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "Kc6d3h.plib",
+     "board": "3h6dKc5h6h",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=5h/BB_check/SB_check/river=6h/BB_check",
+     "look": "One weak pair: what checking and betting are each worth."
+    }
+   ]
+  },
+  {
+   "id": "pool",
+   "kind": "tendency",
+   "from": [
+    "price"
+   ],
+   "title": "This pool folds rivers too often",
+   "says": "Taken as given for this rule: on the river the big blind gives up a quarter of the hands it should continue with. Whether your pool does is for you to judge; nothing here measures real players.",
+   "opponent": "opponent:pool",
+   "tendency": {
+    "term": "tendency:folds_too_much",
+    "strength": 0.25,
+    "street": "river"
+   },
+   "figures": [
+    {
+     "label": "How often they fold to the same bets",
+     "value": 57.47,
+     "unit": "pct",
+     "low": 52.61,
+     "high": 65.67,
+     "balanced": 43.45,
+     "holds": 1.0
+    }
+   ],
+   "source": {
+    "kind": "assumed",
+    "note": "A what-if. A quarter of river calls and raises were turned into folds; everything else the big blind does is balanced play."
+   },
+   "showings": []
+  },
+  {
+   "id": "bluff_all",
+   "kind": "exploit",
+   "from": [
+    "pool",
+    "showdown"
+   ],
+   "title": "Bet every hand that is not strong",
+   "says": "With the extra folds a bluff makes more than a weak or middling hand wins by checking, so the line between betting and checking disappears: every hand bets, mostly for half the pot.",
+   "opponent": "opponent:pool",
+   "figures": [
+    {
+     "label": "Weak made hands that bet",
+     "value": 99.89,
+     "unit": "pct",
+     "low": 100.0,
+     "high": 100.0,
+     "balanced": 10.23,
+     "holds": 1.0
+    },
+    {
+     "label": "Middling hands that bet",
+     "value": 97.8,
+     "unit": "pct",
+     "low": 99.97,
+     "high": 100.0,
+     "balanced": 6.95,
+     "holds": 1.0
+    },
+    {
+     "label": "What a weak made hand gains by betting",
+     "value": 1.71,
+     "unit": "bb",
+     "low": 1.1,
+     "high": 2.21,
+     "balanced": -0.4
+    },
+    {
+     "label": "What a middling hand gains by betting",
+     "value": 0.99,
+     "unit": "bb",
+     "low": 0.35,
+     "high": 1.55,
+     "balanced": -0.52
+    },
+    {
+     "label": "Bets that are half the pot",
+     "value": 87.0,
+     "unit": "pct",
+     "low": 49.53,
+     "high": 100.0,
+     "balanced": 62.95
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "8c3d3c.plib",
+     "board": "3c3d8c2cAd",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=2c/BB_check/SB_check/river=Ad/BB_check",
+     "look": "The same decision against the folder: every kind of hand bets.",
+     "habit": {
+      "id": "folds_too_much",
+      "strength": 0.25,
+      "street": "river"
+     }
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "Kc6d3h.plib",
+     "board": "3h6dKc5h6h",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=5h/BB_check/SB_check/river=6h/BB_check",
+     "look": "The same decision against the folder: every kind of hand bets.",
+     "habit": {
+      "id": "folds_too_much",
+      "strength": 0.25,
+      "street": "river"
+     }
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "Jc6d3c.plib",
+     "board": "3c6dJc2d4c",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=2d/BB_check/SB_check/river=4c/BB_check",
+     "look": "The same decision against the folder: every kind of hand bets.",
+     "habit": {
+      "id": "folds_too_much",
+      "strength": 0.25,
+      "street": "river"
+     }
+    }
+   ]
+  },
+  {
+   "id": "turn",
+   "kind": "exploit",
+   "from": [
+    "bluff_all"
+   ],
+   "title": "One street earlier: check the turn to get there",
+   "says": "Because the river bet now wins so often, the turn is checked far more, strong hands included, to reach it. This assumes they still play the turn in balance; a pool that also folds turns too often would change it.",
+   "opponent": "opponent:pool",
+   "figures": [
+    {
+     "label": "Turn bets after the big blind checks",
+     "value": 26.4,
+     "unit": "pct",
+     "low": 7.48,
+     "high": 62.71,
+     "balanced": 56.89,
+     "holds": 0.87
+    },
+    {
+     "label": "Strong hands that bet the turn",
+     "value": 50.44,
+     "unit": "pct",
+     "low": 19.89,
+     "high": 82.49,
+     "balanced": 80.87
+    },
+    {
+     "label": "Hands with nothing that bet the turn",
+     "value": 15.45,
+     "unit": "pct",
+     "low": 0.0,
+     "high": 78.67,
+     "balanced": 60.39
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "8c3d3c.plib",
+     "board": "3c3d8c2c",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=2c/BB_check",
+     "habit": {
+      "id": "folds_too_much",
+      "strength": 0.25,
+      "street": "river"
+     },
+     "look": "The turn decision: how much less it bets."
+    }
+   ]
+  },
+  {
+   "id": "mild",
+   "kind": "exploit",
+   "from": [
+    "pool"
+   ],
+   "title": "Against a player who folds only a little too much",
+   "says": "At half the strength (an eighth of continues become folds) the same plays appear, smaller: the turn is still checked more, and the gain is a little under half.",
+   "opponent": "opponent:regular",
+   "figures": [
+    {
+     "label": "Turn bets after the big blind checks",
+     "value": 35.65,
+     "unit": "pct",
+     "low": 12.43,
+     "high": 67.96,
+     "balanced": 56.89
+    },
+    {
+     "label": "Gain, as a share of the pot on the turn",
+     "value": 7.77,
+     "unit": "pot",
+     "low": 5.75,
+     "high": 9.38,
+     "holds": 1.0
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "Kc6d3h.plib",
+     "board": "3h6dKc5h",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=5h/BB_check",
+     "habit": {
+      "id": "folds_too_much",
+      "strength": 0.125,
+      "street": "river"
+     },
+     "look": "The turn decision against the milder folder."
+    }
+   ]
+  },
+  {
+   "id": "risk",
+   "kind": "risk",
+   "from": [
+    "bluff_all",
+    "turn"
+   ],
+   "title": "What it is worth, and what it risks",
+   "says": "If the read is right this is worth a large share of the pot each time the turn is reached. It is also far from balanced: an opponent who notices and starts calling can take much of the pot back. The solve plays the read to the limit. A smaller step the same way risks less; how much of the gain it keeps has not been measured.",
+   "figures": [
+    {
+     "label": "Gain, as a share of the pot on the turn",
+     "value": 17.97,
+     "unit": "pot",
+     "low": 12.69,
+     "high": 21.09,
+     "holds": 1.0
+    },
+    {
+     "label": "Gain in big blinds each time the turn is reached",
+     "value": 1.35,
+     "unit": "bb",
+     "low": 1.16,
+     "high": 1.51
+    },
+    {
+     "label": "Gain if they fold only half as much too often",
+     "value": 7.77,
+     "unit": "pot",
+     "low": 5.75,
+     "high": 9.38
+    },
+    {
+     "label": "What a perfect counter could win back, as a share of the pot",
+     "value": 64.88,
+     "unit": "pot",
+     "low": 37.21,
+     "high": 75.88
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": []
+  }
+ ],
+ "links": [
+  {
+   "to": "river-third-bet-ip",
+   "kind": "see_also"
+  }
+ ],
+ "sample": {
+  "spot": "20 bb heads-up with an ante: the small blind raises, the big blind calls; the flop goes check, bet, call; the turn checks through; the big blind checks the river",
+  "flops": 50,
+  "decisions": 300,
+  "accuracy": 0.15,
+  "limits": [
+   "The flop is played in balance in both solves; only the turn and river were solved again against the folder.",
+   "Three turn cards on each flop and two river cards on each turn, picked at random; every spot counts the same.",
+   "One menu of bet sizes: half the pot and the pot on the turn and river.",
+   "Hands are grouped by their chance to win at this decision: nothing (under 10%), weak made hands (10 to 33%), middling (33 to 67%), strong (over 67%).",
+   "Against the folder the turn is played differently, so the hands that reach this river are not quite the same in the two solves.",
+   "The pool figure is a what-if, not a measurement of real players."
+  ],
+  "made": "2026-12-21",
+  "engine": "Lockpick GTO 0.16.0"
+ },
+ "grade": "fair"
+}
