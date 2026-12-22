@@ -203,7 +203,7 @@
             <p v-if="leakError" class="text-sm font-bold text-danger mt-1" role="alert">{{ leakError }}</p>
           </div>
           <details :key="hhSource.length" class="mt-3 rounded-lg border border-rule px-3 py-2" @toggle="($event.target as HTMLDetailsElement).open && loadStats()">
-            <summary class="cursor-pointer text-sm font-bold">How each player played in this session (statistics)</summary>
+            <summary class="cursor-pointer text-sm font-bold">How each player played in this session (statistics and habits)</summary>
             <div v-if="stats" class="mt-2">
               <p class="hint">Counted from the actions in all {{ stats.hands }} hands that could be read{{ stats.unread ? ` (${stats.unread} could not)` : "" }}, including hands that ended before the flop. Each figure shows how often it happened out of the times it could have. Figures from fewer than about 20 chances say little. Winnings are not counted.</p>
               <div class="overflow-x-auto mt-2 max-h-96">
@@ -223,6 +223,7 @@
                 </table>
               </div>
               <button v-if="stats.players.length > statsShown" class="btn-quiet mt-2" @click="statsShown += 50">Show more players ({{ stats.players.length - statsShown }} left)</button>
+              <PoolHabits :text="hhSource" />
             </div>
           </details>
         </div>
@@ -747,6 +748,7 @@ import { parseHandHistory, readSession, dealtPlayers, type LaterStep, type Sessi
 import { summarise, toBb, type LeakHand, type ReviewOutcome } from "../../guided/leaks";
 import { splitHands } from "../../guided/handFormats";
 import HandWriter from "./HandWriter.vue";
+import PoolHabits from "./PoolHabits.vue";
 import HandGuide from "./HandGuide.vue";
 import type { ReviewStep } from "../../guided/api";
 import { useStore } from "../../store";
