@@ -89,6 +89,60 @@
             </div>
             <p v-if="!cur.found" class="mt-3 text-sm font-bold text-danger">This pack's folder was not found. If it is on a drive that is unplugged, plug it in and come back; otherwise take it off the list and add it again from where it is now.</p>
             <template v-else>
+              <div class="mt-3 seg self-start" role="tablist" aria-label="What to show of this pack">
+                <button role="tab" :aria-selected="view === 'flops'" :class="view === 'flops' ? 'seg-on' : ''" data-view="flops" @click="view = 'flops'">Flops</button>
+                <button role="tab" :aria-selected="view === 'report'" :class="view === 'report' ? 'seg-on' : ''" data-view="report" @click="view = 'report'">Report</button>
+              </div>
+              <!-- the report: the pack's flops averaged by kind of flop -->
+              <div v-if="view === 'report'" class="mt-3 flex-1 min-h-0 overflow-y-auto pr-1" data-report>
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
+                  <span class="text-muted">Group the flops by</span>
+                  <div class="seg" aria-label="Group the flops by"><button v-for="g in GROUPS" :key="g.id" :class="by === g.id ? 'seg-on' : ''" :data-by="g.id" @click="by = g.id">{{ g.word }}</button></div>
+                </div>
+                <p v-if="summary" class="mt-3 text-[15px] leading-snug font-bold" data-report-summary>{{ summary }}</p>
+                <div class="mt-3 overflow-x-auto">
+                  <table class="w-full text-sm border-collapse" data-report-table>
+                    <thead>
+                      <tr class="text-left text-xs text-muted align-bottom">
+                        <th class="font-bold py-1.5 pr-3">Kind of flop</th>
+                        <th class="font-bold py-1.5 px-2 text-right">Flops</th>
+                        <th class="font-bold py-1.5 px-2 w-[34%]">{{ secondName }} after a check</th>
+                        <th class="font-bold py-1.5 px-2 text-right">Bets</th>
+                        <th class="font-bold py-1.5 px-2 text-right" title="The lowest and highest on single flops of the group">Flop to flop</th>
+                        <th class="font-bold py-1.5 px-2 text-right">{{ firstName }} bets first</th>
+                        <th class="font-bold py-1.5 px-2 text-right" :title="`${seat0}'s share of the pot if all the cards were dealt now`">{{ seat0 }}'s share</th>
+                        <th class="font-bold py-1.5 pl-2 text-right" :title="`What ${seat0}'s range is worth on the flop, in big blinds`">Worth</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="r in [rep.all, ...rep.rows]" :key="r.key" class="border-t border-rule" :class="r.key === 'all' ? 'font-bold' : ''" :data-report-row="r.key">
+                        <td class="py-2 pr-3 whitespace-nowrap">
+                          <button v-if="r.key !== 'all' && r.key !== 'other'" class="underline decoration-rule underline-offset-2 text-left" :title="`Show these ${r.flops} flops`" @click="showKind(r.key)">{{ r.label }}</button>
+                          <template v-else>{{ r.label }}</template>
+                          <span v-if="r.thin && r.key !== 'all'" class="ml-1.5 text-xs font-normal text-muted" title="Too few flops to lean on">few flops</span>
+                        </td>
+                        <td class="py-2 px-2 text-right tabular-nums">{{ r.flops }}</td>
+                        <td class="py-2 px-2">
+                          <span class="flex h-4 w-full overflow-hidden border border-rule" role="img" :aria-label="r.secondPlays.map((p) => `${p.label} ${pc(p.share)}`).join(', ')">
+                            <span v-for="(p, i) in r.secondPlays" :key="p.name" class="h-full" :style="{ width: `${p.share * 100}%`, background: playColors(r.secondPlays)[i] }" :title="`${p.label} ${pc(p.share)}`"></span>
+                          </span>
+                          <span class="block mt-0.5 text-xs font-normal text-muted tabular-nums">{{ r.secondPlays.filter((p) => p.share >= 0.005).map((p) => `${p.label} ${pc(p.share)}`).join(" · ") }}</span>
+                        </td>
+                        <td class="py-2 px-2 text-right tabular-nums font-bold">{{ pc(r.secondBets) }}</td>
+                        <td class="py-2 px-2 text-right tabular-nums font-normal text-muted whitespace-nowrap">{{ r.flops > 1 ? `${pc(r.secondLow)} to ${pc(r.secondHigh)}` : "" }}</td>
+                        <td class="py-2 px-2 text-right tabular-nums">{{ pc(r.firstBets) }}</td>
+                        <td class="py-2 px-2 text-right tabular-nums">{{ pc(r.equity[0]) }}</td>
+                        <td class="py-2 pl-2 text-right tabular-nums whitespace-nowrap">{{ r.ev[0].toFixed(2) }} bb</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-hidden="true">
+                  <span v-for="(p, i) in rep.all.secondPlays" :key="p.name" class="flex items-center gap-1.5"><i class="inline-block w-3 h-3 border border-rule" :style="{ background: playColors(rep.all.secondPlays)[i] }"></i>{{ p.label }}</span>
+                </div>
+                <p class="hint fact mt-3">Averages over the {{ rep.all.flops }} flops of this pack that are on this computer{{ weighted ? ", each counted by its weight in the pack" : "" }}. A group marked “few flops” has fewer than {{ THIN }}. Pick a kind of flop to see its flops.</p>
+              </div>
+              <template v-else>
               <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm">
                 <div class="seg" aria-label="High card"><button v-for="o in HEIGHTS" :key="o.id" :class="fHeight === o.id ? 'seg-on' : ''" @click="fHeight = o.id">{{ o.word }}</button></div>
                 <div class="seg" aria-label="Pairing"><button v-for="o in PAIRS" :key="o.id" :class="fPair === o.id ? 'seg-on' : ''" @click="fPair = o.id">{{ o.word }}</button></div>
@@ -101,6 +155,7 @@
                     <option value="ev">what {{ cur.players[0] || "the first player" }}'s range is worth</option>
                   </select>
                 </label>
+                <button v-if="fConn" class="btn-mini" title="Show flops of every connectedness again" data-conn-clear @click="fConn = ''">{{ kindLabel("connected", fConn) }} ×</button>
                 <span class="text-muted tabular-nums ml-auto">{{ shown.length }} of {{ cur.flops.length }}</span>
               </div>
               <div class="mt-3 flex-1 min-h-0 overflow-y-auto pr-1">
@@ -122,6 +177,7 @@
                 <p v-if="!shown.length" class="text-sm text-muted mt-2">No flop of this pack fits these filters.</p>
               </div>
               <p class="hint fact mt-3">“Bets”: how often the first player bets the flop, and how often the other bets after a check.</p>
+              </template>
             </template>
           </section>
         </div>
@@ -132,6 +188,8 @@
 </template>
 
 <script setup lang="ts">
+import { GROUPS, THIN, flopReport, kindLabel, kindOf, reportSummary, type GroupBy, type Play } from "../../guided/flopReport";
+import { actionColors } from "../../guided/coach";
 import { computed, ref, watch } from "vue";
 import * as api from "../../guided/api";
 
@@ -161,20 +219,38 @@ const desktop = typeof window !== "undefined" && "__TAURI_IPC__" in window;
 const folder = ref(""); const adding = ref(false); const pick = ref("");
 const cur = computed(() => packs.value.find((p) => p.id === pick.value) ?? packs.value[0] ?? null);
 const ready = (p: api.Pack) => p.flops.filter((f) => f.present).length;
-const HEIGHTS = [{ id: "", word: "Any high card" }, { id: "ace high", word: "Ace" }, { id: "king to jack high", word: "K to J" }, { id: "ten to eight high", word: "T to 8" }, { id: "low", word: "Low" }];
+// the filters use the report's kinds, which read every word the packs use for a kind of flop
+const HEIGHTS = [{ id: "", word: "Any high card" }, { id: "ace", word: "Ace" }, { id: "kj", word: "K to J" }, { id: "t8", word: "T to 8" }, { id: "low", word: "Low" }];
 const PAIRS = [{ id: "", word: "Paired or not" }, { id: "unpaired", word: "Unpaired" }, { id: "paired", word: "Paired" }];
-const SUITS = [{ id: "", word: "Any suits" }, { id: "rainbow", word: "Rainbow" }, { id: "two tone", word: "Two of a suit" }, { id: "monotone", word: "One suit" }];
-const fHeight = ref(""), fPair = ref(""), fSuit = ref("");
+const SUITS = [{ id: "", word: "Any suits" }, { id: "rainbow", word: "Rainbow" }, { id: "two", word: "Two of a suit" }, { id: "one", word: "One suit" }];
+const fHeight = ref(""), fPair = ref(""), fSuit = ref(""), fConn = ref("");
+// ---- the report
+const view = ref<"flops" | "report">("flops"); const by = ref<GroupBy>("height");
+const rep = computed(() => flopReport(cur.value?.flops ?? [], by.value));
+const secondName = computed(() => seatWord(cur.value?.flops[0]?.second_player, "The other player"));
+const firstName = computed(() => seatWord(cur.value?.flops[0]?.first_player, "The first player"));
+const seat0 = computed(() => seatWord(cur.value?.players[0], "The first seat"));
+const summary = computed(() => reportSummary(rep.value, lower(secondName.value), by.value));
+const weighted = computed(() => (cur.value?.flops ?? []).some((f) => f.present && f.weight > 0 && f.weight !== 1));
+const SEATS: Record<string, string> = { SB: "Small blind", BB: "Big blind", BTN: "Button", CO: "Cutoff", HJ: "Hijack", LJ: "Lojack", UTG: "UTG" };
+const seatWord = (seat: string | undefined, fallback: string) => (seat ? SEATS[seat] ?? seat : fallback);
+const lower = (w: string) => (/^[A-Z]{2}/.test(w) ? w : "the " + w.charAt(0).toLowerCase() + w.slice(1));
+const playColors = (plays: Play[]) => actionColors(plays.map((p) => p.label));
+/** from a row of the report to the flops it stands for */
+function showKind(key: string) {
+  fHeight.value = fPair.value = fSuit.value = fConn.value = "";
+  if (by.value === "height") fHeight.value = key; else if (by.value === "pairing") fPair.value = key === "unpaired" ? "unpaired" : "paired"; else if (by.value === "suits") fSuit.value = key; else fConn.value = key;
+  view.value = "flops";
+}
 const order = ref<"high" | "first" | "second" | "ev">("high");
 const RANKS = "AKQJT98765432";
 const SYM: Record<string, string> = { s: "♠", h: "♥", d: "♦", c: "♣" };
 const cards = (flop: string) => (flop.match(/../g) ?? []).map((c) => [c[0], c[1]] as [string, string]);
 const pc = (x: number) => `${Math.round(x * 100)}%`;
-const heightOf = (f: api.PackFlop) => (HEIGHTS.some((h) => h.id === f.height) ? f.height : "low");
 const shown = computed(() => {
   const p = cur.value; if (!p) return [];
   const rank = (f: api.PackFlop) => cards(f.flop).map((c) => RANKS.indexOf(c[0]).toString(16)).join("");
-  const list = p.flops.filter((f) => (!fHeight.value || heightOf(f) === fHeight.value) && (!fPair.value || (fPair.value === "unpaired" ? f.pairing === "unpaired" : f.pairing !== "unpaired")) && (!fSuit.value || f.suits === fSuit.value));
+  const list = p.flops.filter((f) => (!fHeight.value || kindOf(f, "height") === fHeight.value) && (!fPair.value || (fPair.value === "unpaired" ? f.pairing === "unpaired" : f.pairing !== "unpaired")) && (!fSuit.value || kindOf(f, "suits") === fSuit.value) && (!fConn.value || kindOf(f, "connected") === fConn.value));
   return [...list].sort((a, b) => (order.value === "first" ? b.first_bets - a.first_bets : order.value === "second" ? b.second_bets - a.second_bets : order.value === "ev" ? b.ev_bb[0] - a.ev_bb[0] : rank(a).localeCompare(rank(b))));
 });
 async function addFolder(path: string) {
