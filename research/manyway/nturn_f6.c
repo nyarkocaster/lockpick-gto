@@ -326,6 +326,12 @@ int main(int argc, char **argv) {
         snprintf(buf, 100, "  graded in the full game (%s)", nm); report(buf, SG, ev, hv); first_freq(SD, fr);
         double hm = 0, fd = 0; for (int p = 0; p < N; p++) { double m = 0, w = 0; for (int h = 0; h < nh[p]; h++) { m += hw[p][h] * fabs(hv[p][h] - hvF[p][h]); w += hw[p][h]; } hm += m / w / N / P0 * 100; }
         for (int a = 0; a < nodes[0].na; a++) if (fabs(fr[a] - frF[a]) > fd) fd = fabs(fr[a] - frF[a]);
+        { double worst = -1e9, mean = 0; printf("  following it against opponents who play the full solve, each seat gives up:");
+          float *SC = malloc(total * sizeof(float));
+          for (int p = 0; p < N; p++) { memcpy(SC, SF, total * sizeof(float));
+              for (int i = 0; i < nn; i++) if (nodes[i].kind == 0 && nodes[i].player == p) memcpy(SC + nodes[i].off, SG + nodes[i].off, nodes[i].blk * (nodes[i].street == 1 ? NR : 1) * sizeof(float));
+              double e2[MAXN], b2[MAXN]; evaluate(SC, e2, b2, 0); double loss = (evF[p] - e2[p]) / P0 * 100; printf(" %.3f", loss); if (loss > worst) worst = loss; mean += loss / N; }
+          printf(" (%% of pot; average %.3f, worst %.3f)\n", mean, worst); free(SC); }
         printf("  against the full solve: a hand's value differs by %.3f%% of the pot on average; first decision frequencies differ by at most %.1f points\n", hm, fd); fflush(stdout);
         free(SD); free(SG); }
     return 0;
