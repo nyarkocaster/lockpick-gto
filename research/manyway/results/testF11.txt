@@ -1,0 +1,18 @@
+== held_2_0
+  graded in the full game (network at the river): values 45.30 55.23 (% of pot, sum 100.5) | most one seat gains alone 1.406%
+  against the full solve: a hand's value differs by 0.838% of the pot on average; first decision frequencies differ by at most 5.1 points
+== held_2_1
+  graded in the full game (network at the river): values 50.31 50.18 (% of pot, sum 100.5) | most one seat gains alone 0.855%
+  against the full solve: a hand's value differs by 0.779% of the pot on average; first decision frequencies differ by at most 6.6 points
+== held_3_0
+  graded in the full game (network at the river): values 29.78 29.87 40.33 (% of pot, sum 100.0) | most one seat gains alone 1.253%
+  against the full solve: a hand's value differs by 0.517% of the pot on average; first decision frequencies differ by at most 4.3 points
+== held_3_1
+  graded in the full game (network at the river): values 27.52 37.45 35.31 (% of pot, sum 100.3) | most one seat gains alone 1.333%
+  against the full solve: a hand's value differs by 0.802% of the pot on average; first decision frequencies differ by at most 3.6 points
+== t3n
+  graded in the full game (network at the river): values 33.98 18.21 48.26 (% of pot, sum 100.5) | most one seat gains alone 4.727%
+  against the full solve: a hand's value differs by 1.125% of the pot on average; first decision frequencies differ by at most 3.7 points
+== held_4_0
+  graded in the full game (network at the river): values 20.77 23.56 28.75 29.35 (% of pot, sum 102.4) | most one seat gains alone 2.681%
+  against the full solve: a hand's value differs by 0.776% of the pot on average; first decision frequencies differ by at most 5.9 points

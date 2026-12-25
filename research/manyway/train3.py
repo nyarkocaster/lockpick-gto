@@ -3,26 +3,27 @@
 Usage: train3.py tag epochs init.bin out.bin file1.bin [file2.bin ...]  (last 8% of each file is held back)"""
 import sys, os, time, numpy as np, jax, jax.numpy as jnp, optax
 tag, epochs, init_path, out_path, files = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5:]
-K = 64; REC = 4 + 6 * 43 + K * 8; HH = int(os.environ.get("HH", "64"))
+K = 64; NF = int(os.environ.get("NF", "11")); REC = 4 + 6 * 43 + K * (NF + 2); HH = int(os.environ.get("HH", "64")); MASK = [int(x) for x in os.environ.get("MASKF", "").split(",") if x]
 tr, te = [], []
 for f in files:
     a = np.fromfile(f, np.float32); a = a[: len(a) // REC * REC].reshape(-1, REC); cut = int(len(a) * 0.92); tr.append(a[:cut]); te.append(a[cut:])
 tr = np.concatenate(tr); te = np.concatenate(te)
 def split(a):
     ni = a[:, 0].astype(np.int32); hi = a[:, 1].astype(np.int32); spr = a[:, 2:3]; npl = a[:, 3].astype(np.int32)
-    seat = a[:, 4:4 + 258].reshape(-1, 6, 43); hands = a[:, 4 + 258:].reshape(-1, K, 8)
-    return dict(ni=ni, hi=hi, spr=spr, npl=npl, seat=seat, feat=hands[..., :6], diff=hands[..., 6], w=hands[..., 7])
+    seat = a[:, 4:4 + 258].reshape(-1, 6, 43); hands = a[:, 4 + 258:].reshape(-1, K, NF + 2).copy()
+    for m in MASK: hands[..., m] = 0
+    return dict(ni=ni, hi=hi, spr=spr, npl=npl, seat=seat, feat=hands[..., :NF], diff=hands[..., NF], w=hands[..., NF + 1])
 TR, TE = split(tr), split(te)
 print(tag, "records: train", len(tr), "held back", len(te), "| by players left:", {int(k): int((TR["ni"] == k).sum()) for k in np.unique(TR["ni"])}, flush=True)
 def load(path):
     w = np.fromfile(path, np.float32); o = 0; p = {}
-    for k, (i, n) in (("e1", (43, 96)), ("e2", (96, 64)), ("c1", (196, 128)), ("c2", (128, 64)), ("h1", (70, HH)), ("h2", (HH, HH)), ("h3", (HH, 1))):
+    for k, (i, n) in (("e1", (43, 96)), ("e2", (96, 64)), ("c1", (196, 128)), ("c2", (128, 64)), ("h1", (NF + 64, HH)), ("h2", (HH, HH)), ("h3", (HH, 1))):
         p[k] = dict(w=jnp.array(w[o:o + i * n].reshape(i, n)), b=jnp.array(w[o + i * n:o + i * n + n])); o += i * n + n
     return p
 def fresh(key):
     def lin(k, i, o): return dict(w=jax.random.normal(k, (i, o)) * np.sqrt(2.0 / i), b=jnp.zeros(o))
     ks = jax.random.split(key, 8)
-    return dict(e1=lin(ks[0], 43, 96), e2=lin(ks[1], 96, 64), c1=lin(ks[2], 196, 128), c2=lin(ks[3], 128, 64), h1=lin(ks[4], 70, HH), h2=lin(ks[5], HH, HH), h3=lin(ks[6], HH, 1))
+    return dict(e1=lin(ks[0], 43, 96), e2=lin(ks[1], 96, 64), c1=lin(ks[2], 196, 128), c2=lin(ks[3], 128, 64), h1=lin(ks[4], NF + 64, HH), h2=lin(ks[5], HH, HH), h3=lin(ks[6], HH, 1))
 params = load(init_path) if init_path != "none" else fresh(jax.random.PRNGKey(0))
 def ap(l, x): return x @ l["w"] + l["b"]
 def forward(p, feat, seat, spr, ni, hi):

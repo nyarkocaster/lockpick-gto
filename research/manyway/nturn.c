@@ -159,18 +159,19 @@ static void term(const Node *n, int hero, double **reach, double *out) {
 }
 // ---- the network (weights written by train2.py) ----
 #define NBIN 40
+#define NF 11
 static int HH = 64; static float *We1, *Be1, *We2, *Be2, *Wc1, *Bc1, *Wc2, *Bc2, *Wh1, *Bh1, *Wh2, *Bh2, *Wh3, *Bh3; static int NET = 0;
 static float *rd(FILE *f, long n) { float *x = malloc(n * sizeof(float)); if (fread(x, sizeof(float), n, f) != (size_t)n) { fprintf(stderr, "short weight file\n"); exit(1); } return x; }
 static void load_net(const char *path) { FILE *f = fopen(path, "rb"); if (!f) { fprintf(stderr, "no weights\n"); exit(1); }
     We1 = rd(f, 43 * 96); Be1 = rd(f, 96); We2 = rd(f, 96 * 64); Be2 = rd(f, 64); Wc1 = rd(f, 196 * 128); Bc1 = rd(f, 128); Wc2 = rd(f, 128 * 64); Bc2 = rd(f, 64);
-    Wh1 = rd(f, 70L * HH); Bh1 = rd(f, HH); Wh2 = rd(f, (long)HH * HH); Bh2 = rd(f, HH); Wh3 = rd(f, HH); Bh3 = rd(f, 1); fclose(f); NET = 1; }
+    Wh1 = rd(f, (long)(NF + 64) * HH); Bh1 = rd(f, HH); Wh2 = rd(f, (long)HH * HH); Bh2 = rd(f, HH); Wh3 = rd(f, HH); Bh3 = rd(f, 1); fclose(f); NET = 1; }
 static void lin(const float *x, int ni, const float *w, const float *b, int no, float *y, int relu) { for (int o = 0; o < no; o++) y[o] = b[o]; for (int i = 0; i < ni; i++) { float xi = x[i]; if (xi == 0) continue; const float *wr = w + (long)i * no; for (int o = 0; o < no; o++) y[o] += xi * wr[o]; } if (relu) for (int o = 0; o < no; o++) if (y[o] < 0) y[o] = 0; }
 static int LEAFMODE = 0;   // 1 = network, 2 = showdown share alone
 // value of every hero hand at the start of the river, for each river card, from the network
 static double *LEAFA = 0;
 // what the network is told about one river start: a description of each seat still in, and six numbers per hero hand
 typedef struct { int ni, hi; float spr; float seatv[MAXN][43]; double rmaxh; } Desc;
-static void describe(const Node *n, int hero, double **r2, Desc *d, double *win, double *lev, double *any, float (*f6)[6]) {
+static void describe(const Node *n, int hero, double **r2, Desc *d, double *win, double *lev, double *any, float (*f6)[NF]) {
     int nhh = nh[hero]; int ins[MAXN], ni = 0, hi = -1; for (int p = 0; p < N; p++) if (n->inmask >> p & 1) { if (p == hero) hi = ni; ins[ni++] = p; }
     d->ni = ni; d->hi = hi; d->spr = (float)log(fmin(fmax((STK - n->base) / n->pot, 0.05), 20.0)); d->rmaxh = 0;
     combos(hero, n->inmask, r2, win, lev, any);
@@ -183,13 +184,22 @@ static void describe(const Node *n, int hero, double **r2, Desc *d, double *win,
     for (int a = 0; a < ni; a++) { int j = ins[a]; if (j == hero) continue; masses(hero, j, r2[j], tot, lt, le, 1);
         for (int h = 0; h < nhh; h++) { double b = tot[h] > 0 ? lt[h] / tot[h] : 0, t = tot[h] > 0 ? (le[h] - lt[h]) / tot[h] : 0; mb[h] += b / (ni - 1); if (b < lb[h]) lb[h] = b; tb[h] += t / (ni - 1); } }
     for (int h = 0; h < nhh; h++) { f6[h][0] = any[h] > 0 ? (float)((win[h] + 0.5 * (lev[h] - win[h])) / any[h]) : 0; f6[h][1] = (float)mb[h]; f6[h][2] = (float)lb[h]; f6[h][3] = (float)tb[h]; f6[h][4] = PCT[hero][h];
-        f6[h][5] = (float)fmin(fmax(d->rmaxh > 0 ? r2[hero][h] / d->rmaxh : 0, 0.25), 1.0); }
+        f6[h][5] = (float)fmin(fmax(d->rmaxh > 0 ? r2[hero][h] / d->rmaxh : 0, 0.25), 1.0); for (int i = 6; i < NF; i++) f6[h][i] = 0; }
+    // blockers: the share of each opponent's strongest, middle and weakest third that the hero's two cards remove; and how much of each opponent sits just above and just below the hero's hand
+    for (int a = 0; a < ni; a++) { int j = ins[a]; if (j == hero) continue; int m = nh[j]; double T = 0; for (int h = 0; h < m; h++) T += r2[j][h]; if (T <= 0) continue;
+        double pre[m + 1]; pre[0] = 0; for (int k = 0; k < m; k++) pre[k + 1] = pre[k] + r2[j][ord[j][k]];
+        double cb[3][52]; memset(cb, 0, sizeof cb); double tm[3] = {0, 0, 0};
+        for (int k = 0; k < m; k++) { int hj = ord[j][k]; double w = r2[j][hj]; if (w <= 0) continue; double mid = (pre[k] + 0.5 * w) / T; int t = mid < 1.0 / 3 ? 0 : mid < 2.0 / 3 ? 1 : 2; tm[t] += w; cb[t][hc[j][hj][0]] += w; cb[t][hc[j][hj][1]] += w; }
+        for (int h = 0; h < nhh; h++) { int c1 = hc[hero][h][0], c2 = hc[hero][h][1]; for (int t = 0; t < 3; t++) if (tm[t] > 0) f6[h][6 + t] += (float)((cb[t][c1] + cb[t][c2]) / tm[t] / (ni - 1));
+            float hp = PCT[hero][h]; int lo = 0, hi2 = m; while (lo < hi2) { int md = (lo + hi2) / 2; if (PCT[j][ord[j][md]] <= hp) lo = md + 1; else hi2 = md; } int at = lo;      // first opponent hand stronger than the hero's
+            int up = at; while (up < m && PCT[j][ord[j][up]] <= hp + 0.07f) up++; int dn = at; while (dn > 0 && PCT[j][ord[j][dn - 1]] >= hp - 0.07f) dn--;
+            f6[h][9] += (float)((pre[up] - pre[at]) / T / (ni - 1)); f6[h][10] += (float)((pre[at] - pre[dn]) / T / (ni - 1)); } }
 }
 static void leaf(const Node *n, int hero, double **reach, double *out) {
     int nhh = nh[hero]; double acc[nhh], aacc[nhh]; int cnt[nhh]; for (int h = 0; h < nhh; h++) { acc[h] = 0; cnt[h] = 0; aacc[h] = 0; }
     int showdown_only = STK - n->base <= 1e-6;
     double *r2[MAXN]; for (int p = 0; p < N; p++) r2[p] = malloc(nh[p] * sizeof(double));
-    float (*f6)[6] = malloc(nhh * sizeof(float[6]));
+    float (*f6)[NF] = malloc(nhh * sizeof(float[NF]));
     for (int k = 0; k < NR; k++) { int card = rcard[k]; use_board(k);
         for (int p = 0; p < N; p++) for (int h = 0; h < nh[p]; h++) r2[p][h] = (hc[p][h][0] == card || hc[p][h][1] == card) ? 0 : reach[p][h];
         double win[nhh], lev[nhh], any[nhh]; Desc d; describe(n, hero, r2, &d, win, lev, any, f6);
@@ -198,10 +208,10 @@ static void leaf(const Node *n, int hero, double **reach, double *out) {
             for (int i = 0; i < 64; i++) { cx[i] = e[d.hi][i]; float s = 0, m = -1e30f; for (int a = 0; a < d.ni; a++) if (a != d.hi) { s += e[a][i]; if (e[a][i] > m) m = e[a][i]; } cx[64 + i] = s; cx[128 + i] = m; }
             cx[192] = d.seatv[d.hi][40]; cx[193] = d.seatv[d.hi][41]; cx[194] = d.spr; cx[195] = (d.ni - 1) / 5.0f;
             lin(cx, 196, Wc1, Bc1, 128, c1, 1); lin(c1, 128, Wc2, Bc2, 64, c, 1);
-            for (int o = 0; o < HH; o++) cpart[o] = Bh1[o]; for (int i = 0; i < 64; i++) { const float *wr = Wh1 + (long)(6 + i) * HH; for (int o = 0; o < HH; o++) cpart[o] += c[i] * wr[o]; } }
+            for (int o = 0; o < HH; o++) cpart[o] = Bh1[o]; for (int i = 0; i < 64; i++) { const float *wr = Wh1 + (long)(NF + i) * HH; for (int o = 0; o < HH; o++) cpart[o] += c[i] * wr[o]; } }
         for (int h = 0; h < nhh; h++) { if (hc[hero][h][0] == card || hc[hero][h][1] == card) continue; cnt[h]++; if (any[h] <= 0) continue;
             double share = f6[h][0], diff = 0;
-            if (net) { float a1[HH], a2[HH]; for (int o = 0; o < HH; o++) a1[o] = cpart[o]; for (int i = 0; i < 6; i++) { const float *wr = Wh1 + (long)i * HH; for (int o = 0; o < HH; o++) a1[o] += f6[h][i] * wr[o]; } for (int o = 0; o < HH; o++) if (a1[o] < 0) a1[o] = 0;
+            if (net) { float a1[HH], a2[HH]; for (int o = 0; o < HH; o++) a1[o] = cpart[o]; for (int i = 0; i < NF; i++) { const float *wr = Wh1 + (long)i * HH; for (int o = 0; o < HH; o++) a1[o] += f6[h][i] * wr[o]; } for (int o = 0; o < HH; o++) if (a1[o] < 0) a1[o] = 0;
                 lin(a1, HH, Wh2, Bh2, HH, a2, 1); float y = Bh3[0]; for (int o = 0; o < HH; o++) y += a2[o] * Wh3[o]; diff = y; }
             acc[h] += ((share + diff) * n->pot - n->inv[hero]) * any[h]; aacc[h] += any[h]; } }
     use_board(NR); double f = 46.0 / (48.0 - 2 * N); for (int h = 0; h < nhh; h++) { out[h] = cnt[h] ? f * acc[h] / cnt[h] : 0; if (LEAFA) LEAFA[h] = cnt[h] ? f * aacc[h] / cnt[h] : 0; }
@@ -213,13 +223,13 @@ static FILE *DUMPF = 0; static double ROOTMASS[MAXN]; static uint64_t dseed = 88
 static void dump(const Node *n, int hero, double **r2, const double *v) {
     if (STK - n->base <= 1e-6) return; int nhh = nh[hero];
     for (int p = 0; p < N; p++) if (n->inmask >> p & 1) { double m = 0; for (int h = 0; h < nh[p]; h++) m += r2[p][h]; if (m < 0.02 * ROOTMASS[p]) return; }
-    double win[nhh], lev[nhh], any[nhh]; Desc d; float (*f6)[6] = malloc(nhh * sizeof(float[6])); describe(n, hero, r2, &d, win, lev, any, f6);
+    double win[nhh], lev[nhh], any[nhh]; Desc d; float (*f6)[NF] = malloc(nhh * sizeof(float[NF])); describe(n, hero, r2, &d, win, lev, any, f6);
     int ok[nhh], no = 0; for (int h = 0; h < nhh; h++) if (any[h] > 0 && d.rmaxh > 0 && r2[hero][h] / d.rmaxh >= 0.02) ok[no++] = h;
-    if (no >= 8) { float rec[4 + MAXN * 43 + KREC * 8]; memset(rec, 0, sizeof rec); rec[0] = d.ni; rec[1] = d.hi; rec[2] = d.spr; rec[3] = N;
+    if (no >= 8) { float rec[4 + MAXN * 43 + KREC * (NF + 2)]; memset(rec, 0, sizeof rec); rec[0] = d.ni; rec[1] = d.hi; rec[2] = d.spr; rec[3] = N;
         for (int a = 0; a < d.ni; a++) memcpy(rec + 4 + a * 43, d.seatv[a], 43 * sizeof(float));
         for (int k = 0; k < KREC && k < no; k++) { dseed ^= dseed << 13; dseed ^= dseed >> 7; dseed ^= dseed << 17; int j = k + (int)(dseed % (uint64_t)(no - k)); int h = ok[j]; ok[j] = ok[k]; ok[k] = h;
-            float *x = rec + 4 + MAXN * 43 + k * 8; for (int i = 0; i < 6; i++) x[i] = f6[h][i];
-            x[6] = (float)((v[h] / any[h] + n->inv[hero]) / n->pot - f6[h][0]); x[7] = (float)(r2[hero][h] / d.rmaxh); }
+            float *x = rec + 4 + MAXN * 43 + k * (NF + 2); for (int i = 0; i < NF; i++) x[i] = f6[h][i];
+            x[NF] = (float)((v[h] / any[h] + n->inv[hero]) / n->pot - f6[h][0]); x[NF + 1] = (float)(r2[hero][h] / d.rmaxh); }
         fwrite(rec, sizeof(float), sizeof rec / sizeof(float), DUMPF); ndump++; }
     free(f6);
 }
@@ -293,6 +303,19 @@ int main(int argc, char **argv) {
     if (getenv("NT_TNB")) TNB = atoi(getenv("NT_TNB")); if (getenv("NT_TKR")) TKR = atoi(getenv("NT_TKR")); if (getenv("NV_NOPAIR")) PAIR = 0;
     if (fscanf(f, "%d %lf %lf", &N, &P0, &STK) != 3) return 1; for (int i = 0; i < 4; i++) if (fscanf(f, "%d", &board[i]) != 1) return 1;
     for (int p = 0; p < N; p++) { if (fscanf(f, "%d", &nh[p]) != 1) return 1; hc[p] = malloc(nh[p] * sizeof(int[2])); hw[p] = malloc(nh[p] * sizeof(float)); for (int h = 0; h < nh[p]; h++) if (fscanf(f, "%d %d %f", &hc[p][h][0], &hc[p][h][1], &hw[p][h]) != 3) return 1; }
+    if (getenv("NT_REC")) { // a river start with given ranges and values (from the engine's street export): write one record per seat
+        if (fscanf(f, "%d", &board[4]) != 1) return 1; double *val[MAXN]; double **r2 = malloc(N * sizeof(double *));
+        for (int p = 0; p < N; p++) { val[p] = malloc(nh[p] * sizeof(double)); r2[p] = malloc(nh[p] * sizeof(double)); for (int h = 0; h < nh[p]; h++) { if (fscanf(f, "%lf", &val[p][h]) != 1) return 1; r2[p][h] = hw[p][h]; } }
+        NR = 1; rcard[0] = board[4]; make_boards(); use_board(0); Node nd; memset(&nd, 0, sizeof nd); nd.inmask = (1 << N) - 1; nd.pot = P0; nd.base = 0; DUMPF = fopen(getenv("NT_REC"), "ab");
+        for (int hero = 0; hero < N; hero++) { int nhh = nh[hero]; double win[nhh], lev[nhh], any[nhh]; Desc d; float (*f6)[NF] = malloc(nhh * sizeof(float[NF])); describe(&nd, hero, r2, &d, win, lev, any, f6);
+            int ok[nhh], no = 0; for (int h = 0; h < nhh; h++) if (any[h] > 0 && d.rmaxh > 0 && r2[hero][h] / d.rmaxh >= 0.02 && val[hero][h] > -1e8) ok[no++] = h;
+            if (no >= 8) { float rec[4 + MAXN * 43 + KREC * (NF + 2)]; memset(rec, 0, sizeof rec); rec[0] = d.ni; rec[1] = d.hi; rec[2] = d.spr; rec[3] = 3;
+                for (int a = 0; a < d.ni; a++) memcpy(rec + 4 + a * 43, d.seatv[a], 43 * sizeof(float));
+                for (int k = 0; k < KREC && k < no; k++) { dseed ^= dseed << 13; dseed ^= dseed >> 7; dseed ^= dseed << 17; int j = k + (int)(dseed % (uint64_t)(no - k)); int h = ok[j]; ok[j] = ok[k]; ok[k] = h;
+                    float *x = rec + 4 + MAXN * 43 + k * (NF + 2); for (int i = 0; i < NF; i++) x[i] = f6[h][i]; x[NF] = (float)(val[hero][h] / P0 - f6[h][0]); x[NF + 1] = (float)(r2[hero][h] / d.rmaxh); }
+                fwrite(rec, sizeof(float), sizeof rec / sizeof(float), DUMPF); }
+            free(f6); }
+        fclose(DUMPF); return 0; }
     int want = getenv("NT_RIVERS") ? atoi(getenv("NT_RIVERS")) : 48; NR = 0;
     if (want >= 48) { for (int c = 0; c < 52; c++) { int bad = 0; for (int i = 0; i < 4; i++) if (board[i] == c) bad = 1; if (!bad) rcard[NR++] = c; } }
     else for (int r = 0; r < 13; r++) for (int s0 = 0; s0 < 4; s0++) { int c = r * 4 + (r + s0) % 4, bad = 0; for (int i = 0; i < 4; i++) if (board[i] == c) bad = 1; if (!bad) { rcard[NR++] = c; break; } }
