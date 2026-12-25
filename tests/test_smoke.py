@@ -635,3 +635,65 @@ def test_turn_export_and_labels(tmp_path):
     # a spot the export is not for is refused with the reason
     with pytest.raises(pontiac.SolverError, match="start on the flop"):
         pontiac.solve({**spot, "board": "Ks8s3d2c"}, export_turns=tmp_path / "no")
+
+
+# ---- street export (three ranges a record) ----
+
+STREET_SPOT = {
+    "players": ["SB", "BB", "BTN"], "effective_stack_bb": 20, "pot_bb": 9, "board": "Kh9s6d4c",
+    "ranges": {"SB": "99+,AJs+,KQs,AKo", "BB": "66+,ATs+,KTs+,QJs,AQo+", "BTN": "77+,A9s+,KTs+,JTs,AJo+"},
+    "bet_tree": {"turn": {"bet": [0.5], "raise": ["60%"]}, "river": {"bet": [0.5], "raise": ["60%"]}, "max_raises": 1, "allin_spr": 1.0},
+    "later_cards": "exact", "target_exploitability_pct": 1.0, "max_seconds": 120}
+
+
+def test_street_export_rivers_from_a_three_player_turn(tmp_path):
+    np = pytest.importorskip("numpy")
+    out = tmp_path / "rivers"
+    r = pontiac.solve(STREET_SPOT, export_rivers=str(out))
+    info = r["street_export"][0]
+    assert info["street"] == "river" and info["found"] == info["kept"] > 100
+    assert info["largest_miss_of_the_pot"] < 1e-4
+    ex = pontiac.read_street_export(out)
+    assert ex.header["format"] == "pontiac-street-export-1" and ex.header["players"] == ["SB", "BB", "BTN"]
+    assert ex.weights.shape == (len(ex), 3, 1326) and ex.start_weights.shape == (3, 1326)
+    assert 0.3 < sum(x["line_reach"] for x in ex.records) <= 1.0001
+    kinds = {tuple(x["in_hand"]) for x in ex.records}
+    assert (True, True, True) in kinds and any(k.count(True) == 2 for k in kinds)
+    for n in (0, len(ex) // 2, len(ex) - 1):
+        rec = ex.records[n]
+        assert len(rec["board"]) == 5 and rec["path"].startswith("turn/") and "/river=" in rec["path"]
+        vals = ex.range_values(n)
+        assert sum(v for v in vals if v is not None) == pytest.approx(rec["pot_bb"], rel=1e-3)
+        for p in range(3):
+            row = np.asarray(ex.values[n, p])
+            if rec["in_hand"][p]:
+                assert np.isfinite(row).any() and vals[p] == pytest.approx(rec["range_value_bb"][p], abs=2e-3)
+            else:
+                assert np.isnan(row).all() and (np.asarray(ex.weights[n, p]) > 0).any()
+        # no hand holding a board card has weight or a value
+        cards = [("23456789TJQKA".index(c[0]) * 4 + "cdhs".index(c[1])) for c in rec["board"]]
+        idx = [i for i, (a, b) in enumerate((a, b) for a in range(52) for b in range(a + 1, 52)) if a in cards or b in cards]
+        assert not (np.asarray(ex.weights[n])[:, idx] > 0).any() and np.isnan(np.asarray(ex.values[n])[:, idx]).all()
+
+
+def test_street_export_sample_and_refusals(tmp_path):
+    pytest.importorskip("numpy")
+    r = pontiac.solve(STREET_SPOT, export_rivers=str(tmp_path / "a"), export_keep=40, export_seed=3)
+    info = r["street_export"][0]
+    assert info["kept"] == 40 < info["found"]
+    ex = pontiac.read_street_export(tmp_path / "a")
+    assert len(ex) == 40 and all(0 < x["pick_weight"] <= 1 for x in ex.records)
+    again = pontiac.solve(STREET_SPOT, export_rivers=str(tmp_path / "b"), export_keep=40, export_seed=3)
+    assert [x["path"] for x in pontiac.read_street_export(tmp_path / "b").records] == [x["path"] for x in ex.records]
+    assert again["street_export"][0]["kept"] == 40
+    with pytest.raises(pontiac.SolverError, match="not empty"):
+        pontiac.solve(STREET_SPOT, export_rivers=str(tmp_path / "a"))
+    with pytest.raises(pontiac.SolverError, match="flop"):
+        pontiac.solve(STREET_SPOT, export_turns=str(tmp_path / "c"))
+    with pytest.raises(pontiac.SolverError, match="rake"):
+        pontiac.solve(dict(STREET_SPOT, rake={"rate": 0.05, "cap_bb": 1}), export_rivers=str(tmp_path / "d"))
+    with pytest.raises(pontiac.SolverError, match="habits"):
+        pontiac.solve(dict(STREET_SPOT, habits=[{"player": "BB", "effect": "fold_more", "strength": 0.3}]), export_rivers=str(tmp_path / "e"))
+    with pytest.raises(pontiac.SolverError, match="three-player"):
+        pontiac.solve({"players": ["SB", "BB"], "effective_stack_bb": 20, "pot_bb": 4, "board": "Kh9s6d4c", "ranges": {"SB": "99+", "BB": "66+"},
+                       "bet_tree": {"turn": {"bet": [0.5], "raise": [2.5]}, "river": {"bet": [0.5], "raise": [2.5]}}, "max_seconds": 5}, export_rivers=str(tmp_path / "f"))

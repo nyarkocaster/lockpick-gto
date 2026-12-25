@@ -191,9 +191,10 @@ pub fn estimate3(raw: &Value, players: &[String]) -> Result<Value, String> {
         "solves_at_most": if spec.leaks.is_empty() && spec.node_locks.is_empty() { 1 } else { 2 }}))
 }
 
-pub fn solve(raw: &Value, players: &[String], save: Option<&str>) -> Result<Value, String> {
+pub fn solve(raw: &Value, players: &[String], save: Option<&str>, ask: Option<&crate::starts::Ask>) -> Result<Value, String> {
     if !matches!(raw.get("auto_sizes"), None | Some(Value::Null) | Some(Value::Bool(false))) { return Err("auto_sizes is for two-player spots; a three-player spot solves the sizes listed".into()); }
     let (spec, names) = spec_from(raw, players)?;
+    if let Some(a) = ask { a.check(&spec, multiway::cards::parse_board(&spec.board)?.len())?; }
     let est = estimate(&spec)?;
     if let Some(cap) = raw.get("max_memory_mb").and_then(|x| x.as_f64()) { if est.memory_mb > cap { return Err(format!("this spot needs about {:.0} MB, over max_memory_mb = {cap}", est.memory_mb)); } }
     eprintln!("{} | {} / {} / {} | about {:.0} MB", version_string(), names[0], names[1], names[2], est.memory_mb);
@@ -245,6 +246,7 @@ pub fn solve(raw: &Value, players: &[String], save: Option<&str>) -> Result<Valu
         summary_json(&names, s.locked_iters, s.locked_secs, &s.locked_ev, &s.locked_gain_pct, &spec, s.cancelled)
     } else { summary_json(&names, s.base_iters, s.base_secs, &s.base_ev, &s.base_gain_pct, &spec, s.cancelled) };
     for (k, v) in fin.as_object().unwrap() { result.insert(k.clone(), v.clone()); }
+    if let Some(a) = ask { result.insert("street_export".into(), crate::starts::export(st.base.as_ref().unwrap(), &names, raw, &spec, &fin, a)?); }
     result.insert("locked_decisions".into(), json!(s.locked_nodes));
     if let Some(icm) = st.base.as_ref().and_then(|g| g.icm.as_ref()) {
         let ev = if s.locked { &s.locked_ev } else { &s.base_ev };

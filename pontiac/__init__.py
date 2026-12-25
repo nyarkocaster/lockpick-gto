@@ -17,7 +17,7 @@ from pathlib import Path
 from ._binary import binary
 
 __version__ = "0.15.0"
-__all__ = ["solve", "sweep", "sweep_flops", "query", "pack", "info", "estimate", "pushfold", "pushfold3", "preflop", "icm", "version", "SolverError", "binary",
+__all__ = ["solve", "sweep", "sweep_flops", "query", "pack", "info", "estimate", "pushfold", "pushfold3", "preflop", "icm", "version", "SolverError", "binary", "read_street_export", "StreetExport",
            "example", "examples", "guide", "selftest", "read_turn_export", "label_turns", "TurnExport"]
 
 
@@ -52,7 +52,7 @@ def _spot_file(spot):
     return f.name, True
 
 
-def solve(spot, save=None, timeout=None, progress=False, library=None, export_turns=None, export_steps=None, export_keep=None, export_seed=None):
+def solve(spot, save=None, timeout=None, progress=False, library=None, export_turns=None, export_steps=None, export_keep=None, export_seed=None, export_rivers=None):
     """Solves a spot. `save`: file to keep the full solve in, for `query`.
     `library`: also write a library file (two-player flop spots): the flop strategy and values
     only, a few tens of kilobytes; `query` on it solves a turn again when a path asks for one.
@@ -62,10 +62,20 @@ def solve(spot, save=None, timeout=None, progress=False, library=None, export_tu
     `export_turns`: a folder for turn-start training examples (two-player flop spots; see
     docs/TURN_EXPORT.md and `read_turn_export`). `export_steps`: True for steps 3, 10 and 30,
     or a list of step numbers, to also write the ranges at those steps of the solve.
-    `export_keep`: keep only this many records, chosen at random (`export_seed`)."""
+    `export_keep`: keep only this many records, chosen at random (`export_seed`).
+    Three-player spots: `export_turns` (flop spots) and `export_rivers` (flop or turn spots) write
+    street starts with three ranges and each hand's value (docs/STREET_EXPORT.md,
+    `read_street_export`); `export_steps` does not apply."""
     path, temp = _spot_file(spot)
     try:
         args = ["solve", path]
+        if export_rivers:
+            args += ["--export-rivers", str(export_rivers)]
+            if not export_turns:
+                if export_keep:
+                    args += ["--export-keep", str(int(export_keep))]
+                if export_seed is not None:
+                    args += ["--export-seed", str(int(export_seed))]
         if export_turns:
             args += ["--export-turns", str(export_turns)]
             if export_steps is True:
@@ -213,6 +223,90 @@ def icm(stacks, payouts):
     """Prize-money value of tournament stacks (Independent Chip Model). Returns `prize_value`,
     `chip_share` and `prize_share`, one entry per stack."""
     return _run(["icm", "--stacks", ",".join(str(x) for x in stacks), "--payouts", ",".join(str(x) for x in payouts)])
+
+
+class StreetExport:
+    """A folder written by ``pontiac solve --export-rivers`` or, for a three-player spot,
+    ``--export-turns``: street starts from a three-player solve (docs/STREET_EXPORT.md).
+
+    ``header``   the index without its records: the spot, the players, the solve, the bet sizes,
+                 the conventions in words
+    ``records``  one dict per record (street, board, path, in_hand, pot_bb, behind_bb,
+                 first_to_act, line_reach, card_stands_for, range_left, range_value_bb)
+    ``weights``  numpy array, shape (records, 3, 1326): each player's range arriving at the record,
+                 in acting order; a folded player keeps the row they folded with
+    ``values``   same shape: each hand's value in big blinds, counting the whole pot at the start
+                 of the street; NaN where there is none (a whole row for a folded player)
+    ``start_weights``  shape (3, 1326): the three ranges at the start of the spot
+    ``hands``    the 1,326 hand names in the files' fixed order
+    """
+
+    def __init__(self, folder):
+        import numpy as np
+
+        folder = Path(folder)
+        index = json.loads((folder / "index.json").read_text())
+        if index.get("format") != "pontiac-street-export-1":
+            raise SolverError(f"{folder} is not a street export this version reads (pontiac-street-export-1)")
+        self.folder = folder
+        self.records = index.pop("records")
+        self.header = index
+        data = np.memmap(folder / "starts.bin", dtype="<f4", mode="r", shape=(len(self.records), 6, 1326))
+        self.weights = data[:, 0:3, :]
+        self.values = data[:, 3:6, :]
+        self.start_weights = np.fromfile(folder / "start.bin", dtype="<f4").reshape(3, 1326)
+        self.hands = _hand_names()
+
+    def __len__(self):
+        return len(self.records)
+
+    def facing(self, n, player):
+        """For each hand of `player` at record `n`: the joint weight of the other two players'
+        hands that share no card with it or with each other."""
+        import numpy as np
+
+        cards = _hand_cards()
+        a, b = [self.weights[n, q].astype(np.float64) for q in range(3) if q != player]
+        out = np.zeros(1326)
+        for h in np.nonzero(self.weights[n, player] > 0)[0]:
+            x, y = cards[h]
+            free = (cards[:, 0] != x) & (cards[:, 0] != y) & (cards[:, 1] != x) & (cards[:, 1] != y)
+            af, bf = a * free, b * free
+            # pairs sharing no card: all pairs, less those sharing a card (a pair sharing both is taken off twice, so put back once)
+            cbf = np.zeros(52); np.add.at(cbf, cards[:, 0], bf); np.add.at(cbf, cards[:, 1], bf)
+            out[h] = af.sum() * bf.sum() - (af * (cbf[cards[:, 0]] + cbf[cards[:, 1]] - bf)).sum()
+        return out
+
+    def range_values(self, n):
+        """The range value of each player at record `n` (None for a folded player), each hand
+        weighted by its weight times `facing`. Over the players still in they add up to pot_bb.
+        The index already holds them as ``range_value_bb``; this recomputes them from the rows."""
+        import numpy as np
+
+        out = []
+        for p in range(3):
+            if not self.records[n]["in_hand"][p]:
+                out.append(None); continue
+            w = self.weights[n, p].astype(np.float64) * self.facing(n, p)
+            v = np.nan_to_num(self.values[n, p].astype(np.float64))
+            out.append(float((w * v).sum() / w.sum()) if w.sum() > 0 else None)
+        return out
+
+
+def _hand_cards():
+    import numpy as np
+    return np.array([(a, b) for a in range(52) for b in range(a + 1, 52)])
+
+
+def _hand_names():
+    ranks, suits = "23456789TJQKA", "cdhs"
+    name = lambda c: ranks[c // 4] + suits[c % 4]
+    return [name(b) + name(a) for a in range(52) for b in range(a + 1, 52)]
+
+
+def read_street_export(folder):
+    """Opens a street export (three ranges a record). Needs numpy."""
+    return StreetExport(folder)
 
 
 class TurnExport:

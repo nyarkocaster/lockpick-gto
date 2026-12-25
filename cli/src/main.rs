@@ -6,6 +6,7 @@ mod study_core;
 mod three;
 mod sweep;
 mod turns;
+mod starts;
 
 use postflop_solver::*;
 use serde_json::{json, Map, Value};
@@ -711,19 +712,21 @@ fn three_players(raw: &Value) -> Option<Vec<String>> {
     if p.len() == 3 && p[0] != p[1] && p[1] != p[2] && p[0] != p[2] { Some(p) } else { None }
 }
 
-fn solve(spot_path: &str, out_path: Option<&str>, save_path: Option<&str>, lib_path: Option<&str>, bits: u8) -> Result<Value, String> { solve_export(spot_path, out_path, save_path, lib_path, bits, None) }
+fn solve(spot_path: &str, out_path: Option<&str>, save_path: Option<&str>, lib_path: Option<&str>, bits: u8) -> Result<Value, String> { solve_export(spot_path, out_path, save_path, lib_path, bits, None, (None, None, None)) }
 
 /// `export`: the folder for `--export-turns`, the `--export-steps` list if one was typed, and whether `--export-steps` was given at all.
-fn solve_export(spot_path: &str, out_path: Option<&str>, save_path: Option<&str>, lib_path: Option<&str>, bits: u8, export: Option<(&str, Option<&str>, bool, Option<&str>, Option<&str>)>) -> Result<Value, String> {
+fn solve_export(spot_path: &str, out_path: Option<&str>, save_path: Option<&str>, lib_path: Option<&str>, bits: u8, export: Option<(&str, Option<&str>, bool, Option<&str>, Option<&str>)>, rivers: (Option<&str>, Option<&str>, Option<&str>)) -> Result<Value, String> {
     let text = std::fs::read_to_string(spot_path).map_err(|e| format!("cannot read {spot_path}: {e}"))?;
     let raw: Value = serde_json::from_str(&text).map_err(|e| format!("{spot_path} is not valid JSON: {e}"))?;
     if let Some(three) = three_players(&raw) {
         if lib_path.is_some() { return Err("--library is for two-player flop spots".into()); }
-        if export.is_some() { return Err("--export-turns is for two-player flop spots".into()); }
-        let v = three::solve(&raw, &three, save_path)?;
+        if export.map_or(false, |e| e.2) { return Err("--export-steps is for two-player flop spots".into()); }
+        let ask = starts::Ask::parse(export.map(|e| e.0), rivers.0, rivers.1, rivers.2)?;
+        let v = three::solve(&raw, &three, save_path, ask.as_ref())?;
         if let Some(p) = out_path { std::fs::write(p, serde_json::to_string_pretty(&v).unwrap()).map_err(|e| format!("cannot write {p}: {e}"))?; }
         return Ok(v);
     }
+    if rivers.0.is_some() { return Err("--export-rivers is for three-player spots for now; a two-player spot can be given as three players with one seat folded before the spot".into()); }
     let t_all = Instant::now();
     let auto = match raw.get("auto_sizes") { None | Some(Value::Null) | Some(Value::Bool(false)) => false, _ => true };
     let (raw, sizes_report) = if auto {
@@ -928,7 +931,7 @@ fn query(save: &str, node: &str, only: Option<&str>, detail: &str, normal: bool,
 }
 
 fn usage() -> String {
-    format!("{}\n\nusage:\n  pontiac solve <spot.json> [-o result.json] [--save solved.pontiac] [--library spot.plib] [--export-turns <folder> [--export-steps 3,10,30] [--export-keep 60] [--export-seed 1]]\n  pontiac label-turns <folder> [--kinds step|step_average|finished|all] [--floor 0.002] [--jobs N] [--accuracy 0.3] [--limit N]\n  pontiac query <solved.pontiac | spot.plib> --node <path> [--hand AhKd | --hand AKs] [--detail class|combo] [--normal]\n      on a library file: [--accuracy 0.1] [--max-seconds 60] [--save-turn turn.pontiac]\n  pontiac sweep <spot.json> --flops <all | number | list | file> --out-dir <folder> [--seed 1] [--fresh] [--rows] [--list]\n  pontiac pack <solved.pontiac> -o spot.plib\n  pontiac info <spot.plib>\n  pontiac estimate <spot.json>\n  pontiac pushfold --stack 10 [--sb 0.5] [--ante 0]\n  pontiac pushfold --stacks 12,8,15 [--payouts 50,30,20] [--others 6] [--sb 0.5] [--ante 0] [--bb-ante 1]\n  pontiac icm --stacks 5000,3000,2000 --payouts 50,30,20\n  pontiac version\n\nNode paths look like: flop/BB_check/SB_bet0.33/BB_call/turn=7h/BB_check", version_string())
+    format!("{}\n\nusage:\n  pontiac solve <spot.json> [-o result.json] [--save solved.pontiac] [--library spot.plib] [--export-rivers <folder>] [--export-turns <folder> [--export-steps 3,10,30] [--export-keep 60] [--export-seed 1]]\n  pontiac label-turns <folder> [--kinds step|step_average|finished|all] [--floor 0.002] [--jobs N] [--accuracy 0.3] [--limit N]\n  pontiac query <solved.pontiac | spot.plib> --node <path> [--hand AhKd | --hand AKs] [--detail class|combo] [--normal]\n      on a library file: [--accuracy 0.1] [--max-seconds 60] [--save-turn turn.pontiac]\n  pontiac sweep <spot.json> --flops <all | number | list | file> --out-dir <folder> [--seed 1] [--fresh] [--rows] [--list]\n  pontiac pack <solved.pontiac> -o spot.plib\n  pontiac info <spot.plib>\n  pontiac estimate <spot.json>\n  pontiac pushfold --stack 10 [--sb 0.5] [--ante 0]\n  pontiac pushfold --stacks 12,8,15 [--payouts 50,30,20] [--others 6] [--sb 0.5] [--ante 0] [--bb-ante 1]\n  pontiac icm --stacks 5000,3000,2000 --payouts 50,30,20\n  pontiac version\n\nNode paths look like: flop/BB_check/SB_bet0.33/BB_call/turn=7h/BB_check", version_string())
 }
 
 fn main() {
@@ -948,11 +951,11 @@ fn main() {
         Some("solve") if args.len() >= 2 => bits().and_then(|b| {
             let steps_given = args.iter().any(|a| a == "--export-steps");
             if steps_given && flag("--export-turns").is_none() { return Err("--export-steps goes with --export-turns <folder>".to_string()); }
-            if (flag("--export-keep").is_some() || flag("--export-seed").is_some()) && flag("--export-turns").is_none() { return Err("--export-keep and --export-seed go with --export-turns <folder>".to_string()); }
+            if (flag("--export-keep").is_some() || flag("--export-seed").is_some()) && flag("--export-turns").is_none() && flag("--export-rivers").is_none() { return Err("--export-keep and --export-seed go with --export-turns or --export-rivers <folder>".to_string()); }
             let export = flag("--export-turns").map(|d| (d, flag("--export-steps").filter(|x| !x.starts_with('-')), steps_given, flag("--export-keep"), flag("--export-seed")));
-            solve_export(&args[1], flag("-o").or(flag("--out")), flag("--save"), flag("--library"), b, export)
+            solve_export(&args[1], flag("-o").or(flag("--out")), flag("--save"), flag("--library"), b, export, (flag("--export-rivers"), flag("--export-keep"), flag("--export-seed")))
         }).map(|v| if flag("-o").or(flag("--out")).is_some() {
-            json!({"ok": true, "written": flag("-o").or(flag("--out")), "exploitability_pct": v["exploitability_pct"], "runtime_seconds": v["total_seconds"], "saved_to": v.get("saved_to"), "library": v.get("library"), "turn_export": v.get("turn_export")}) } else { v }),
+            json!({"ok": true, "written": flag("-o").or(flag("--out")), "exploitability_pct": v["exploitability_pct"], "runtime_seconds": v["total_seconds"], "saved_to": v.get("saved_to"), "library": v.get("library"), "turn_export": v.get("turn_export"), "street_export": v.get("street_export")}) } else { v }),
         Some("sweep") if args.len() >= 2 => bits().and_then(|b| {
             let list = args.iter().any(|a| a == "--list");
             let dir = if list { "" } else { flag("--out-dir").or(flag("-o")).ok_or("say where the files go: pontiac sweep spot.json --flops 25 --out-dir study1")? };
