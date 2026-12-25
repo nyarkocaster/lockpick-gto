@@ -1,0 +1,11 @@
+players 3 | turn decisions 63 | river starts 61 | river decisions 297 x 13 cards | memory 4 MB a table
+full solve, turn and river: 250 steps in 43 s (0.17 s a step)
+full solve: values 29.84 29.91 40.19 (% of pot, sum 99.9) | most one seat gains alone 0.034%
+turn alone, network at the river: 250 steps in 15 s (0.06 s a step)
+  rivers solved behind it: 250 steps in 41 s (0.16 s a step)
+  graded in the full game (network at the river): values 30.10 30.02 39.86 (% of pot, sum 100.0) | most one seat gains alone 1.783%
+  against the full solve: a hand's value differs by 0.805% of the pot on average; first decision frequencies differ by at most 8.7 points
+turn alone, showdown share at the river: 250 steps in 9 s (0.04 s a step)
+  rivers solved behind it: 250 steps in 56 s (0.22 s a step)
+  graded in the full game (showdown share at the river): values 30.97 29.21 39.90 (% of pot, sum 100.1) | most one seat gains alone 3.832%
+  against the full solve: a hand's value differs by 2.357% of the pot on average; first decision frequencies differ by at most 13.3 points

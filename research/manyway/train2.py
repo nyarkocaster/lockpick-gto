@@ -8,7 +8,7 @@ import sys, glob, re, os, time, numpy as np, jax, jax.numpy as jnp, optax
 tag, want, epochs = sys.argv[1], {2: int(sys.argv[2]), 3: int(sys.argv[3]), 4: int(sys.argv[4])}, int(sys.argv[5])
 test_from = int(sys.argv[6]) if len(sys.argv) > 6 else 4
 if len(sys.argv) > 7: want[5] = int(sys.argv[7])
-D = "/home/claude/nway/data"; NB = 40; K = 96
+D = "/home/claude/nway/data"; NB = 40; K = 96; HH = int(os.environ.get("HH", "192"))
 def pack(pairs):
     n = int(pairs[0][0]["n"]); M = len(pairs)
     rg = np.stack([e["ranges"] for e, _ in pairs]).astype(np.float32); val = np.stack([e["values"] for e, _ in pairs]).astype(np.float32)
@@ -37,7 +37,7 @@ print(tag, "train", {n: len(d["rg"]) for n, d in train.items()}, "test", {n: len
 def init(key):
     def lin(k, i, o): return dict(w=jax.random.normal(k, (i, o)) * np.sqrt(2.0 / i), b=jnp.zeros(o))
     ks = jax.random.split(key, 8)
-    return dict(e1=lin(ks[0], NB + 3, 96), e2=lin(ks[1], 96, 64), c1=lin(ks[2], 64 * 3 + 4, 128), c2=lin(ks[3], 128, 64), h1=lin(ks[4], 6 + 64, 192), h2=lin(ks[5], 192, 192), h3=lin(ks[6], 192, 1))
+    return dict(e1=lin(ks[0], NB + 3, 96), e2=lin(ks[1], 96, 64), c1=lin(ks[2], 64 * 3 + 4, 128), c2=lin(ks[3], 128, 64), h1=lin(ks[4], 6 + 64, HH), h2=lin(ks[5], HH, HH), h3=lin(ks[6], HH, 1))
 def ap(l, x): return x @ l["w"] + l["b"]
 def forward(p, feat, seat, spr):
     B, N, Kh, _ = feat.shape
@@ -77,3 +77,10 @@ for ep in range(epochs):
         print(tag, f"epoch {ep+1} " + " ".join(f"test{n} {evaluate(params, test[n])[0]:.2f}%" for n in test) + f" ({time.time()-t0:.0f}s)", flush=True)
 r = {n: evaluate(params, test[n]) for n in test}
 print(tag, "FINAL " + " ".join(f"test{n} {r[n][0]:.2f}%" for n in test) + " | showdown share alone: " + " ".join(f"{n}p {r[n][1]:.2f}%" for n in test), flush=True)
+
+if os.environ.get("EXPORT"):
+    with open(os.environ["EXPORT"], "wb") as f:
+        for k in ("e1", "e2", "c1", "c2", "h1", "h2", "h3"):
+            np.asarray(params[k]["w"], np.float32).tofile(f); np.asarray(params[k]["b"], np.float32).tofile(f)
+    d = test[3]; sl = slice(0, 1); pred = np.asarray(forward(params, d["feat"][sl].astype(np.float32), d["seat"][sl], d["spr"][sl]))
+    np.savez(os.environ["EXPORT"] + ".check.npz", feat=d["feat"][sl].astype(np.float32), seat=d["seat"][sl], spr=d["spr"][sl], pred=pred, rg=d["rg"][sl], diff=d["diff"][sl])

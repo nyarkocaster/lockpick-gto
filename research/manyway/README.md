@@ -10,6 +10,9 @@ The findings are in three project notes dated 2026-12-24 ("many-way theory, ..."
 | `mkspot.py` | Writes a spot file: `mkspot.py <players> <board> <pot> <stack> wide|narrow out.txt`. |
 | `gen.py`, `feats.py` | Make random river examples and their plain-computation features (expects the binary as `nvec_lab` / `nvec_feat`). |
 | `train2.py` | The hand-by-hand value network for any number of players (JAX, processor only). `train.py` is the first design that did not work. |
+| `nturn.c` | Turn-and-river solver for 2 to 6 players; with a weights file it also solves the turn alone with the network at the river and grades it in the full game. `NT_DUMP=<file>` writes training records from a full solve. Run: `NT_RIVERS=13 ./nturn spot.txt <steps> netR1.bin`. |
+| `gen_turn.py`, `train3.py` | Make records from random turn spots; train the network on them. |
+| `net64.bin`, `netR1.bin` | Network weights: trained on made-up river ranges, and retrained on river starts from real turn solves. |
 | `mwspread.rs` | Run-to-run test on the three-player engine; goes in `multiway/src/bin/`. With a pull it needs `engine_pull_experiment.diff` applied to `multiway/src/game.rs`. |
 | `kuhn3.c` | Three-player Kuhn poker from random starts, with and without a pull. |
 | `trees.py`, `plur_count.py` | One-street tree sizes for 2 to 6 players; players left by street in the public Pluribus hands. |

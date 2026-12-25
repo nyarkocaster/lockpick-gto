@@ -31,7 +31,7 @@ WIDE = ["99-22,A9s-A2s,K9s-K2s,Q9s+,J9s+,T8s+,97s+,86s+,75s+,65s,54s,ATo-A8o,KTo
 NARROW = ["99-66,A9s-A7s,KTs+,QTs+,JTs,T9s,98s,KQo", "TT-77,AJs-ATs,KQs,QJs,JTs,AQo", "AA-TT,AKs-ATs,KQs,KJs,QJs,AKo,AQo"]
 def main():
     n, board, pot, stack, kind, out = int(sys.argv[1]), sys.argv[2], float(sys.argv[3]), float(sys.argv[4]), sys.argv[5], sys.argv[6]
-    b = [card(board[i:i+2]) for i in range(0, 10, 2)]
+    b = [card(board[i:i+2]) for i in range(0, len(board), 2)]
     src = WIDE if kind == 'wide' else NARROW
     with open(out, 'w') as f:
         f.write(f"{n} {pot} {stack}\n" + " ".join(map(str, b)) + "\n")

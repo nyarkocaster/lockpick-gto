@@ -1,0 +1,8 @@
+N64 train {2: 4000, 3: 3200, 4: 1600} test {2: 1000, 3: 800, 4: 400, 5: 100, 6: 30}
+N64 epoch 5 test2 2.50% test3 1.78% test4 1.33% test5 1.75% test6 3.76% (20s)
+N64 epoch 10 test2 1.89% test3 1.47% test4 1.18% test5 1.35% test6 2.22% (34s)
+N64 epoch 15 test2 1.73% test3 1.33% test4 1.04% test5 1.25% test6 1.62% (49s)
+N64 epoch 20 test2 1.62% test3 1.26% test4 0.97% test5 1.15% test6 1.67% (63s)
+N64 epoch 25 test2 1.59% test3 1.23% test4 0.96% test5 1.16% test6 1.76% (78s)
+N64 epoch 30 test2 1.57% test3 1.20% test4 0.96% test5 1.17% test6 1.73% (92s)
+N64 FINAL test2 1.57% test3 1.20% test4 0.96% test5 1.17% test6 1.73% | showdown share alone: 2p 12.02% 3p 7.43% 4p 5.34% 5p 4.59% 6p 4.77%
