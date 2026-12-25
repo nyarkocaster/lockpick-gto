@@ -1,0 +1,31 @@
+pull 0
+RUNS|HU turn dry narrow|steps 150|gain by run 0.086 0.129 0.257 0.094 0.071 0.070
+SPOT|HU turn dry narrow|steps 150|max gain 0.257%|value spread 0.026/0.026/0.000%|first-decision freq spread 4.20 pts|hand-by-hand 4.45 pts|base freqs Check 8.9, Bet 20 91.1
+HAND|HU turn dry narrow|steps 150|a hand's value, other runs against base: average 0.340% of the pot, worst hand 3.723%
+SANE|HU turn dry narrow|steps 150|base replayed through locks: gain 0.086%
+MIX |HU turn dry narrow|steps 150|worst gain when seats mix runs 0.257%|worst value shift for a seat that kept its own run's play 0.059%|run random-order seats-from [1, 1, 0] gainer seat 0
+RUNS|HU turn dry narrow|steps 600|gain by run 0.058 0.065 0.077 0.043 0.061 0.061
+SPOT|HU turn dry narrow|steps 600|max gain 0.077%|value spread 0.005/0.005/0.000%|first-decision freq spread 1.02 pts|hand-by-hand 1.18 pts|base freqs Check 8.6, Bet 20 91.4
+HAND|HU turn dry narrow|steps 600|a hand's value, other runs against base: average 0.081% of the pot, worst hand 0.902%
+SANE|HU turn dry narrow|steps 600|base replayed through locks: gain 0.058%
+MIX |HU turn dry narrow|steps 600|worst gain when seats mix runs 0.080%|worst value shift for a seat that kept its own run's play 0.021%|run random-order seats-from [1, 0, 0] gainer seat 0
+RUNS|turn dry narrow|steps 150|gain by run 0.258 0.334 0.420 0.178 0.155 0.210
+SPOT|turn dry narrow|steps 150|max gain 0.420%|value spread 0.066/0.065/0.080%|first-decision freq spread 0.51 pts|hand-by-hand 1.73 pts|base freqs Check 94.3, Bet 20 5.7
+HAND|turn dry narrow|steps 150|a hand's value, other runs against base: average 0.137% of the pot, worst hand 1.730%
+SANE|turn dry narrow|steps 150|base replayed through locks: gain 0.258%
+MIX |turn dry narrow|steps 150|worst gain when seats mix runs 2.414%|worst value shift for a seat that kept its own run's play 0.139%|run start-3 seats-from [1, 1, 0] gainer seat 1
+RUNS|turn dry narrow|steps 600|gain by run 0.304 0.087 0.166 0.123 0.117 0.082
+SPOT|turn dry narrow|steps 600|max gain 0.304%|value spread 0.012/0.016/0.016%|first-decision freq spread 0.08 pts|hand-by-hand 0.68 pts|base freqs Check 94.3, Bet 20 5.7
+HAND|turn dry narrow|steps 600|a hand's value, other runs against base: average 0.048% of the pot, worst hand 0.772%
+SANE|turn dry narrow|steps 600|base replayed through locks: gain 0.304%
+MIX |turn dry narrow|steps 600|worst gain when seats mix runs 2.517%|worst value shift for a seat that kept its own run's play 0.027%|run random-order seats-from [0, 1, 1] gainer seat 1
+RUNS|turn wet narrow|steps 150|gain by run 0.114 0.086 0.389 0.082 0.127 0.083
+SPOT|turn wet narrow|steps 150|max gain 0.389%|value spread 0.057/0.076/0.083%|first-decision freq spread 0.74 pts|hand-by-hand 1.76 pts|base freqs Check 83.7, Bet 20 16.3
+HAND|turn wet narrow|steps 150|a hand's value, other runs against base: average 0.105% of the pot, worst hand 1.004%
+SANE|turn wet narrow|steps 150|base replayed through locks: gain 0.114%
+MIX |turn wet narrow|steps 150|worst gain when seats mix runs 0.638%|worst value shift for a seat that kept its own run's play 0.111%|run start-2 seats-from [1, 0, 0] gainer seat 1
+RUNS|turn wet narrow|steps 600|gain by run 0.044 0.042 0.110 0.045 0.042 0.040
+SPOT|turn wet narrow|steps 600|max gain 0.110%|value spread 0.013/0.004/0.016%|first-decision freq spread 0.17 pts|hand-by-hand 0.73 pts|base freqs Check 84.3, Bet 20 15.7
+HAND|turn wet narrow|steps 600|a hand's value, other runs against base: average 0.022% of the pot, worst hand 0.427%
+SANE|turn wet narrow|steps 600|base replayed through locks: gain 0.044%
+MIX |turn wet narrow|steps 600|worst gain when seats mix runs 0.651%|worst value shift for a seat that kept its own run's play 0.035%|run start-1 seats-from [1, 0, 0] gainer seat 1

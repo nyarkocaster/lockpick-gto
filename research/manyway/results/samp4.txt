@@ -1,0 +1,2 @@
+players 4 | decisions 308 | showdowns 305 | table 1.2 MB per run | hands 231..231 | pull 0.000 | raises 1
+run 0 | 354 s | values 22.550 23.703 29.548 24.198 (% of pot, sum 100.00) | most one seat gains alone (floor) 0.000%

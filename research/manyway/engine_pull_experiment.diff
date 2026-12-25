@@ -1,0 +1,30 @@
+diff --git a/multiway/src/game.rs b/multiway/src/game.rs
+index 0bdb993..b0ecd79 100644
+--- a/multiway/src/game.rs
++++ b/multiway/src/game.rs
+@@ -21,6 +21,7 @@ impl Action {
+ pub enum Kind { Decision, FoldEnd, Showdown, Chance }
+ 
+ pub const NO_STREET: usize = usize::MAX;
++pub static PULL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+ 
+ #[derive(Default)]
+ pub struct NodeData {
+@@ -1039,10 +1040,16 @@ impl Game {
+             let (rs, ss) = (data.regret_scale / 32767.0, data.sum_scale / 32767.0);
+             let mut fresh = self.take_buf(2 * n);
+             let (mut rmax, mut smax) = (0f32, 0f32);
++            // experiment: a pull toward even mixing, in pot fractions (0 = off)
++            let pull = f32::from_bits(PULL.load(std::sync::atomic::Ordering::Relaxed)) * self.cfg.pot as f32;
++            let zr = if pull > 0.0 { self.scaled_reach(hero, r, 1.0) } else { vec![] };
++            let mut pmean = vec![0f32; if pull > 0.0 { nhh } else { 0 }];
++            if pull > 0.0 { for a in 0..na { for i in 0..nhh { let sg = sigma[a * nhh + i]; pmean[i] += sg * pull * zr[i] * (sg - 1.0 / na as f32); } } }
+             for a in 0..na { for i in 0..nhh {
+                 let j = a * nhh + i;
+                 let rg = data.regrets[j] as f32 * rs; let rg = rg * if rg > 0.0 { pos } else { neg };
+-                let nr = rg + vals[a][i] - val[i];
++                let pen = if pull > 0.0 { pull * zr[i] * (sigma[j] - 1.0 / na as f32) - pmean[i] } else { 0.0 };
++                let nr = rg + vals[a][i] - val[i] - pen;
+                 let ns = data.strat_sum[j] as f32 * ss * sd + r[p][self.hands[p][i] as usize] * sigma[j];
+                 fresh[j] = nr; fresh[n + j] = ns;
+                 rmax = rmax.max(nr.abs()); smax = smax.max(ns);

@@ -1,0 +1,24 @@
+A_23 train {2: 4000, 3: 3200} test {2: 1000, 3: 800, 4: 400, 5: 100}
+A_23 epoch 5 test2 2.07% test3 1.66% test4 2.41% test5 3.84% (181s)
+A_23 epoch 10 test2 1.79% test3 1.45% test4 2.14% test5 3.81% (343s)
+A_23 epoch 15 test2 1.69% test3 1.34% test4 1.70% test5 3.63% (506s)
+A_23 epoch 20 test2 1.67% test3 1.29% test4 1.52% test5 2.84% (685s)
+A_23 epoch 25 test2 1.55% test3 1.19% test4 1.52% test5 3.28% (864s)
+A_23 epoch 30 test2 1.54% test3 1.19% test4 1.49% test5 3.05% (1044s)
+A_23 FINAL test2 1.54% test3 1.19% test4 1.49% test5 3.05% | showdown share alone: 2p 12.02% 3p 7.43% 4p 5.34% 5p 4.59%
+B_23_4x250 train {2: 4000, 3: 3200, 4: 250} test {2: 1000, 3: 800, 4: 400, 5: 100}
+B_23_4x250 epoch 5 test2 2.26% test3 1.77% test4 1.81% test5 2.55% (120s)
+B_23_4x250 epoch 10 test2 2.00% test3 1.58% test4 1.31% test5 1.70% (200s)
+B_23_4x250 epoch 15 test2 1.66% test3 1.34% test4 1.17% test5 1.94% (280s)
+B_23_4x250 epoch 20 test2 1.62% test3 1.25% test4 1.07% test5 1.65% (362s)
+B_23_4x250 epoch 25 test2 1.58% test3 1.20% test4 1.06% test5 1.87% (443s)
+B_23_4x250 epoch 30 test2 1.56% test3 1.18% test4 1.05% test5 2.11% (522s)
+B_23_4x250 FINAL test2 1.56% test3 1.18% test4 1.05% test5 2.11% | showdown share alone: 2p 12.02% 3p 7.43% 4p 5.34% 5p 4.59%
+D_2only train {2: 4000} test {2: 1000, 3: 800, 4: 400, 5: 100, 6: 30}
+D_2only epoch 5 test2 2.28% test3 7.02% test4 9.86% test5 12.39% test6 18.21% (45s)
+D_2only epoch 10 test2 1.87% test3 7.01% test4 9.63% test5 11.72% test6 17.76% (80s)
+D_2only epoch 15 test2 1.77% test3 6.81% test4 9.27% test5 11.87% test6 19.07% (118s)
+D_2only epoch 20 test2 1.66% test3 6.67% test4 9.28% test5 12.65% test6 21.56% (159s)
+D_2only epoch 25 test2 1.65% test3 6.66% test4 9.41% test5 13.17% test6 22.83% (195s)
+D_2only epoch 30 test2 1.64% test3 6.66% test4 9.39% test5 13.21% test6 22.95% (236s)
+D_2only FINAL test2 1.64% test3 6.66% test4 9.39% test5 13.21% test6 22.95% | showdown share alone: 2p 12.02% 3p 7.43% 4p 5.34% 5p 4.59% 6p 4.77%

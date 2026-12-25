@@ -1,0 +1,81 @@
+SPOT|HU dry wide spr3|steps 500|max gain 0.068%|value spread 0.007/0.007/0.000%|first-decision freq spread 0.29 pts|hand-by-hand 4.32 pts|base freqs Check 54.9, Bet 10 40.0, Bet 23 5.0
+SANE|HU dry wide spr3|steps 500|base replayed through locks: gain 0.042%
+MIX |HU dry wide spr3|steps 500|worst gain when seats mix runs 0.068%|worst value shift for a seat that kept its own run's play 0.015%
+SPOT|HU dry wide spr3|steps 2000|max gain 0.189%|value spread 0.007/0.007/0.000%|first-decision freq spread 0.18 pts|hand-by-hand 1.86 pts|base freqs Check 55.0, Bet 10 40.3, Bet 23 4.7
+SANE|HU dry wide spr3|steps 2000|base replayed through locks: gain 0.064%
+MIX |HU dry wide spr3|steps 2000|worst gain when seats mix runs 0.189%|worst value shift for a seat that kept its own run's play 0.011%
+SPOT|HU dry wide spr3|steps 8000|max gain 0.274%|value spread 0.008/0.008/0.000%|first-decision freq spread 0.15 pts|hand-by-hand 0.74 pts|base freqs Check 54.9, Bet 10 40.3, Bet 23 4.7
+SANE|HU dry wide spr3|steps 8000|base replayed through locks: gain 0.078%
+MIX |HU dry wide spr3|steps 8000|worst gain when seats mix runs 0.274%|worst value shift for a seat that kept its own run's play 0.012%
+SPOT|HU straight wide spr3|steps 500|max gain 0.043%|value spread 0.002/0.002/0.000%|first-decision freq spread 1.20 pts|hand-by-hand 3.12 pts|base freqs Check 66.0, Bet 10 10.7, Bet 23 23.3
+SANE|HU straight wide spr3|steps 500|base replayed through locks: gain 0.017%
+MIX |HU straight wide spr3|steps 500|worst gain when seats mix runs 0.043%|worst value shift for a seat that kept its own run's play 0.008%
+SPOT|HU straight wide spr3|steps 2000|max gain 0.073%|value spread 0.004/0.004/0.000%|first-decision freq spread 0.52 pts|hand-by-hand 2.40 pts|base freqs Check 65.9, Bet 10 10.7, Bet 23 23.4
+SANE|HU straight wide spr3|steps 2000|base replayed through locks: gain 0.022%
+MIX |HU straight wide spr3|steps 2000|worst gain when seats mix runs 0.073%|worst value shift for a seat that kept its own run's play 0.009%
+SPOT|HU straight wide spr3|steps 8000|max gain 0.287%|value spread 0.004/0.004/0.000%|first-decision freq spread 0.24 pts|hand-by-hand 1.36 pts|base freqs Check 65.9, Bet 10 10.6, Bet 23 23.5
+SANE|HU straight wide spr3|steps 8000|base replayed through locks: gain 0.073%
+MIX |HU straight wide spr3|steps 8000|worst gain when seats mix runs 0.287%|worst value shift for a seat that kept its own run's play 0.020%
+SPOT|HU dry narrow spr3|steps 500|max gain 0.066%|value spread 0.002/0.002/0.000%|first-decision freq spread 0.56 pts|hand-by-hand 3.06 pts|base freqs Check 20.6, Bet 10 33.5, Bet 23 45.9
+SANE|HU dry narrow spr3|steps 500|base replayed through locks: gain 0.035%
+MIX |HU dry narrow spr3|steps 500|worst gain when seats mix runs 0.066%|worst value shift for a seat that kept its own run's play 0.013%
+SPOT|HU dry narrow spr3|steps 2000|max gain 0.104%|value spread 0.005/0.005/0.000%|first-decision freq spread 1.01 pts|hand-by-hand 2.66 pts|base freqs Check 21.3, Bet 10 33.0, Bet 23 45.8
+SANE|HU dry narrow spr3|steps 2000|base replayed through locks: gain 0.099%
+MIX |HU dry narrow spr3|steps 2000|worst gain when seats mix runs 0.105%|worst value shift for a seat that kept its own run's play 0.010%
+SPOT|HU dry narrow spr3|steps 8000|max gain 0.141%|value spread 0.005/0.005/0.000%|first-decision freq spread 0.57 pts|hand-by-hand 2.13 pts|base freqs Check 21.3, Bet 10 32.9, Bet 23 45.8
+SANE|HU dry narrow spr3|steps 8000|base replayed through locks: gain 0.108%
+MIX |HU dry narrow spr3|steps 8000|worst gain when seats mix runs 0.141%|worst value shift for a seat that kept its own run's play 0.010%
+SPOT|dry wide spr3|steps 500|max gain 0.099%|value spread 0.015/0.032/0.044%|first-decision freq spread 0.97 pts|hand-by-hand 0.68 pts|base freqs Check 99.0, Bet 10 1.0, Bet 23 0.0
+SANE|dry wide spr3|steps 500|base replayed through locks: gain 0.052%
+MIX |dry wide spr3|steps 500|worst gain when seats mix runs 0.978%|worst value shift for a seat that kept its own run's play 0.032%
+SPOT|dry wide spr3|steps 2000|max gain 0.131%|value spread 0.004/0.008/0.011%|first-decision freq spread 0.18 pts|hand-by-hand 0.16 pts|base freqs Check 99.8, Bet 10 0.2, Bet 23 0.0
+SANE|dry wide spr3|steps 2000|base replayed through locks: gain 0.089%
+MIX |dry wide spr3|steps 2000|worst gain when seats mix runs 0.808%|worst value shift for a seat that kept its own run's play 0.012%
+SPOT|dry wide spr3|steps 8000|max gain 0.178%|value spread 0.005/0.010/0.010%|first-decision freq spread 0.13 pts|hand-by-hand 0.11 pts|base freqs Check 99.8, Bet 10 0.1, Bet 23 0.0
+SANE|dry wide spr3|steps 8000|base replayed through locks: gain 0.119%
+MIX |dry wide spr3|steps 8000|worst gain when seats mix runs 0.791%|worst value shift for a seat that kept its own run's play 0.009%
+SPOT|dry wide spr1|steps 500|max gain 0.052%|value spread 0.029/0.032/0.058%|first-decision freq spread 1.39 pts|hand-by-hand 1.74 pts|base freqs Check 93.1, Bet 10 6.5, Bet 23 0.1, All-in 30 0.3
+SANE|dry wide spr1|steps 500|base replayed through locks: gain 0.036%
+MIX |dry wide spr1|steps 500|worst gain when seats mix runs 0.421%|worst value shift for a seat that kept its own run's play 0.037%
+SPOT|dry wide spr1|steps 2000|max gain 0.132%|value spread 0.004/0.007/0.008%|first-decision freq spread 0.19 pts|hand-by-hand 0.65 pts|base freqs Check 92.3, Bet 10 7.6, Bet 23 0.1, All-in 30 0.1
+SANE|dry wide spr1|steps 2000|base replayed through locks: gain 0.074%
+MIX |dry wide spr1|steps 2000|worst gain when seats mix runs 0.615%|worst value shift for a seat that kept its own run's play 0.008%
+SPOT|dry wide spr1|steps 8000|max gain 0.182%|value spread 0.004/0.005/0.007%|first-decision freq spread 0.12 pts|hand-by-hand 0.44 pts|base freqs Check 92.1, Bet 10 7.8, Bet 23 0.1, All-in 30 0.1
+SANE|dry wide spr1|steps 8000|base replayed through locks: gain 0.097%
+MIX |dry wide spr1|steps 8000|worst gain when seats mix runs 0.612%|worst value shift for a seat that kept its own run's play 0.008%
+SPOT|dry narrow spr3|steps 500|max gain 0.107%|value spread 0.024/0.016/0.023%|first-decision freq spread 0.93 pts|hand-by-hand 4.08 pts|base freqs Check 73.8, Bet 10 26.1, Bet 23 0.0
+SANE|dry narrow spr3|steps 500|base replayed through locks: gain 0.068%
+MIX |dry narrow spr3|steps 500|worst gain when seats mix runs 1.693%|worst value shift for a seat that kept its own run's play 0.032%
+SPOT|dry narrow spr3|steps 2000|max gain 0.177%|value spread 0.009/0.006/0.006%|first-decision freq spread 0.41 pts|hand-by-hand 1.63 pts|base freqs Check 74.0, Bet 10 25.9, Bet 23 0.0
+SANE|dry narrow spr3|steps 2000|base replayed through locks: gain 0.066%
+MIX |dry narrow spr3|steps 2000|worst gain when seats mix runs 1.255%|worst value shift for a seat that kept its own run's play 0.020%
+SPOT|dry narrow spr3|steps 8000|max gain 0.247%|value spread 0.005/0.008/0.007%|first-decision freq spread 0.04 pts|hand-by-hand 0.98 pts|base freqs Check 73.9, Bet 10 26.0, Bet 23 0.0
+SANE|dry narrow spr3|steps 8000|base replayed through locks: gain 0.140%
+MIX |dry narrow spr3|steps 8000|worst gain when seats mix runs 1.282%|worst value shift for a seat that kept its own run's play 0.017%
+SPOT|straight wide spr3|steps 500|max gain 0.046%|value spread 0.020/0.016/0.016%|first-decision freq spread 0.43 pts|hand-by-hand 2.11 pts|base freqs Check 81.6, Bet 10 18.4, Bet 23 0.0
+SANE|straight wide spr3|steps 500|base replayed through locks: gain 0.028%
+MIX |straight wide spr3|steps 500|worst gain when seats mix runs 1.039%|worst value shift for a seat that kept its own run's play 0.014%
+SPOT|straight wide spr3|steps 2000|max gain 0.072%|value spread 0.022/0.004/0.020%|first-decision freq spread 0.07 pts|hand-by-hand 1.44 pts|base freqs Check 81.3, Bet 10 18.7, Bet 23 0.0
+SANE|straight wide spr3|steps 2000|base replayed through locks: gain 0.038%
+MIX |straight wide spr3|steps 2000|worst gain when seats mix runs 1.033%|worst value shift for a seat that kept its own run's play 0.028%
+SPOT|straight wide spr3|steps 8000|max gain 0.100%|value spread 0.031/0.009/0.022%|first-decision freq spread 0.04 pts|hand-by-hand 0.90 pts|base freqs Check 81.1, Bet 10 18.8, Bet 23 0.0
+SANE|straight wide spr3|steps 8000|base replayed through locks: gain 0.048%
+MIX |straight wide spr3|steps 8000|worst gain when seats mix runs 1.045%|worst value shift for a seat that kept its own run's play 0.031%
+SPOT|flush-pair wide spr3|steps 500|max gain 0.053%|value spread 0.010/0.010/0.011%|first-decision freq spread 1.88 pts|hand-by-hand 1.83 pts|base freqs Check 88.5, Bet 10 2.8, Bet 23 8.7
+SANE|flush-pair wide spr3|steps 500|base replayed through locks: gain 0.049%
+MIX |flush-pair wide spr3|steps 500|worst gain when seats mix runs 3.214%|worst value shift for a seat that kept its own run's play 0.009%
+SPOT|flush-pair wide spr3|steps 2000|max gain 0.055%|value spread 0.004/0.003/0.004%|first-decision freq spread 0.35 pts|hand-by-hand 0.61 pts|base freqs Check 88.5, Bet 10 1.7, Bet 23 9.8
+SANE|flush-pair wide spr3|steps 2000|base replayed through locks: gain 0.055%
+MIX |flush-pair wide spr3|steps 2000|worst gain when seats mix runs 3.239%|worst value shift for a seat that kept its own run's play 0.004%
+SPOT|flush-pair wide spr3|steps 8000|max gain 0.077%|value spread 0.007/0.004/0.009%|first-decision freq spread 0.09 pts|hand-by-hand 0.50 pts|base freqs Check 88.5, Bet 10 1.3, Bet 23 10.2
+SANE|flush-pair wide spr3|steps 8000|base replayed through locks: gain 0.076%
+MIX |flush-pair wide spr3|steps 8000|worst gain when seats mix runs 3.261%|worst value shift for a seat that kept its own run's play 0.005%
+SPOT|flush-pair narrow spr1|steps 500|max gain 0.107%|value spread 0.013/0.055/0.045%|first-decision freq spread 4.37 pts|hand-by-hand 5.16 pts|base freqs Check 87.1, Bet 10 0.0, Bet 23 0.2, All-in 30 12.7
+SANE|flush-pair narrow spr1|steps 500|base replayed through locks: gain 0.049%
+MIX |flush-pair narrow spr1|steps 500|worst gain when seats mix runs 0.674%|worst value shift for a seat that kept its own run's play 0.076%
+SPOT|flush-pair narrow spr1|steps 2000|max gain 0.214%|value spread 0.009/0.009/0.003%|first-decision freq spread 0.27 pts|hand-by-hand 0.41 pts|base freqs Check 86.8, Bet 10 0.0, Bet 23 0.1, All-in 30 13.1
+SANE|flush-pair narrow spr1|steps 2000|base replayed through locks: gain 0.082%
+MIX |flush-pair narrow spr1|steps 2000|worst gain when seats mix runs 0.527%|worst value shift for a seat that kept its own run's play 0.019%
+SPOT|flush-pair narrow spr1|steps 8000|max gain 0.256%|value spread 0.002/0.008/0.006%|first-decision freq spread 0.23 pts|hand-by-hand 0.39 pts|base freqs Check 86.8, Bet 10 0.0, Bet 23 0.1, All-in 30 13.1
+SANE|flush-pair narrow spr1|steps 8000|base replayed through locks: gain 0.094%
+MIX |flush-pair narrow spr1|steps 8000|worst gain when seats mix runs 0.536%|worst value shift for a seat that kept its own run's play 0.015%

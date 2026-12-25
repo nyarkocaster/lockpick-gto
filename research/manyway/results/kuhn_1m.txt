@@ -1,0 +1,6 @@
+tau 0.000 | worst gain of a run 0.01462 | value spread 0.00487 / 0.00014 / 0.00478 | seat-1 bet-frequency spread 0.005 | mix: worst gain 0.09044, worst value shift 0.00422 | values run0 -0.02746 -0.02082 0.04828
+tau 0.003 | worst gain of a run 0.01809 | value spread 0.00084 / 0.00010 / 0.00075 | seat-1 bet-frequency spread 0.001 | mix: worst gain 0.01797, worst value shift 0.00072 | values run0 -0.02734 -0.02081 0.04815
+tau 0.010 | worst gain of a run 0.00090 | value spread 0.00000 / 0.00000 / 0.00000 | seat-1 bet-frequency spread 0.000 | mix: worst gain 0.00090, worst value shift 0.00000 | values run0 -0.02740 -0.02074 0.04814
+tau 0.030 | worst gain of a run 0.00268 | value spread 0.00000 / 0.00000 / 0.00000 | seat-1 bet-frequency spread 0.000 | mix: worst gain 0.03184, worst value shift 0.00000 | values run0 -0.02751 -0.02054 0.04806
+tau 0.100 | worst gain of a run 0.00883 | value spread 0.00000 / 0.00000 / 0.00000 | seat-1 bet-frequency spread 0.000 | mix: worst gain 0.00883, worst value shift 0.00000 | values run0 -0.03345 -0.01626 0.04971
+tau 0.300 | worst gain of a run 0.02548 | value spread 0.00000 / 0.00000 / 0.00000 | seat-1 bet-frequency spread 0.000 | mix: worst gain 0.02548, worst value shift 0.00000 | values run0 -0.04238 -0.01124 0.05363

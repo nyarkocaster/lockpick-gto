@@ -1,0 +1,5 @@
+players 4 | decisions 308 | showdowns 305 | memory 1 MB per run | pull 0.000 | raises 1
+  run 0 step 100: 0.197% (9 s)
+  run 0 step 200: 0.063% (18 s)
+run 0 | 400 steps in 31 s (0.078 s a step) | values 22.380 23.839 29.630 24.585 (% of pot, sum 100.43) | most one seat gains alone 0.014%
+  true game, shortcut solution: values 22.305 23.769 29.407 24.519 (sum 100.00) | one seat can gain at least 0.066% (461 s)
