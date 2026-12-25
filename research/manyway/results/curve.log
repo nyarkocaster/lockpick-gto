@@ -1,0 +1,8 @@
+curve10000 records: train 10000 held back 18134 | by players left: {2: 6711, 3: 3289}
+curve10000 epoch 60: 2 left: 3.51% (share alone 12.23%) 3 left: 2.50% (share alone 7.70%) (122s)
+curve20000 records: train 20000 held back 18134 | by players left: {2: 13452, 3: 6548}
+curve20000 epoch 60: 2 left: 3.36% (share alone 12.23%) 3 left: 2.27% (share alone 7.70%) (201s)
+curve40000 records: train 40000 held back 18134 | by players left: {2: 27054, 3: 12946}
+curve40000 epoch 60: 2 left: 3.11% (share alone 12.23%) 3 left: 2.12% (share alone 7.70%) (340s)
+curve999999 records: train 77542 held back 18134 | by players left: {2: 52448, 3: 25094}
+curve999999 epoch 60: 2 left: 2.99% (share alone 12.23%) 3 left: 2.00% (share alone 7.70%) (656s)

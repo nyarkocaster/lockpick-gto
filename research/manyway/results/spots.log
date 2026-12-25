@@ -1,0 +1,8 @@
+spots0.125 epoch 60: 2 left: 3.74% (share alone 12.23%) 3 left: 2.87% (share alone 7.70%) (146s)
+spots0.125 on its own training records: 2 left: 2.56% (share alone 11.65%) 3 left: 2.34% (share alone 9.05%)
+spots0.25 epoch 60: 2 left: 3.43% (share alone 12.23%) 3 left: 2.46% (share alone 7.70%) (173s)
+spots0.25 on its own training records: 2 left: 2.62% (share alone 11.69%) 3 left: 2.51% (share alone 8.78%)
+spots0.5 epoch 60: 2 left: 3.31% (share alone 12.23%) 3 left: 2.25% (share alone 7.70%) (132s)
+spots0.5 on its own training records: 2 left: 2.82% (share alone 11.74%) 3 left: 2.41% (share alone 8.38%)
+spots1 epoch 60: 2 left: 3.07% (share alone 12.23%) 3 left: 2.22% (share alone 7.70%) (150s)
+spots1 on its own training records: 2 left: 2.93% (share alone 12.23%) 3 left: 2.70% (share alone 8.78%)

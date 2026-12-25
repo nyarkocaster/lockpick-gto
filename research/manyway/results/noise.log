@@ -1,0 +1,8 @@
+a solve 0.221 % 252 s
+b solve 0.225 % 576 s
+seat-starts compared: 2448
+a hand value differs between the two solves by, on average: 0.44% of the pot at that start
+  line reach 0 to 0.0001: 1392 seat-starts, 0.47%
+  line reach 0.0001 to 0.001: 726 seat-starts, 0.45%
+  line reach 0.001 to 0.01: 234 seat-starts, 0.29%
+  line reach 0.01 to 1: 96 seat-starts, 0.21%

@@ -3,11 +3,15 @@
 Usage: train3.py tag epochs init.bin out.bin file1.bin [file2.bin ...]  (last 8% of each file is held back)"""
 import sys, os, time, numpy as np, jax, jax.numpy as jnp, optax
 tag, epochs, init_path, out_path, files = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5:]
-K = 64; NF = int(os.environ.get("NF", "11")); REC = 4 + 6 * 43 + K * (NF + 2); HH = int(os.environ.get("HH", "64")); MASK = [int(x) for x in os.environ.get("MASKF", "").split(",") if x]
+K = 64; NF = int(os.environ.get("NF", "11")); REC = 4 + 6 * 43 + K * (NF + 2); HH = int(os.environ.get("HH", "64")); MASK = [int(x) for x in os.environ.get("MASKF", "").split(",") if x]; E1, EE, C1, CC = [int(x) for x in os.environ.get("DIMS", "96,64,128,64").split(",")]
 tr, te = [], []
 for f in files:
-    a = np.fromfile(f, np.float32); a = a[: len(a) // REC * REC].reshape(-1, REC); cut = int(len(a) * 0.92); tr.append(a[:cut]); te.append(a[cut:])
+    a = np.fromfile(f, np.float32); a = a[: len(a) // REC * REC].reshape(-1, REC); a = a[: int(len(a) * float(os.environ.get('PREFIX', '1')))]; cut = int(len(a) * 0.92); tr.append(a[:cut]); te.append(a[cut:])
 tr = np.concatenate(tr); te = np.concatenate(te)
+if os.environ.get("TESTFILES"):
+    tr = np.concatenate([tr, te]); te = np.concatenate([np.fromfile(f, np.float32).reshape(-1, REC) for f in os.environ["TESTFILES"].split(",")])
+if os.environ.get("LIMIT"):
+    tr = tr[np.random.RandomState(1).permutation(len(tr))[: int(os.environ["LIMIT"])]]
 def split(a):
     ni = a[:, 0].astype(np.int32); hi = a[:, 1].astype(np.int32); spr = a[:, 2:3]; npl = a[:, 3].astype(np.int32)
     seat = a[:, 4:4 + 258].reshape(-1, 6, 43); hands = a[:, 4 + 258:].reshape(-1, K, NF + 2).copy()
@@ -17,20 +21,20 @@ TR, TE = split(tr), split(te)
 print(tag, "records: train", len(tr), "held back", len(te), "| by players left:", {int(k): int((TR["ni"] == k).sum()) for k in np.unique(TR["ni"])}, flush=True)
 def load(path):
     w = np.fromfile(path, np.float32); o = 0; p = {}
-    for k, (i, n) in (("e1", (43, 96)), ("e2", (96, 64)), ("c1", (196, 128)), ("c2", (128, 64)), ("h1", (NF + 64, HH)), ("h2", (HH, HH)), ("h3", (HH, 1))):
+    for k, (i, n) in (("e1", (43, E1)), ("e2", (E1, EE)), ("c1", (3 * EE + 4, C1)), ("c2", (C1, CC)), ("h1", (NF + CC, HH)), ("h2", (HH, HH)), ("h3", (HH, 1))):
         p[k] = dict(w=jnp.array(w[o:o + i * n].reshape(i, n)), b=jnp.array(w[o + i * n:o + i * n + n])); o += i * n + n
     return p
 def fresh(key):
     def lin(k, i, o): return dict(w=jax.random.normal(k, (i, o)) * np.sqrt(2.0 / i), b=jnp.zeros(o))
     ks = jax.random.split(key, 8)
-    return dict(e1=lin(ks[0], 43, 96), e2=lin(ks[1], 96, 64), c1=lin(ks[2], 196, 128), c2=lin(ks[3], 128, 64), h1=lin(ks[4], NF + 64, HH), h2=lin(ks[5], HH, HH), h3=lin(ks[6], HH, 1))
+    return dict(e1=lin(ks[0], 43, E1), e2=lin(ks[1], E1, EE), c1=lin(ks[2], 3 * EE + 4, C1), c2=lin(ks[3], C1, CC), h1=lin(ks[4], NF + CC, HH), h2=lin(ks[5], HH, HH), h3=lin(ks[6], HH, 1))
 params = load(init_path) if init_path != "none" else fresh(jax.random.PRNGKey(0))
 def ap(l, x): return x @ l["w"] + l["b"]
 def forward(p, feat, seat, spr, ni, hi):
     B = feat.shape[0]; e = jax.nn.relu(ap(p["e2"], jax.nn.relu(ap(p["e1"], seat))))                 # B,6,64
     idx = jnp.arange(6)[None]; other = (idx < ni[:, None]) & (idx != hi[:, None])
     s = jnp.sum(jnp.where(other[..., None], e, 0.0), 1); m = jnp.max(jnp.where(other[..., None], e, -1e30), 1)
-    eh = jnp.take_along_axis(e, hi[:, None, None].repeat(64, 2), 1)[:, 0]; sh = jnp.take_along_axis(seat, hi[:, None, None].repeat(43, 2), 1)[:, 0]
+    eh = jnp.take_along_axis(e, hi[:, None, None].repeat(EE, 2), 1)[:, 0]; sh = jnp.take_along_axis(seat, hi[:, None, None].repeat(43, 2), 1)[:, 0]
     cx = jnp.concatenate([eh, s, m, sh[:, 40:42], spr, ((ni - 1) / 5.0)[:, None]], -1)
     c = jax.nn.relu(ap(p["c2"], jax.nn.relu(ap(p["c1"], cx))))
     x = jnp.concatenate([feat, c[:, None].repeat(K, 1)], -1)
@@ -59,5 +63,6 @@ rs = np.random.RandomState(0); t0 = time.time()
 for ep in range(epochs):
     for _ in range(spe): params, state, l = step(params, state, take(TR, np.sort(rs.randint(0, len(tr), BS))))
     if ep % 5 == 4 or ep == epochs - 1: print(tag, f"epoch {ep+1}:", fmt(evaluate(params, TE)), f"({time.time()-t0:.0f}s)", flush=True)
+sub = np.sort(rs.permutation(len(tr))[:5000]); print(tag, "on its own training records:", fmt(evaluate(params, {k: v[sub] for k, v in TR.items()})), flush=True)
 with open(out_path, "wb") as f:
     for k in ("e1", "e2", "c1", "c2", "h1", "h2", "h3"): np.asarray(params[k]["w"], np.float32).tofile(f); np.asarray(params[k]["b"], np.float32).tofile(f)
