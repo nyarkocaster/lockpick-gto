@@ -1,0 +1,9 @@
+rzsmall records: train 423346 held back 18134 | by players left: {2: 299833, 3: 123513}
+rzsmall before training: 2 left: 23.20% (share alone 12.23%) 3 left: 29.43% (share alone 7.70%)
+rzsmall epoch 5: 2 left: 2.63% (share alone 12.23%) 3 left: 2.00% (share alone 7.70%) (116s)
+rzsmall epoch 10: 2 left: 2.52% (share alone 12.23%) 3 left: 1.78% (share alone 7.70%) (236s)
+rzsmall epoch 15: 2 left: 2.39% (share alone 12.23%) 3 left: 1.67% (share alone 7.70%) (362s)
+rzsmall epoch 20: 2 left: 2.37% (share alone 12.23%) 3 left: 1.70% (share alone 7.70%) (475s)
+rzsmall epoch 25: 2 left: 2.36% (share alone 12.23%) 3 left: 1.66% (share alone 7.70%) (582s)
+rzsmall epoch 30: 2 left: 2.35% (share alone 12.23%) 3 left: 1.65% (share alone 7.70%) (693s)
+rzsmall on its own training records: 2 left: 2.23% (share alone 12.89%) 3 left: 1.46% (share alone 7.94%)

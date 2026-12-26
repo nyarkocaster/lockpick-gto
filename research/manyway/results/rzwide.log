@@ -1,0 +1,7 @@
+rzwide records: train 423346 held back 18134 | by players left: {2: 299833, 3: 123513}
+rzwide before training: 2 left: 66.75% (share alone 12.23%) 3 left: 56.95% (share alone 7.70%)
+rzwide epoch 5: 2 left: 2.42% (share alone 12.23%) 3 left: 1.72% (share alone 7.70%) (931s)
+rzwide epoch 10: 2 left: 2.29% (share alone 12.23%) 3 left: 1.65% (share alone 7.70%) (2048s)
+rzwide epoch 15: 2 left: 2.24% (share alone 12.23%) 3 left: 1.59% (share alone 7.70%) (3200s)
+rzwide epoch 16: 2 left: 2.24% (share alone 12.23%) 3 left: 1.58% (share alone 7.70%) (3396s)
+rzwide on its own training records: 2 left: 1.91% (share alone 12.78%) 3 left: 1.30% (share alone 7.89%)
