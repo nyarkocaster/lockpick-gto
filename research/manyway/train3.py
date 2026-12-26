@@ -45,8 +45,10 @@ def forward(p, feat, seat, spr, ni, hi):
     c = jax.nn.relu(ap(p["c2"], jax.nn.relu(ap(p["c1"], cx))))
     x = jnp.concatenate([feat, c[:, None].repeat(K, 1)], -1)
     return ap(p["h3"], jax.nn.relu(ap(p["h2"], jax.nn.relu(ap(p["h1"], x)))))[..., 0]
+SW = float(os.environ.get("SW", "0")); RW = float(os.environ.get("RW", "0"))
 def loss_fn(p, d):
-    mask = (d["w"] > 0).astype(jnp.float32)
+    mask = (d["w"] > 0).astype(jnp.float32) * (1.0 + SW * d["feat"][..., 17] ** 2)
+    if RW: mask = mask * (d["w"] / jnp.maximum(jnp.mean(d["w"], -1, keepdims=True), 1e-9)) ** RW
     return jnp.sum(optax.huber_loss(forward(p, d["feat"], d["seat"], d["spr"], d["ni"], d["hi"]), d["diff"], delta=0.05) * mask) / jnp.sum(mask)
 @jax.jit
 def err_fn(p, d):
