@@ -9,6 +9,10 @@ description = "Headless command-line interface for Pontiac Solver"
 name = "pontiac"
 path = "src/main.rs"
 
+[[bin]]
+name = "harvest"
+path = "src/bin/harvest.rs"
+
 [dependencies]
 postflop-solver = { path = "../engine" }
 multiway = { path = "../multiway" }
