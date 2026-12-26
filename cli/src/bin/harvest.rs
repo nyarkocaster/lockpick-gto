@@ -43,6 +43,7 @@ fn main() {
     let cl = classes(); let rch: Vec<char> = R.chars().collect(); let sch: Vec<char> = S.chars().collect();
     let pairs: Vec<(usize, usize)> = (0..52).flat_map(|x| ((x + 1)..52).map(move |y| (x, y))).collect();
     for i in done..count {
+        if std::path::Path::new("harvest_stop").exists() { break; }   // make an empty file of this name to stop cleanly after the spot in hand
         let t0 = std::time::Instant::now();
         let mut rng = Rng((w + 1).wrapping_mul(0x9E3779B97F4A7C15) ^ (i + 1).wrapping_mul(0xD1B54A32D192ED03) | 1); for _ in 0..8 { rng.next(); }
         let mut cards: Vec<usize> = vec![]; while cards.len() < 4 { let c = (rng.unit() * 52.0) as usize; if !cards.contains(&c) { cards.push(c); } }
