@@ -162,9 +162,11 @@ static void term(const Node *n, int hero, double **reach, double *out) {
 #define NF 22
 static int HH = 64; static float *We1, *Be1, *We2, *Be2, *Wc1, *Bc1, *Wc2, *Bc2, *Wh1, *Bh1, *Wh2, *Bh2, *Wh3, *Bh3; static int NET = 0;
 static float *rd(FILE *f, long n) { float *x = malloc(n * sizeof(float)); if (fread(x, sizeof(float), n, f) != (size_t)n) { fprintf(stderr, "short weight file\n"); exit(1); } return x; }
+static int E1 = 96, EE = 64, C1 = 128, CC = 64;
 static void load_net(const char *path) { FILE *f = fopen(path, "rb"); if (!f) { fprintf(stderr, "no weights\n"); exit(1); }
-    We1 = rd(f, 43 * 96); Be1 = rd(f, 96); We2 = rd(f, 96 * 64); Be2 = rd(f, 64); Wc1 = rd(f, 196 * 128); Bc1 = rd(f, 128); Wc2 = rd(f, 128 * 64); Bc2 = rd(f, 64);
-    Wh1 = rd(f, (long)(NF + 64) * HH); Bh1 = rd(f, HH); Wh2 = rd(f, (long)HH * HH); Bh2 = rd(f, HH); Wh3 = rd(f, HH); Bh3 = rd(f, 1); fclose(f); NET = 1; }
+    if (getenv("DIMS")) sscanf(getenv("DIMS"), "%d,%d,%d,%d", &E1, &EE, &C1, &CC);
+    We1 = rd(f, 43 * E1); Be1 = rd(f, E1); We2 = rd(f, E1 * EE); Be2 = rd(f, EE); Wc1 = rd(f, (3 * EE + 4) * C1); Bc1 = rd(f, C1); Wc2 = rd(f, C1 * CC); Bc2 = rd(f, CC);
+    Wh1 = rd(f, (long)(NF + CC) * HH); Bh1 = rd(f, HH); Wh2 = rd(f, (long)HH * HH); Bh2 = rd(f, HH); Wh3 = rd(f, HH); Bh3 = rd(f, 1); fclose(f); NET = 1; }
 static void lin(const float *x, int ni, const float *w, const float *b, int no, float *y, int relu) { for (int o = 0; o < no; o++) y[o] = b[o]; for (int i = 0; i < ni; i++) { float xi = x[i]; if (xi == 0) continue; const float *wr = w + (long)i * no; for (int o = 0; o < no; o++) y[o] += xi * wr[o]; } if (relu) for (int o = 0; o < no; o++) if (y[o] < 0) y[o] = 0; }
 static int LEAFMODE = 0;   // 1 = network, 2 = showdown share alone
 // value of every hero hand at the start of the river, for each river card, from the network
@@ -211,11 +213,11 @@ static void leaf(const Node *n, int hero, double **reach, double *out) {
         for (int p = 0; p < N; p++) for (int h = 0; h < nh[p]; h++) r2[p][h] = (hc[p][h][0] == card || hc[p][h][1] == card) ? 0 : reach[p][h];
         double win[nhh], lev[nhh], any[nhh]; Desc d; describe(n, hero, r2, &d, win, lev, any, f6);
         int net = !showdown_only && LEAFMODE == 1 && !getenv("NT_NONET"); float cpart[HH];
-        if (net) { float e[MAXN][64], t1[128], cx[196], c1[128], c[64]; for (int a = 0; a < d.ni; a++) { lin(d.seatv[a], 43, We1, Be1, 96, t1, 1); lin(t1, 96, We2, Be2, 64, e[a], 1); }
-            for (int i = 0; i < 64; i++) { cx[i] = e[d.hi][i]; float s = 0, m = -1e30f; for (int a = 0; a < d.ni; a++) if (a != d.hi) { s += e[a][i]; if (e[a][i] > m) m = e[a][i]; } cx[64 + i] = s; cx[128 + i] = m; }
-            cx[192] = d.seatv[d.hi][40]; cx[193] = d.seatv[d.hi][41]; cx[194] = d.spr; cx[195] = (d.ni - 1) / 5.0f;
-            lin(cx, 196, Wc1, Bc1, 128, c1, 1); lin(c1, 128, Wc2, Bc2, 64, c, 1);
-            for (int o = 0; o < HH; o++) cpart[o] = Bh1[o]; for (int i = 0; i < 64; i++) { const float *wr = Wh1 + (long)(NF + i) * HH; for (int o = 0; o < HH; o++) cpart[o] += c[i] * wr[o]; } }
+        if (net) { float e[MAXN][EE], t1[E1], cx[3 * EE + 4], c1[C1], c[CC]; for (int a = 0; a < d.ni; a++) { lin(d.seatv[a], 43, We1, Be1, E1, t1, 1); lin(t1, E1, We2, Be2, EE, e[a], 1); }
+            for (int i = 0; i < EE; i++) { cx[i] = e[d.hi][i]; float s = 0, m = -1e30f; for (int a = 0; a < d.ni; a++) if (a != d.hi) { s += e[a][i]; if (e[a][i] > m) m = e[a][i]; } cx[EE + i] = s; cx[2 * EE + i] = m; }
+            cx[3 * EE] = d.seatv[d.hi][40]; cx[3 * EE + 1] = d.seatv[d.hi][41]; cx[3 * EE + 2] = d.spr; cx[3 * EE + 3] = (d.ni - 1) / 5.0f;
+            lin(cx, 3 * EE + 4, Wc1, Bc1, C1, c1, 1); lin(c1, C1, Wc2, Bc2, CC, c, 1);
+            for (int o = 0; o < HH; o++) cpart[o] = Bh1[o]; for (int i = 0; i < CC; i++) { const float *wr = Wh1 + (long)(NF + i) * HH; for (int o = 0; o < HH; o++) cpart[o] += c[i] * wr[o]; } }
         for (int h = 0; h < nhh; h++) { if (hc[hero][h][0] == card || hc[hero][h][1] == card) continue; cnt[h]++; if (any[h] <= 0) continue;
             double share = f6[h][0], diff = 0;
             if (net) { float a1[HH], a2[HH]; for (int o = 0; o < HH; o++) a1[o] = cpart[o]; for (int i = 0; i < NF; i++) { const float *wr = Wh1 + (long)i * HH; for (int o = 0; o < HH; o++) a1[o] += f6[h][i] * wr[o]; } for (int o = 0; o < HH; o++) if (a1[o] < 0) a1[o] = 0;

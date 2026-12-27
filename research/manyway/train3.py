@@ -5,9 +5,10 @@ import sys, os, time, numpy as np, jax, jax.numpy as jnp, optax
 tag, epochs, init_path, out_path, files = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5:]
 K = 64; NF = int(os.environ.get("NF", "11")); REC = 4 + 6 * 43 + K * (NF + 2); HH = int(os.environ.get("HH", "64")); MASK = [int(x) for x in os.environ.get("MASKF", "").split(",") if x]; E1, EE, C1, CC = [int(x) for x in os.environ.get("DIMS", "96,64,128,64").split(",")]
 if os.environ.get("TESTFILES"):
-    sizes = [os.path.getsize(f) // (4 * REC) for f in files]; pre = float(os.environ.get("PREFIX", "1")); sizes = [int(n * pre) for n in sizes]
+    STRIDE = int(os.environ.get("STRIDE", "1")); OFF = int(os.environ.get("STRIDE_OFF", "0"))
+    full = [os.path.getsize(f) // (4 * REC) for f in files]; pre = float(os.environ.get("PREFIX", "1")); sizes = [len(range(OFF, int(n * pre), STRIDE)) for n in full]
     tr = np.empty((sum(sizes), REC), np.float32); o = 0
-    for f, n in zip(files, sizes): tr[o:o + n] = np.fromfile(f, np.float32, count=n * REC).reshape(n, REC); o += n
+    for f, n, nf in zip(files, sizes, full): tr[o:o + n] = np.memmap(f, np.float32, mode="r", shape=(nf, REC))[OFF:int(nf * pre):STRIDE]; o += n
     te = np.concatenate([np.fromfile(f, np.float32).reshape(-1, REC) for f in os.environ["TESTFILES"].split(",")])
 else:
     tr, te = [], []

@@ -1,0 +1,7 @@
+allS records: train 638215 held back 18134 | by players left: {2: 446278, 3: 191937}
+allS before training: 2 left: 23.20% (share alone 12.23%) 3 left: 29.43% (share alone 7.70%)
+allS epoch 5: 2 left: 2.49% (share alone 12.23%) 3 left: 1.78% (share alone 7.70%) (193s)
+allS epoch 10: 2 left: 2.39% (share alone 12.23%) 3 left: 1.71% (share alone 7.70%) (380s)
+allS epoch 15: 2 left: 2.31% (share alone 12.23%) 3 left: 1.64% (share alone 7.70%) (573s)
+allS epoch 20: 2 left: 2.29% (share alone 12.23%) 3 left: 1.61% (share alone 7.70%) (751s)
+allS on its own training records: 2 left: 2.30% (share alone 12.89%) 3 left: 1.46% (share alone 8.06%)

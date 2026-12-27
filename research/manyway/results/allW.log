@@ -1,0 +1,6 @@
+allW records: train 638215 held back 18134 | by players left: {2: 446278, 3: 191937}
+allW before training: 2 left: 66.75% (share alone 12.23%) 3 left: 56.95% (share alone 7.70%)
+allW epoch 5: 2 left: 2.28% (share alone 12.23%) 3 left: 1.62% (share alone 7.70%) (1407s)
+allW epoch 10: 2 left: 2.14% (share alone 12.23%) 3 left: 1.51% (share alone 7.70%) (2797s)
+allW epoch 12: 2 left: 2.13% (share alone 12.23%) 3 left: 1.49% (share alone 7.70%) (3377s)
+allW on its own training records: 2 left: 2.11% (share alone 12.79%) 3 left: 1.33% (share alone 7.84%)
