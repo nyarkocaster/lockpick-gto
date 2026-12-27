@@ -245,7 +245,7 @@ static void dump(const Node *n, int hero, double **r2, const double *v) {
 }
 // ---- solver ----
 enum { TRAIN, AVG, BR };
-static const float *LOCK = 0;  // when set, turn strategies are read from this table and not trained
+static double TREM = 0.03; static const float *LOCK = 0;  // when set, turn strategies are read from this table and not trained
 static int DL = 0, DIAG = 0;             // stop at the river and ask leaf()
 static void strat(int p, int na, const float *x0, double *sg) { int m = nh[p];
     for (int h = 0; h < m; h++) { const float *x = x0 + (long)h * na; double tot = 0; for (int a = 0; a < na; a++) tot += x[a] > 0 ? x[a] : 0; for (int a = 0; a < na; a++) sg[a * m + h] = tot > 0 ? (x[a] > 0 ? x[a] : 0) / tot : 1.0 / na; } }
@@ -274,7 +274,7 @@ static void walk(int id, int hero, double **reach, float *R, float *S, int mode,
         return; }
     int p = n->player, na = n->na, m = nh[p]; long o = n->off + (n->street == 1 ? ci * n->blk : 0); int locked = LOCK && n->street == 0;
     double *sg = malloc(sizeof(double) * na * m); strat(p, na, (locked ? LOCK : (mode == TRAIN ? R : S)) + o, sg);
-    if (locked && mode == TRAIN) for (int i = 0; i < na * m; i++) sg[i] = 0.97 * sg[i] + 0.03 / na;   // so every line is reached while the rivers are solved
+    if (locked && mode == TRAIN) for (int i = 0; i < na * m; i++) sg[i] = (1 - TREM) * sg[i] + TREM / na;   // so every line is reached while the rivers are solved
     double *nr = malloc(sizeof(double) * m), *old = reach[p];
     if (p != hero) { double v[nhh]; for (int h = 0; h < nhh; h++) out[h] = 0;
         for (int a = 0; a < na; a++) { int any = 0; for (int h = 0; h < m; h++) { nr[h] = old[h] * sg[a * m + h]; if (nr[h] > 0) any = 1; } if (!any) continue;
@@ -312,7 +312,7 @@ static void first_freq(const float *S, double *fr) { const Node *n = &nodes[0]; 
 int main(int argc, char **argv) {
     if (argc < 3) { fprintf(stderr, "nturn spot steps [weights]\n"); return 1; }
     FILE *f = fopen(argv[1], "r"); int steps = atoi(argv[2]); if (getenv("HH")) HH = atoi(getenv("HH")); if (argc > 3) load_net(argv[3]);
-    if (getenv("NT_TNB")) TNB = atoi(getenv("NT_TNB")); if (getenv("NT_TKR")) TKR = atoi(getenv("NT_TKR")); if (getenv("NV_NOPAIR")) PAIR = 0;
+    if (getenv("NT_TREM")) TREM = atof(getenv("NT_TREM")); if (getenv("NT_TNB")) TNB = atoi(getenv("NT_TNB")); if (getenv("NT_TKR")) TKR = atoi(getenv("NT_TKR")); if (getenv("NV_NOPAIR")) PAIR = 0;
     if (fscanf(f, "%d %lf %lf", &N, &P0, &STK) != 3) return 1; for (int i = 0; i < 4; i++) if (fscanf(f, "%d", &board[i]) != 1) return 1;
     for (int p = 0; p < N; p++) { if (fscanf(f, "%d", &nh[p]) != 1) return 1; hc[p] = malloc(nh[p] * sizeof(int[2])); hw[p] = malloc(nh[p] * sizeof(float)); for (int h = 0; h < nh[p]; h++) if (fscanf(f, "%d %d %f", &hc[p][h][0], &hc[p][h][1], &hw[p][h]) != 3) return 1; }
     if (getenv("NT_REC")) { // a river start with given ranges and values (from the engine's street export): write one record per seat
@@ -346,7 +346,7 @@ int main(int argc, char **argv) {
         if (rd_ > 0) { if (!DELTA) DELTA = calloc((size_t)nn * MAXN, sizeof(float *)); CAPTURE = 1; LEAFMODE = 1; double **rc = fresh(); for (int p = 0; p < N; p++) { double v[nh[p]]; walk(0, p, rc, SG, SG, AVG, 0, 0, v); } CAPTURE = 0; for (int j = 0; j < N; j++) free(rc[j]); free(rc);
             memset(SD, 0, total * sizeof(float)); memset(SG, 0, total * sizeof(float)); printf("-- correction round %d: river values measured behind the last turn strategy are added to the network\n", rd_); }
         memset(R, 0, total * sizeof(float));
-        DL = 1; LEAFMODE = mode; char buf[100]; snprintf(buf, 100, "turn alone, %s", nm); train(R, SD, steps, buf); DL = 0;
+        char buf[100]; if (getenv("NT_FULLTURN")) { copy_turn(SD, SF); printf("turn strategy taken from the full solve\n"); } else { DL = 1; LEAFMODE = mode; snprintf(buf, 100, "turn alone, %s", nm); train(R, SD, steps, buf); DL = 0; }
         // grade: keep that turn strategy, solve the rivers behind it properly, then let each seat deviate anywhere
         if (!RG) RG = calloc(total, sizeof(float)); if (!getenv("NT_WARM")) memset(RG, 0, total * sizeof(float)); LOCK = SD; train(RG, SG, steps, "  rivers solved behind it"); LOCK = 0; copy_turn(SG, SD);
         snprintf(buf, 100, "  graded in the full game (%s)", nm); report(buf, SG, ev, hv); first_freq(SD, fr);
