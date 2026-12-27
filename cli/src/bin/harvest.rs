@@ -1,7 +1,7 @@
 //! Harvest of river starts for the many-way network (theory chat, experiment).
 //! Makes random three-player turn spots, solves each with `pontiac solve --export-rivers`,
 //! and keeps the river starts that pass the filters as plain text in one file.
-//! Usage: harvest PONTIAC_EXE WORKER COUNT [KEEP] [deep]
+//! Usage: harvest PONTIAC_EXE WORKER COUNT [KEEP] [deep] [SECONDS]
 //! Files written beside the current folder: harvest_w<WORKER>.txt (starts), harvest_w<WORKER>.log (one line a spot).
 use std::fs; use std::io::Write; use std::process::Command;
 const R: &str = "23456789TJQKA"; const S: &str = "cdhs";
@@ -67,7 +67,7 @@ fn main() {
         let mut sp = serde_json::json!({"players": names, "stacks_bb": {"SB": stack, "BB": stack, "BTN": stack}, "pot_bb": 10.0, "board": board,
             "ranges": {"SB": mk(&mut rng), "BB": mk(&mut rng), "BTN": mk(&mut rng)},
             "bet_tree": {"turn": {"bet": [0.33, 0.75], "raise": ["60%"]}, "river": {"bet": [0.33, 0.75], "raise": ["60%"]}, "max_raises": 2, "allin_spr": 1.0},
-            "target_exploitability_pct": 0.2, "max_seconds": if deep { 700 } else { 400 }, "threads": 1});
+            "target_exploitability_pct": 0.2, "max_seconds": a.get(6).and_then(|x| x.parse::<u64>().ok()).unwrap_or(if deep { 700 } else { 400 }), "threads": 1});
         let two = rng.unit() < 0.25; if two { sp["folded"] = serde_json::json!([names[(rng.unit() * 3.0) as usize % 3]]); }
         fs::write(&spot, sp.to_string()).unwrap(); let _ = fs::remove_dir_all(&exdir);
         let st = Command::new(&exe).args(["solve", &spot, "-o", &out, "--export-rivers", &exdir, "--export-keep", &keep, "--export-seed", &i.to_string()]).output();
