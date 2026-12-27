@@ -210,7 +210,7 @@ static void leaf(const Node *n, int hero, double **reach, double *out) {
     for (int k = 0; k < NR; k++) { int card = rcard[k]; use_board(k);
         for (int p = 0; p < N; p++) for (int h = 0; h < nh[p]; h++) r2[p][h] = (hc[p][h][0] == card || hc[p][h][1] == card) ? 0 : reach[p][h];
         double win[nhh], lev[nhh], any[nhh]; Desc d; describe(n, hero, r2, &d, win, lev, any, f6);
-        int net = !showdown_only && LEAFMODE == 1; float cpart[HH];
+        int net = !showdown_only && LEAFMODE == 1 && !getenv("NT_NONET"); float cpart[HH];
         if (net) { float e[MAXN][64], t1[128], cx[196], c1[128], c[64]; for (int a = 0; a < d.ni; a++) { lin(d.seatv[a], 43, We1, Be1, 96, t1, 1); lin(t1, 96, We2, Be2, 64, e[a], 1); }
             for (int i = 0; i < 64; i++) { cx[i] = e[d.hi][i]; float s = 0, m = -1e30f; for (int a = 0; a < d.ni; a++) if (a != d.hi) { s += e[a][i]; if (e[a][i] > m) m = e[a][i]; } cx[64 + i] = s; cx[128 + i] = m; }
             cx[192] = d.seatv[d.hi][40]; cx[193] = d.seatv[d.hi][41]; cx[194] = d.spr; cx[195] = (d.ni - 1) / 5.0f;
@@ -348,6 +348,7 @@ int main(int argc, char **argv) {
         // grade: keep that turn strategy, solve the rivers behind it properly, then let each seat deviate anywhere
         if (!RG) RG = calloc(total, sizeof(float)); if (!getenv("NT_WARM")) memset(RG, 0, total * sizeof(float)); LOCK = SD; train(RG, SG, steps, "  rivers solved behind it"); LOCK = 0; copy_turn(SG, SD);
         snprintf(buf, 100, "  graded in the full game (%s)", nm); report(buf, SG, ev, hv); first_freq(SD, fr);
+        if (getenv("NT_FRESHGRADE") && rd_ == rounds && rounds > 0) { float *R2 = calloc(total, sizeof(float)), *S2 = calloc(total, sizeof(float)); double e2[MAXN]; LOCK = SD; train(R2, S2, steps, "  rivers solved afresh behind it"); LOCK = 0; copy_turn(S2, SD); report("  graded with the rivers solved afresh", S2, e2, 0); free(R2); free(S2); }
         double hm = 0, fd = 0; for (int p = 0; p < N; p++) { double m = 0, w = 0; for (int h = 0; h < nh[p]; h++) { m += hw[p][h] * fabs(hv[p][h] - hvF[p][h]); w += hw[p][h]; } hm += m / w / N / P0 * 100; }
         for (int a = 0; a < nodes[0].na; a++) if (fabs(fr[a] - frF[a]) > fd) fd = fabs(fr[a] - frF[a]);
         { double worst = -1e9, mean = 0; printf("  following it against opponents who play the full solve, each seat gives up:");
