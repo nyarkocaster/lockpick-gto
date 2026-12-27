@@ -1,7 +1,7 @@
 //! Harvest of river starts for the many-way network (theory chat, experiment).
 //! Makes random three-player turn spots, solves each with `pontiac solve --export-rivers`,
 //! and keeps the river starts that pass the filters as plain text in one file.
-//! Usage: harvest PONTIAC_EXE WORKER COUNT [KEEP]
+//! Usage: harvest PONTIAC_EXE WORKER COUNT [KEEP] [deep]
 //! Files written beside the current folder: harvest_w<WORKER>.txt (starts), harvest_w<WORKER>.log (one line a spot).
 use std::fs; use std::io::Write; use std::process::Command;
 const R: &str = "23456789TJQKA"; const S: &str = "cdhs";
@@ -24,6 +24,18 @@ fn classes() -> Vec<(String, usize)> {
         if a == b { v.push((chen(a, b, false), format!("{}{}", r[a], r[a]), 6)); }
         else { v.push((chen(a, b, true), format!("{}{}s", r[a], r[b]), 4)); v.push((chen(a, b, false), format!("{}{}o", r[a], r[b]), 12)); } } }
     v.sort_by(|x, y| y.0.partial_cmp(&x.0).unwrap()); v.into_iter().map(|(_, n, c)| (n, c)).collect()
+}
+// wide ranges with soft edges, as in real limped and single-raised pots: full weight for the core, then a ramp down past the edge
+fn make_range_wide(rng: &mut Rng, cl: &[(String, usize)]) -> String {
+    loop {
+        let top = rng.range(0.12, 0.60); let edge = rng.range(0.03, 0.15); let cut = if rng.unit() < 0.35 { rng.range(0.0, 0.06) } else { 0.0 };
+        let (mut out, mut seen) = (vec![], 0usize);
+        for (name, n) in cl { let frac = seen as f64 / 1326.0; seen += n;
+            let mut wt = if frac < cut { rng.range(0.0, 0.5) } else if frac <= top - edge { 1.0 } else if frac <= top + edge { 1.0 - 0.9 * (frac - (top - edge)) / (2.0 * edge) } else { 0.0 };
+            wt *= rng.range(0.6, 1.0); if rng.unit() < 0.05 { wt = 0.0; }
+            if wt >= 0.05 { out.push(format!("{}:{:.2}", name, wt)); } }
+        if out.len() >= 10 { return out.join(","); }
+    }
 }
 fn make_range(rng: &mut Rng, cl: &[(String, usize)]) -> String {
     loop {
@@ -48,12 +60,14 @@ fn main() {
         let mut rng = Rng((w + 1).wrapping_mul(0x9E3779B97F4A7C15) ^ (i + 1).wrapping_mul(0xD1B54A32D192ED03) | 1); for _ in 0..8 { rng.next(); }
         let mut cards: Vec<usize> = vec![]; while cards.len() < 4 { let c = (rng.unit() * 52.0) as usize; if !cards.contains(&c) { cards.push(c); } }
         let board: String = cards.iter().map(|&c| format!("{}{}", rch[c / 4], sch[c % 4])).collect();
-        let spr = (rng.range(1f64.ln(), 10f64.ln())).exp(); let stack = (10.0 * spr * 100.0).round() / 100.0;
+        let deep_ = a.get(5).map(|x| x == "deep").unwrap_or(false); let mk = |r: &mut Rng| if deep_ { make_range_wide(r, &cl) } else { make_range(r, &cl) };
+        let deep = a.get(5).map(|x| x == "deep").unwrap_or(false);
+        let spr = (rng.range(1f64.ln(), if deep { 35f64 } else { 10f64 }.ln())).exp(); let stack = (10.0 * spr * 100.0).round() / 100.0;
         let names = ["SB", "BB", "BTN"];
         let mut sp = serde_json::json!({"players": names, "stacks_bb": {"SB": stack, "BB": stack, "BTN": stack}, "pot_bb": 10.0, "board": board,
-            "ranges": {"SB": make_range(&mut rng, &cl), "BB": make_range(&mut rng, &cl), "BTN": make_range(&mut rng, &cl)},
+            "ranges": {"SB": mk(&mut rng), "BB": mk(&mut rng), "BTN": mk(&mut rng)},
             "bet_tree": {"turn": {"bet": [0.33, 0.75], "raise": ["60%"]}, "river": {"bet": [0.33, 0.75], "raise": ["60%"]}, "max_raises": 2, "allin_spr": 1.0},
-            "target_exploitability_pct": 0.2, "max_seconds": 400, "threads": 1});
+            "target_exploitability_pct": 0.2, "max_seconds": if deep { 700 } else { 400 }, "threads": 1});
         let two = rng.unit() < 0.25; if two { sp["folded"] = serde_json::json!([names[(rng.unit() * 3.0) as usize % 3]]); }
         fs::write(&spot, sp.to_string()).unwrap(); let _ = fs::remove_dir_all(&exdir);
         let st = Command::new(&exe).args(["solve", &spot, "-o", &out, "--export-rivers", &exdir, "--export-keep", &keep, "--export-seed", &i.to_string()]).output();
