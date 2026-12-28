@@ -1,0 +1,5 @@
+mixW records: train 382546 held back 29196 | by players left: {2: 266608, 3: 115938}
+mixW before training: 2 left: 2.00% (share alone 13.08%) 3 left: 1.35% (share alone 7.83%)
+mixW epoch 5: 2 left: 1.72% (share alone 13.08%) 3 left: 1.02% (share alone 7.83%) (1184s)
+mixW epoch 8: 2 left: 1.67% (share alone 13.08%) 3 left: 0.96% (share alone 7.83%) (1912s)
+mixW on its own training records: 2 left: 1.78% (share alone 12.86%) 3 left: 1.13% (share alone 7.93%)
