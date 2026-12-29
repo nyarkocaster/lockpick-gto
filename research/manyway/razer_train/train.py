@@ -3,7 +3,7 @@ Usage: python train.py TAG STEPS INIT(none|file.bin) OUT.bin  [env: DIMS=E1,EE,C
 Same network layout and weight-file order as research/manyway/train3.py, so nturnc reads the result."""
 import os, sys, glob, time, math, threading, queue, numpy as np, torch, torch.nn as nn
 tag, steps, init_path, out_path = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4]
-HERE = os.path.dirname(os.path.abspath(__file__)); K = 64; NF = 22; REC = 4 + 6 * 43 + K * (NF + 2)
+HERE = os.path.dirname(os.path.abspath(__file__)); K = 64; NF = int(os.environ.get("NF", "22")); SV = int(os.environ.get("SV", "43")); REC = 4 + 6 * SV + K * (NF + 2)
 E1, EE, C1, CC = [int(x) for x in os.environ.get("DIMS", "256,128,512,256").split(",")]; HH = int(os.environ.get("HH", "256"))
 BATCH = int(os.environ.get("BATCH", "1024")); LR = float(os.environ.get("LR", "1e-3")); EVERY = int(os.environ.get("EVERY", "5000"))
 dev = "cuda" if torch.cuda.is_available() else "cpu"
@@ -20,11 +20,11 @@ for part in os.environ.get("TEST", "old:test/r22_*.bin,deep:rec/D_w27.bin").spli
 say(tag, "device", dev, torch.cuda.get_device_name(0) if dev == "cuda" else "", "| train records", NTR, "from", len(train_files), "files | tests", {k: len(v) for k, v in tests.items()}, "| dims", (E1, EE, C1, CC, HH), "batch", BATCH, "steps", steps)
 def split(a):
     a = torch.from_numpy(np.ascontiguousarray(a))
-    ni = a[:, 0].long(); hi = a[:, 1].long(); spr = a[:, 2:3]; seat = a[:, 4:4 + 258].reshape(-1, 6, 43); h = a[:, 4 + 258:].reshape(-1, K, NF + 2)
+    ni = a[:, 0].long(); hi = a[:, 1].long(); spr = a[:, 2:3]; seat = a[:, 4:4 + 6 * SV].reshape(-1, 6, SV); h = a[:, 4 + 6 * SV:].reshape(-1, K, NF + 2)
     return dict(ni=ni, hi=hi, spr=spr, seat=seat, feat=h[..., :NF], diff=h[..., NF], w=h[..., NF + 1])
 class Net(nn.Module):
     def __init__(s):
-        super().__init__(); s.e1 = nn.Linear(43, E1); s.e2 = nn.Linear(E1, EE); s.c1 = nn.Linear(3 * EE + 4, C1); s.c2 = nn.Linear(C1, CC); s.h1 = nn.Linear(NF + CC, HH); s.h2 = nn.Linear(HH, HH); s.h3 = nn.Linear(HH, 1)
+        super().__init__(); s.e1 = nn.Linear(SV, E1); s.e2 = nn.Linear(E1, EE); s.c1 = nn.Linear(3 * EE + 4, C1); s.c2 = nn.Linear(C1, CC); s.h1 = nn.Linear(NF + CC, HH); s.h2 = nn.Linear(HH, HH); s.h3 = nn.Linear(HH, 1)
         for l in (s.e1, s.e2, s.c1, s.c2, s.h1, s.h2, s.h3): nn.init.normal_(l.weight, std=math.sqrt(2.0 / l.in_features)); nn.init.zeros_(l.bias)
     def forward(s, d):
         seat, ni, hi = d["seat"], d["ni"], d["hi"]; B = seat.shape[0]; r = torch.relu
@@ -32,7 +32,7 @@ class Net(nn.Module):
         idx = torch.arange(6, device=seat.device)[None]; other = (idx < ni[:, None]) & (idx != hi[:, None])
         sm = torch.where(other[..., None], e, torch.zeros_like(e)).sum(1); mx = torch.where(other[..., None], e, torch.full_like(e, -1e30)).max(1).values
         ar = torch.arange(B, device=seat.device); eh = e[ar, hi]; sh = seat[ar, hi]
-        cx = torch.cat([eh, sm, mx, sh[:, 40:42], d["spr"], ((ni - 1) / 5.0)[:, None]], -1)
+        cx = torch.cat([eh, sm, mx, sh[:, SV - 3:SV - 1], d["spr"], ((ni - 1) / 5.0)[:, None]], -1)
         c = r(s.c2(r(s.c1(cx))))
         x = torch.cat([d["feat"], c[:, None].expand(-1, K, -1)], -1)
         return s.h3(r(s.h2(r(s.h1(x)))))[..., 0]

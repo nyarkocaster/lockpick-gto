@@ -4,7 +4,7 @@ Reads ..\\manyway_harvest\\harvest_w0..7.txt (first run, finished) and ..\\manyw
 (deep run, still growing: only whole spots present now are taken; run again later to add the rest).
 Writes rec\\A_w<k>.bin and rec\\D_w<k>.bin plus a .json beside each with how far it got, so it can be stopped and resumed."""
 import os, sys, json, subprocess, time, multiprocessing as mp
-HERE = os.path.dirname(os.path.abspath(__file__)); REC = os.path.join(HERE, "rec"); EXE = os.path.join(HERE, "nturn22.exe")
+HERE = os.path.dirname(os.path.abspath(__file__)); REC = os.path.join(HERE, os.environ.get("MW_REC", "rec")); EXE = os.path.join(HERE, os.environ.get("MW_EXE", "nturn22.exe"))
 JOBS = [(os.path.join(HERE, "..", "manyway_harvest", f"harvest_w{k}.txt"), os.path.join(REC, f"A_w{k}.bin")) for k in range(8)] + \
        [(os.path.join(HERE, "..", "manyway_harvest_deep", f"harvest_w{k}.txt"), os.path.join(REC, f"D_w{k}.bin")) for k in range(20, 28)]
 def run(job):
@@ -33,9 +33,13 @@ def run(job):
     if os.path.exists(tmp): os.remove(tmp)
     return name, s["starts"], f"{s['out_bytes']} bytes"
 if __name__ == "__main__":
+    import shutil
+    need = float(os.environ.get("MW_NEED_GB", "0")); free = shutil.disk_usage(HERE).free / 1e9
+    if free < need:
+        open(os.path.join(HERE, "convert_log.txt"), "a").write(f"NOT STARTED {time.ctime()}: {free:.0f} GB free on this drive, {need:.0f} GB wanted\n"); sys.exit(1)
     os.makedirs(REC, exist_ok=True); n = int(sys.argv[1]) if len(sys.argv) > 1 else 3; t0 = time.time()
     with open(os.path.join(HERE, "convert_log.txt"), "a") as log:
-        log.write(f"started {time.ctime()} with {n} processes\n"); log.flush()
+        log.write(f"started {time.ctime()} with {n} processes, {os.path.basename(EXE)} into {os.path.basename(REC)}, {free:.0f} GB free\n"); log.flush()
         with mp.Pool(n) as pool:
             for name, starts, note in pool.imap_unordered(run, JOBS): log.write(f"{name}: {starts} starts, {note} ({time.time()-t0:.0f} s)\n"); log.flush()
         log.write(f"finished {time.ctime()}\n")
