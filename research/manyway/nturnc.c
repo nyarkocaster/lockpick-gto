@@ -307,6 +307,9 @@ static void report(const char *name, float *S, double *ev, double **hv) {
     printf(" (%% of pot, sum %.1f) | most one seat gains alone %.3f%%\n", sum / P0 * 100, g / P0 * 100); fflush(stdout);
 }
 static void copy_turn(float *dst, const float *src) { for (int i = 0; i < nn; i++) if (nodes[i].kind == 0 && nodes[i].street == 0) memcpy(dst + nodes[i].off, src + nodes[i].off, nodes[i].blk * sizeof(float)); }
+static void norm_turn(float *S) { for (int i = 0; i < nn; i++) if (nodes[i].kind == 0 && nodes[i].street == 0) { int na = nodes[i].na, m = nh[nodes[i].player]; float *x = S + nodes[i].off;
+    for (int h = 0; h < m; h++) { double t = 0; for (int a = 0; a < na; a++) t += x[h * na + a] > 0 ? x[h * na + a] : 0; for (int a = 0; a < na; a++) x[h * na + a] = t > 0 ? (float)((x[h * na + a] > 0 ? x[h * na + a] : 0) / t) : 1.0f / na; } } }
+static void mix_turn(float *S, const float *P, double w) { for (int i = 0; i < nn; i++) if (nodes[i].kind == 0 && nodes[i].street == 0) { long o = nodes[i].off; for (long k = 0; k < nodes[i].blk; k++) S[o + k] = (float)(w * S[o + k] + (1 - w) * P[o + k]); } }
 static void first_freq(const float *S, double *fr) { const Node *n = &nodes[0]; int p = n->player, m = nh[p]; double sg[n->na * m], w = 0; strat(p, n->na, S + n->off, sg); for (int a = 0; a < n->na; a++) fr[a] = 0;
     for (int h = 0; h < m; h++) { w += hw[p][h]; for (int a = 0; a < n->na; a++) fr[a] += hw[p][h] * sg[a * m + h]; } for (int a = 0; a < n->na; a++) fr[a] = fr[a] / w * 100; }
 int main(int argc, char **argv) {
@@ -341,12 +344,13 @@ int main(int argc, char **argv) {
         for (int p = 0; p < N; p++) { double v[nh[p]]; walk(0, p, rc, SF, SF, AVG, 0, 0, v); } fclose(DUMPF); printf("records written %ld\n", ndump); return 0; }
     if (getenv("NT_DIAG") && NET) { DIAG = 1; double **rc = fresh(); for (int p = 0; p < N; p++) { double v[nh[p]]; walk(0, p, rc, SF, SF, AVG, 0, 0, v); } DIAG = 0; return 0; }
     for (int mode = (NET ? 1 : 2); mode <= 2; mode++) { const char *nm = mode == 1 ? "network at the river" : "showdown share at the river"; double *ev = mode == 1 ? evD : evS, **hv = mode == 1 ? hvD : hvS;
-        float *SD = calloc(total, sizeof(float)), *SG = calloc(total, sizeof(float)), *RG = 0; int rounds = mode == 1 && getenv("NT_ROUNDS") ? atoi(getenv("NT_ROUNDS")) : 0; if (getenv("NT_DAMP")) DAMP = atof(getenv("NT_DAMP"));
+        float *SD = calloc(total, sizeof(float)), *SG = calloc(total, sizeof(float)), *RG = 0, *SPREV = 0; int rounds = mode == 1 && getenv("NT_ROUNDS") ? atoi(getenv("NT_ROUNDS")) : 0; if (getenv("NT_DAMP")) DAMP = atof(getenv("NT_DAMP"));
       for (int rd_ = 0; rd_ <= rounds; rd_++) {
         if (rd_ > 0) { if (!DELTA) DELTA = calloc((size_t)nn * MAXN, sizeof(float *)); CAPTURE = 1; LEAFMODE = 1; double **rc = fresh(); for (int p = 0; p < N; p++) { double v[nh[p]]; walk(0, p, rc, SG, SG, AVG, 0, 0, v); } CAPTURE = 0; for (int j = 0; j < N; j++) free(rc[j]); free(rc);
             memset(SD, 0, total * sizeof(float)); memset(SG, 0, total * sizeof(float)); printf("-- correction round %d: river values measured behind the last turn strategy are added to the network\n", rd_); }
         memset(R, 0, total * sizeof(float));
         char buf[100]; if (getenv("NT_FULLTURN")) { copy_turn(SD, SF); printf("turn strategy taken from the full solve\n"); } else { DL = 1; LEAFMODE = mode; snprintf(buf, 100, "turn alone, %s", nm); train(R, SD, steps, buf); DL = 0; }
+        if (getenv("NT_MIX")) { norm_turn(SD); if (rd_ > 0 && SPREV) mix_turn(SD, SPREV, atof(getenv("NT_MIX"))); if (!SPREV) SPREV = malloc(total * sizeof(float)); memcpy(SPREV, SD, total * sizeof(float)); }
         // grade: keep that turn strategy, solve the rivers behind it properly, then let each seat deviate anywhere
         if (!RG) RG = calloc(total, sizeof(float)); if (!getenv("NT_WARM")) memset(RG, 0, total * sizeof(float)); LOCK = SD; train(RG, SG, steps, "  rivers solved behind it"); LOCK = 0; copy_turn(SG, SD);
         snprintf(buf, 100, "  graded in the full game (%s)", nm); report(buf, SG, ev, hv); first_freq(SD, fr);

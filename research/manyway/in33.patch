@@ -1,0 +1,56 @@
+--- nturn22.c	2026-12-25 11:15:02.347934386 -0500
++++ nturn33.c	2026-12-29 02:33:58.345564312 -0500
+@@ -159,7 +159,7 @@
+ }
+ // ---- the network (weights written by train2.py) ----
+ #define NBIN 40
+-#define NF 22
++#define NF 33
+ static int HH = 64; static float *We1, *Be1, *We2, *Be2, *Wc1, *Bc1, *Wc2, *Bc2, *Wh1, *Bh1, *Wh2, *Bh2, *Wh3, *Bh3; static int NET = 0;
+ static float *rd(FILE *f, long n) { float *x = malloc(n * sizeof(float)); if (fread(x, sizeof(float), n, f) != (size_t)n) { fprintf(stderr, "short weight file\n"); exit(1); } return x; }
+ static void load_net(const char *path) { FILE *f = fopen(path, "rb"); if (!f) { fprintf(stderr, "no weights\n"); exit(1); }
+@@ -171,13 +171,21 @@
+ static double *LEAFA = 0;
+ // what the network is told about one river start: a description of each seat still in, and six numbers per hero hand
+ typedef struct { int ni, hi; float spr; float seatv[MAXN][43]; double rmaxh; } Desc;
++// relative rank: where a hand strength sits among all the hands in play (every seat's range pooled, each seat counted equally), 0 = weakest, 1 = strongest
++typedef struct { int s; double w; } UE; static int ue_cmp(const void *a, const void *b) { int x = ((const UE *)a)->s, y = ((const UE *)b)->s; return x < y ? -1 : x > y; }
++static int *US = 0, UN = 0; static double *UB = 0, *UQ = 0, UTOT = 0;
++static double urank(int s) { int lo = 0, hi = UN; while (lo < hi) { int md = (lo + hi) / 2; if (US[md] < s) lo = md + 1; else hi = md; } if (UTOT <= 0) return 0.5; if (lo < UN && US[lo] == s) return (UB[lo] + 0.5 * UQ[lo]) / UTOT; return (lo < UN ? UB[lo] : UTOT) / UTOT; }
+ static void describe(const Node *n, int hero, double **r2, Desc *d, double *win, double *lev, double *any, float (*f6)[NF]) {
+     int nhh = nh[hero]; int ins[MAXN], ni = 0, hi = -1; for (int p = 0; p < N; p++) if (n->inmask >> p & 1) { if (p == hero) hi = ni; ins[ni++] = p; }
+     d->ni = ni; d->hi = hi; d->spr = (float)log(fmin(fmax((STK - n->base) / n->pot, 0.05), 20.0)); d->rmaxh = 0;
+     combos(hero, n->inmask, r2, win, lev, any);
++    { int tn = 0; for (int a = 0; a < ni; a++) tn += nh[ins[a]]; UE *pe = malloc((tn + 1) * sizeof(UE)); int k = 0;
++      for (int a = 0; a < ni; a++) { int p = ins[a]; double T = 0; for (int h = 0; h < nh[p]; h++) T += r2[p][h]; if (T <= 0) continue; for (int h = 0; h < nh[p]; h++) if (r2[p][h] > 0) { pe[k].s = hs[p][h]; pe[k].w = r2[p][h] / T / ni; k++; } }
++      qsort(pe, k, sizeof(UE), ue_cmp); free(US); free(UB); free(UQ); US = malloc((k + 1) * sizeof(int)); UB = malloc((k + 1) * sizeof(double)); UQ = malloc((k + 1) * sizeof(double)); UN = 0; double cum = 0;
++      for (int i = 0; i < k; ) { int j = i; double e = 0; while (j < k && pe[j].s == pe[i].s) e += pe[j++].w; US[UN] = pe[i].s; UB[UN] = cum; UQ[UN] = e; UN++; cum += e; i = j; } UTOT = cum; free(pe); }
+     for (int a = 0; a < ni; a++) { int p = ins[a]; double mx = 0, tot = 0; for (int h = 0; h < nh[p]; h++) if (r2[p][h] > mx) mx = r2[p][h]; if (p == hero) d->rmaxh = mx;
+         float *sv = d->seatv[a]; for (int b = 0; b < 43; b++) sv[b] = 0;
+-        if (mx > 0) for (int h = 0; h < nh[p]; h++) { double w = r2[p][h] / mx; if (w <= 0) continue; int b = (int)(PCT[p][h] * NBIN); if (b >= NBIN) b = NBIN - 1; sv[b] += w; tot += w; }
++        if (mx > 0) for (int h = 0; h < nh[p]; h++) { double w = r2[p][h] / mx; if (w <= 0) continue; int b = (int)(urank(hs[p][h]) * NBIN); if (b >= NBIN) b = NBIN - 1; sv[b] += w; tot += w; }
+         if (tot > 0) for (int b = 0; b < NBIN; b++) sv[b] /= tot;
+         sv[40] = a / 5.0f; sv[41] = (ni - 1 - a) / 5.0f; sv[42] = (float)log(tot / 300.0 + 1e-3); }
+     double mb[nhh], lb[nhh], tb[nhh], tot[nhh], lt[nhh], le[nhh]; for (int h = 0; h < nhh; h++) { mb[h] = 0; lb[h] = 1; tb[h] = 0; }
+@@ -200,6 +208,21 @@
+             for (int e = 0; e < 5; e++) { int lo = 0, hi2 = m; while (lo < hi2) { int md = (lo + hi2) / 2; if (PCT[hero][ord[hero][md]] <= xs[e]) lo = md + 1; else hi2 = md; } ix[e] = lo; }
+             { int lo = 0, hi2 = m; while (lo < hi2) { int md = (lo + hi2) / 2; if (PCT[hero][ord[hero][md]] <= hp) lo = md + 1; else hi2 = md; } ix[5] = lo; }
+             f6[h][17] = (float)(pre[ix[2]] / T); f6[h][18] = (float)((pre[ix[3]] - pre[ix[5]]) / T); f6[h][19] = (float)((pre[ix[4]] - pre[ix[3]]) / T); f6[h][20] = (float)((pre[ix[2]] - pre[ix[1]]) / T); f6[h][21] = (float)((pre[ix[1]] - pre[ix[0]]) / T); } } }
++    // inputs 22..32: the hand's relative rank; how much of the opponents sits in bands just above and just below it on that scale; how much of what beats it, and of what it beats, its two cards remove
++    { double *uh = malloc(nhh * sizeof(double)); for (int h = 0; h < nhh; h++) { uh[h] = urank(hs[hero][h]); f6[h][22] = (float)uh[h]; }
++      for (int a = 0; a < ni; a++) { int j = ins[a]; if (j == hero) continue; int m = nh[j]; double T = 0; for (int h = 0; h < m; h++) T += r2[j][h]; if (T <= 0) continue;
++        double *pre = malloc((m + 1) * sizeof(double)), *uj = malloc(m * sizeof(double)), *cp = calloc((size_t)52 * (m + 1), sizeof(double)); pre[0] = 0;
++        for (int k = 0; k < m; k++) { int hj = ord[j][k]; double w = r2[j][hj]; pre[k + 1] = pre[k] + w; uj[k] = urank(hs[j][hj]); }
++        for (int c = 0; c < 52; c++) { double *q = cp + (size_t)c * (m + 1); for (int k = 0; k < m; k++) { int hj = ord[j][k]; q[k + 1] = q[k] + ((hc[j][hj][0] == c || hc[j][hj][1] == c) ? r2[j][hj] : 0); } }
++        static const double edge[5] = {0.0, 0.02, 0.05, 0.12, 0.25};
++        for (int h = 0; h < nhh; h++) { int ix[10];
++            for (int e = 0; e < 5; e++) { double xa = uh[h] + edge[e] + 1e-9, xb = uh[h] - edge[e] - 1e-9; int lo = 0, hi2 = m; while (lo < hi2) { int md = (lo + hi2) / 2; if (uj[md] <= xa) lo = md + 1; else hi2 = md; } ix[e] = lo; lo = 0; hi2 = m; while (lo < hi2) { int md = (lo + hi2) / 2; if (uj[md] < xb) lo = md + 1; else hi2 = md; } ix[5 + e] = lo; }
++            for (int b = 0; b < 4; b++) { f6[h][23 + b] += (float)((pre[ix[b + 1]] - pre[ix[b]]) / T / (ni - 1)); f6[h][27 + b] += (float)((pre[ix[5 + b]] - pre[ix[6 + b]]) / T / (ni - 1)); }
++            int c1 = hc[hero][h][0], c2 = hc[hero][h][1]; const double *q1 = cp + (size_t)c1 * (m + 1), *q2 = cp + (size_t)c2 * (m + 1);
++            double ab = pre[m] - pre[ix[0]], be = pre[ix[5]];
++            if (ab > 0) f6[h][31] += (float)(((q1[m] - q1[ix[0]]) + (q2[m] - q2[ix[0]])) / ab / (ni - 1)); if (be > 0) f6[h][32] += (float)((q1[ix[5]] + q2[ix[5]]) / be / (ni - 1)); }
++        free(pre); free(uj); free(cp); }
++      free(uh); }
+ }
+ static void leaf(const Node *n, int hero, double **reach, double *out) {
+     int nhh = nh[hero]; double acc[nhh], aacc[nhh]; int cnt[nhh]; for (int h = 0; h < nhh; h++) { acc[h] = 0; cnt[h] = 0; aacc[h] = 0; }
