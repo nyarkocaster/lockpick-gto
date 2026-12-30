@@ -394,6 +394,7 @@ int main(int argc, char **argv) {
     else for (int r = 0; r < 13; r++) for (int s0 = 0; s0 < 4; s0++) { int c = r * 4 + (r + s0) % 4, bad = 0; for (int i = 0; i < 4; i++) if (board[i] == c) bad = 1; if (!bad) { rcard[NR++] = c; break; } }
     if (getenv("NT_LIGHT")) LIGHT = 1;
     make_boards(); float inv0[MAXN] = {0}; build(0, (1 << N) - 1, (1 << N) - 1, 0, 0, inv0, 0, 0);
+    if (LIGHT) { RBASE = total; nn = 0; total = 0; rmax = 0; rtot = 0; build(0, (1 << N) - 1, (1 << N) - 1, 0, 0, inv0, 0, 0); }   // second pass now that the size of the turn tables is known
     int dt = 0, dr = 0, ch = 0; for (int i = 0; i < nn; i++) { if (nodes[i].kind == 0) { if (nodes[i].street) dr++; else dt++; } else if (nodes[i].kind == 3) ch++; }
     printf("players %d | turn decisions %d | river starts %d | river decisions %d x %d cards | memory %.0f MB a table\n", N, dt, ch, dr, NR, total * 4.0 / 1e6); fflush(stdout);
     if (LIGHT) {
