@@ -5,6 +5,7 @@
 mod study_core;
 mod three;
 mod sweep;
+mod mcp;
 
 use postflop_solver::*;
 use serde_json::{json, Map, Value};
@@ -912,7 +913,7 @@ fn query(save: &str, node: &str, only: Option<&str>, detail: &str, normal: bool,
 }
 
 fn usage() -> String {
-    format!("{}\n\nusage:\n  pontiac solve <spot.json> [-o result.json] [--save solved.pontiac] [--library spot.plib]\n  pontiac query <solved.pontiac | spot.plib> --node <path> [--hand AhKd | --hand AKs] [--detail class|combo] [--normal]\n      on a library file: [--accuracy 0.1] [--max-seconds 60] [--save-turn turn.pontiac]\n  pontiac sweep <spot.json> --flops <all | number | list | file> --out-dir <folder> [--seed 1] [--fresh] [--rows] [--list]\n  pontiac pack <solved.pontiac> -o spot.plib\n  pontiac info <spot.plib>\n  pontiac estimate <spot.json>\n  pontiac pushfold --stack 10 [--sb 0.5] [--ante 0]\n  pontiac pushfold --stacks 12,8,15 [--payouts 50,30,20] [--others 6] [--sb 0.5] [--ante 0] [--bb-ante 1]\n  pontiac icm --stacks 5000,3000,2000 --payouts 50,30,20\n  pontiac version\n\nNode paths look like: flop/BB_check/SB_bet0.33/BB_call/turn=7h/BB_check", version_string())
+    format!("{}\n\nusage:\n  pontiac solve <spot.json> [-o result.json] [--save solved.pontiac] [--library spot.plib]\n  pontiac query <solved.pontiac | spot.plib> --node <path> [--hand AhKd | --hand AKs] [--detail class|combo] [--normal]\n      on a library file: [--accuracy 0.1] [--max-seconds 60] [--save-turn turn.pontiac]\n  pontiac sweep <spot.json> --flops <all | number | list | file> --out-dir <folder> [--seed 1] [--fresh] [--rows] [--list]\n  pontiac pack <solved.pontiac> -o spot.plib\n  pontiac info <spot.plib>\n  pontiac estimate <spot.json>\n  pontiac pushfold --stack 10 [--sb 0.5] [--ante 0]\n  pontiac pushfold --stacks 12,8,15 [--payouts 50,30,20] [--others 6] [--sb 0.5] [--ante 0] [--bb-ante 1]\n  pontiac icm --stacks 5000,3000,2000 --payouts 50,30,20\n  pontiac mcp [--folder <where solves are kept>]      connector for an AI assistant (see docs/AI_TUTOR.md)\n  pontiac mcp --install | --remove                    link it to the Claude desktop app, or take it out\n  pontiac mcp --config | --guide                      what to paste into the assistant; the guide it is given\n  pontiac version\n\nNode paths look like: flop/BB_check/SB_bet0.33/BB_call/turn=7h/BB_check", version_string())
 }
 
 fn main() {
@@ -927,6 +928,12 @@ fn main() {
     let bits = || -> Result<u8, String> { match flag("--strategy-bits") { None => Ok(8), Some("8") => Ok(8), Some("16") => Ok(16), Some(_) => Err("--strategy-bits is 8 or 16".to_string()) } };
     let res: Result<Value, String> = match args.first().map(|s| s.as_str()) {
         Some("version") | Some("--version") | Some("-V") => { println!("{}", version_string()); return; }
+        Some("mcp") => {
+            let dir = flag("--folder").map(std::path::PathBuf::from).unwrap_or_else(mcp::default_dir);
+            if args.iter().any(|a| a == "--guide") { println!("{}", mcp::GUIDE); return; }
+            if args.iter().any(|a| a == "--install" || a == "--remove") { mcp::install(flag("--settings-file"), args.iter().any(|a| a == "--remove")) }
+            else if args.iter().any(|a| a == "--config") { Ok(mcp::config(&dir)) } else { mcp::serve(dir) }
+        }
         Some("solve") if args.len() >= 2 => bits().and_then(|b| solve(&args[1], flag("-o").or(flag("--out")), flag("--save"), flag("--library"), b)).map(|v| if flag("-o").or(flag("--out")).is_some() {
             json!({"ok": true, "written": flag("-o").or(flag("--out")), "exploitability_pct": v["exploitability_pct"], "runtime_seconds": v["total_seconds"], "saved_to": v.get("saved_to"), "library": v.get("library")}) } else { v }),
         Some("sweep") if args.len() >= 2 => bits().and_then(|b| {

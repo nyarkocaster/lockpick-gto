@@ -21,7 +21,7 @@ pontiac = "pontiac.__main__:main"
 packages = ["pontiac"]
 
 [tool.setuptools.package-data]
-pontiac = ["bin/*", "examples/*.json", "HEADLESS.md"]
+pontiac = ["bin/*", "examples/*.json", "HEADLESS.md", "AI_TUTOR.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

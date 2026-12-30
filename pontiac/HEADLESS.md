@@ -58,6 +58,7 @@ pontiac estimate spot.json
 pontiac pushfold --stack 10 [--sb 0.5] [--ante 0]
 pontiac pushfold --stacks 12,8,15 [--payouts 50,30,20]
 pontiac icm --stacks 5000,3000,2000 --payouts 50,30,20
+pontiac mcp [--install | --remove | --config | --guide]
 pontiac version
 ```
 
@@ -384,7 +385,27 @@ Command line: `pontiac sweep spot.json --flops 50 --out-dir btn_vs_bb [--seed 1]
 - **The same flops for two sweeps.** Give `flops` the folder of a finished sweep and the new sweep solves exactly those flops with the same weights, so the two can be set side by side: the same spot at another stack depth, with another habit, or with other bet sizes. A number with the same `seed` also gives the same flops; the folder form works for any list.
 - **Limits:** two players, a flop spot, no prize money.
 
-### MCP server: the solver as tools for an AI assistant
+### Linking an AI assistant: the connector inside the solver program
+
+The solver program itself is a connector (Model Context Protocol, over stdin and stdout), so linking an assistant needs nothing but the one downloaded file: no Python, no account, no network. It is for study with an assistant as tutor; the guide the assistant is given is [AI_TUTOR.md](AI_TUTOR.md).
+
+| To do this | Run |
+|---|---|
+| Link to the Claude desktop app | `pontiac mcp --install` (on Windows, double-click `Link Lockpick to Claude.bat` kept beside the program), then quit and reopen Claude |
+| Take the link out | `pontiac mcp --remove` |
+| Link another assistant | `pontiac mcp --config` prints the entry to paste; Claude Code: `claude mcp add lockpick -- <path to the program> mcp` |
+| Read what the assistant is told | `pontiac mcp --guide` |
+
+- **Tools:** `guide`, `estimate_solve`, `solve_spot`, `solve_status`, `read_node`, `saved_solves`, `push_fold`, `prize_money`.
+- **`--install`** adds one entry, `lockpick`, to the Claude desktop app's `claude_desktop_config.json`, keeps everything else in the file, and first copies the file as it was to `claude_desktop_config.json.before-lockpick`. A file that is not valid JSON is left untouched.
+- **Solves are kept in one folder**, `Documents/Lockpick AI` (`--folder` changes it). File names from the assistant cannot point outside it.
+- **Long solves.** `solve_spot` answers within about 40 seconds; a solve still running comes back as a job name for `solve_status`. A spot with no `max_seconds` gets 120, and 900 is the most. Solves stop when the assistant's program closes the connector.
+- **What it does not do:** nothing reads a screen, a poker site or a hand in progress, and no AI runs inside Lockpick. The assistant is whatever the person already uses, and Lockpick works the same without one.
+- The check `python3 checks/mcp_checks.py <program>` talks to it the way an assistant would.
+
+The Python package has a second connector with tools for studies across many flops:
+
+### MCP server in the Python package: studies across many flops
 
 `python -m pontiac mcp` serves the solver over the Model Context Protocol on stdin and stdout, so an assistant such as Claude can run studies on this computer: build a spot, sweep it over flops, read the table, look into single flops, and write up what it finds. No extra packages are needed.
 
@@ -396,7 +417,7 @@ Claude Desktop, in `claude_desktop_config.json`:
 
 Claude Code: `claude mcp add pontiac -- python -m pontiac mcp`.
 
-- **Tools:** `guide`, `example_spot`, `estimate`, `solve_start`, `sweep_flops`, `sweep_start`, `job_status`, `job_stop`, `sweep_summary`, `query`, `list_files`, `pushfold`, `icm`, `study_prompts`, `version`.
+- **Tools:** `guide`, `tutor_guide`, `example_spot`, `estimate`, `solve_start`, `sweep_flops`, `sweep_start`, `job_status`, `job_stop`, `sweep_summary`, `query`, `list_files`, `pushfold`, `icm`, `study_prompts`, `version`.
 - **Long jobs run in the background.** `solve_start` and `sweep_start` answer at once with a job id; `job_status` reports progress (flops finished, the solver's last lines) and the result when done, and can wait up to 50 seconds per call. Jobs stop when the assistant's program closes the server; a sweep carries on from its finished flops next time.
 - **Work folder.** Everything is read and written under one folder: `PONTIAC_WORK`, or `pontiac-studies` in the home folder. File names from the assistant cannot point outside it.
 - **Study plans.** `study_prompts` (also offered as MCP prompts) holds four ready-made plans: continuation betting by flop, one flop in depth, adjusting to a habit, and testing a change of range across flops.

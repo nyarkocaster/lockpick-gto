@@ -242,6 +242,13 @@ def guide():
     return (_DATA / "HEADLESS.md").read_text()
 
 
+def tutor_guide(whole=False):
+    """How an AI assistant should tutor with the solver (docs/AI_TUTOR.md): the rules and the teaching
+    habits. `whole=True` adds the part written for the connector built into the solver program."""
+    text = (_DATA / "AI_TUTOR.md").read_text()
+    return text if whole else text.split("\n## What the tools do")[0].rstrip() + "\n"
+
+
 def selftest(full=False):
     """Checks that the solver runs correctly on this machine. Takes a few seconds; `full=True`
     adds a three-player solve and prize-money solves (under a minute on two cores).

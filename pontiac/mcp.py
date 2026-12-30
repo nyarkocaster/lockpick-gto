@@ -19,6 +19,7 @@ KNOWN_PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 INSTRUCTIONS = (
     "Pontiac Solver: a free no-limit hold'em solver running on this computer. "
     "Call `guide` first for the spot-file format, node paths and limits. "
+    "When teaching a person, call `tutor_guide` first and follow it: every figure comes from a tool call, and this is for study only, never for a hand being played now. "
     "A study across many flops: `sweep_flops` to see the list, `sweep_start` to solve it in the background, "
     "`job_status` until it is finished, `sweep_summary` for the per-flop table and averages, then `query` on single flops "
     "for hands and later streets. `study_prompts` holds ready-made study plans. "
@@ -172,6 +173,7 @@ def _tools():
 
     return [
         t("guide", "The headless guide: spot-file format, node paths, node locking, limits, how far to trust results. Read this before building a spot."),
+        t("tutor_guide", "How to tutor a person with this solver: the rules (every figure from a tool call, study only, never a hand in progress) and the teaching habits. Read this before teaching."),
         t("example_spot", "A sample spot file to edit. Without a name, lists the samples.", {"name": {"type": "string"}}),
         t("estimate", "Memory a spot needs, without solving. Check this before a big solve.", {"spot": spot}, ["spot"]),
         t("solve_start", "Starts solving one spot in the background and returns a job id for job_status. Keeps the flop as a library file (`library`, a .plib name in the work folder) so `query` can answer questions afterwards. River and small turn spots finish in seconds; wide flop spots take minutes and gigabytes.",
@@ -197,6 +199,8 @@ def _call(name, a):
     import pontiac
     if name == "guide":
         return pontiac.guide()
+    if name == "tutor_guide":
+        return pontiac.tutor_guide()
     if name == "version":
         return {"version": pontiac.version(), "work_folder": str(_work_dir())}
     if name == "example_spot":

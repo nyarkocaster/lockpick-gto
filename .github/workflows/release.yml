@@ -128,6 +128,9 @@ jobs:
         run: |
           mkdir -p out
           cp "${{ matrix.cli }}" "out/${{ matrix.cli_out }}"
+          # the guide an AI assistant is given, and on Windows the file that links Lockpick to the Claude desktop app
+          cp docs/AI_TUTOR.md out/AI_TUTOR.md
+          if [ "${{ runner.os }}" = "Windows" ]; then cp "docs/link/Link Lockpick to Claude.bat" out/; fi
           b=app/src-tauri/target
           for f in $b/release/bundle/msi/*.msi $b/release/bundle/nsis/*.exe \
                    $b/universal-apple-darwin/release/bundle/dmg/*.dmg \

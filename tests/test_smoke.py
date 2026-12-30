@@ -597,3 +597,23 @@ def test_knockout_bounties_with_three_players():
     pko = pontiac.solve({**spot, "icm": {**spot["icm"], "bounties": [20, 20, 20], "bounty_paid_pct": 50}})
     assert pko["ev_bb"] == ko["ev_bb"]
     with pytest.raises(pontiac.SolverError): pontiac.solve({**spot, "icm": {**spot["icm"], "bounties": [5, 5]}})
+
+
+def test_connector_inside_the_program_answers_an_assistant():
+    """`pontiac mcp`: handshake, tool list, a solve, a look-up, a habit, bad file names, linking and unlinking."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("mcp_checks", Path(__file__).parent.parent / "checks" / "mcp_checks.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    out = mod.run(str(pontiac.binary()), long_solve=False)
+    assert out["ok"] and out["sb_ev_vs_folder"] > out["sb_ev_normal"]
+
+
+def test_tutor_guide_is_the_same_everywhere():
+    import subprocess
+    root = Path(__file__).parent.parent
+    whole = (root / "docs" / "AI_TUTOR.md").read_text()
+    assert pontiac.tutor_guide(whole=True) == whole
+    short = pontiac.tutor_guide()
+    assert "Every figure comes from a tool call" in short and "Study only" in short and "What the tools do" not in short
+    shown = subprocess.run([str(pontiac.binary()), "mcp", "--guide"], capture_output=True, text=True).stdout
+    assert shown.strip() == whole.strip()
