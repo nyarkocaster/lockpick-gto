@@ -1,0 +1,25 @@
+== held_3_0
+full solve: values 29.83 29.91 40.20 (% of pot, sum 99.9) | most one seat gains alone 0.027%
+  graded in the full game (network at the river): values 29.99 29.66 40.31 (% of pot, sum 100.0) | most one seat gains alone 2.029%
+  following it against opponents who play the full solve, each seat gives up: 0.045 0.087 0.097 (% of pot; average 0.076, worst 0.097)
+  graded in the full game (network at the river): values 29.99 29.75 40.23 (% of pot, sum 100.0) | most one seat gains alone 0.331%
+  following it against opponents who play the full solve, each seat gives up: 0.033 0.065 0.067 (% of pot; average 0.055, worst 0.067)
+  graded in the full game (network at the river): values 29.96 29.79 40.21 (% of pot, sum 100.0) | most one seat gains alone 0.267%
+  following it against opponents who play the full solve, each seat gives up: 0.025 0.038 0.039 (% of pot; average 0.034, worst 0.039)
+  graded in the full game (network at the river): values 29.94 29.82 40.19 (% of pot, sum 100.0) | most one seat gains alone 0.216%
+  graded with the rivers solved afresh: values 29.94 29.82 40.19 (% of pot, sum 100.0) | most one seat gains alone 0.216%
+  following it against opponents who play the full solve, each seat gives up: 0.028 0.040 0.039 (% of pot; average 0.036, worst 0.040)
+  following it against opponents who play the full solve, each seat gives up: 0.564 0.962 1.376 (% of pot; average 0.967, worst 1.376)
+== held_3_1
+full solve: values 27.57 37.19 35.60 (% of pot, sum 100.4) | most one seat gains alone 0.008%
+  graded in the full game (network at the river): values 27.49 37.21 35.59 (% of pot, sum 100.3) | most one seat gains alone 0.588%
+  following it against opponents who play the full solve, each seat gives up: 0.164 0.146 0.148 (% of pot; average 0.153, worst 0.164)
+  graded in the full game (network at the river): values 27.48 37.20 35.62 (% of pot, sum 100.3) | most one seat gains alone 0.375%
+  following it against opponents who play the full solve, each seat gives up: 0.111 0.098 0.104 (% of pot; average 0.104, worst 0.111)
+  graded in the full game (network at the river): values 27.51 37.22 35.61 (% of pot, sum 100.3) | most one seat gains alone 0.218%
+  following it against opponents who play the full solve, each seat gives up: 0.072 0.067 0.079 (% of pot; average 0.073, worst 0.079)
+  graded in the full game (network at the river): values 27.53 37.22 35.60 (% of pot, sum 100.4) | most one seat gains alone 0.169%
+  graded with the rivers solved afresh: values 27.53 37.22 35.60 (% of pot, sum 100.4) | most one seat gains alone 0.169%
+  following it against opponents who play the full solve, each seat gives up: 0.052 0.045 0.057 (% of pot; average 0.051, worst 0.057)
+  following it against opponents who play the full solve, each seat gives up: 0.820 0.857 0.970 (% of pot; average 0.882, worst 0.970)
+== done
