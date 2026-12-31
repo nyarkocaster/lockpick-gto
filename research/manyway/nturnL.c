@@ -277,6 +277,7 @@ static double TREM = 0.03; static const float *LOCK = 0;  // when set, turn stra
 static int DL = 0, DIAG = 0;             // stop at the river and ask leaf()
 static void strat(int p, int na, const float *x0, double *sg) { int m = nh[p];
     for (int h = 0; h < m; h++) { const float *x = x0 + (long)h * na; double tot = 0; for (int a = 0; a < na; a++) tot += x[a] > 0 ? x[a] : 0; for (int a = 0; a < na; a++) sg[a * m + h] = tot > 0 ? (x[a] > 0 ? x[a] : 0) / tot : 1.0 / na; } }
+static double *WG = 0, *WS = 0, *WB = 0;   // where a deviating seat gains: per turn decision, the gain there and how often each action is played now and in the best reply
 static void walk(int id, int hero, double **reach, float *R, float *S, int mode, int t, int ci, double *out) {
     const Node *n = &nodes[id]; int nhh = nh[hero];
     if (n->kind == 1 || n->kind == 2) { term(n, hero, reach, out); return; }
@@ -311,7 +312,8 @@ static void walk(int id, int hero, double **reach, float *R, float *S, int mode,
         free(sg); free(nr); return; }
     double *va = malloc(sizeof(double) * na * nhh);
     for (int a = 0; a < na; a++) { for (int h = 0; h < m; h++) nr[h] = old[h] * sg[a * m + h]; reach[p] = nr; walk(n->child[a], hero, reach, R, S, mode, t, ci, va + a * nhh); reach[p] = old; }
-    if (mode == BR) { for (int h = 0; h < nhh; h++) { double b = va[h]; for (int a = 1; a < na; a++) if (va[a * nhh + h] > b) b = va[a * nhh + h]; out[h] = b; } }
+    if (mode == BR) { for (int h = 0; h < nhh; h++) { double b = va[h]; int ba = 0; for (int a = 1; a < na; a++) if (va[a * nhh + h] > b) { b = va[a * nhh + h]; ba = a; } out[h] = b;
+            if (WG && n->street == 0) { double cur = 0; for (int a = 0; a < na; a++) cur += sg[a * nhh + h] * va[a * nhh + h]; WG[id] += old[h] * (b - cur); for (int a = 0; a < na; a++) WS[id * MAXA + a] += old[h] * sg[a * nhh + h]; WB[id * MAXA + ba] += old[h]; } } }
     else { for (int h = 0; h < nhh; h++) { double v = 0; for (int a = 0; a < na; a++) v += sg[a * nhh + h] * va[a * nhh + h]; out[h] = v; } }
     if (mode == TRAIN && !locked) { double tf = t, pos = pow(tf, 1.5) / (pow(tf, 1.5) + 1), sd = pow(tf / (tf + 1), 2); float *Rn = R + o, *Sn = S + o;
         for (int h = 0; h < nhh; h++) for (int a = 0; a < na; a++) { float *r = Rn + (long)h * na + a, *s = Sn + (long)h * na + a; double x = *r * (*r > 0 ? pos : 0.5) + va[a * nhh + h] - out[h]; *r = x; *s = *s * sd + old[h] * sg[a * nhh + h]; } }
@@ -405,11 +407,17 @@ int main(int argc, char **argv) {
         int rounds = getenv("NT_ROUNDS") ? atoi(getenv("NT_ROUNDS")) : 0; if (getenv("NT_DAMP")) DAMP = atof(getenv("NT_DAMP")); double t00 = omp_get_wtime();
         for (int rd_ = 0; rd_ <= rounds; rd_++) {
             memset(R, 0, total * sizeof(float)); memset(SD, 0, total * sizeof(float)); DL = 1; LEAFMODE = NET && !getenv("NT_NONET") ? 1 : 2; char buf[100]; snprintf(buf, 100, "round %d, turn alone", rd_); train(R, SD, steps, buf); DL = 0;
-            if (getenv("NT_MIX")) { norm_turn(SD); if (rd_ > 0 && SPREV) mix_turn(SD, SPREV, atof(getenv("NT_MIX"))); if (!SPREV) SPREV = malloc(total * sizeof(float)); memcpy(SPREV, SD, total * sizeof(float)); }
+            if (getenv("NT_MIX")) { norm_turn(SD); if (rd_ > 0 && SPREV) { double mv = 0; for (long k = 0; k < total; k++) mv += fabs(SD[k] - SPREV[k]); printf("  turn strategy moved %.4f a hand-action on average before blending\n", mv / total); double mw = atof(getenv("NT_MIX")); if (mw < 0) mw = 1.0 / (rd_ + 1) > -mw ? 1.0 / (rd_ + 1) : -mw; mix_turn(SD, SPREV, mw); } if (!SPREV) SPREV = malloc(total * sizeof(float)); memcpy(SPREV, SD, total * sizeof(float)); }
             double **rT = fresh(), **rU = fresh(); double t0 = omp_get_wtime(); nsolved = 0; oracle(0, SD, rT, rU);
             double ev[MAXN], br[MAXN]; evaluate(SD, ev, br, 0); double g = 0, sum = 0; printf("  round %d: rivers solved one at a time (%ld solves, %.0f s) | values", rd_, nsolved, omp_get_wtime() - t0);
             for (int p = 0; p < N; p++) { printf(" %.2f", ev[p] / P0 * 100); sum += ev[p]; if (br[p] - ev[p] > g) g = br[p] - ev[p]; }
-            printf(" (%% of pot, sum %.1f) | most one seat gains alone %.3f%% | per seat", sum / P0 * 100, g / P0 * 100); for (int p = 0; p < N; p++) printf(" %.3f", (br[p] - ev[p]) / P0 * 100); printf(" | %.0f s so far\n", omp_get_wtime() - t00); fflush(stdout); }
+            printf(" (%% of pot, sum %.1f) | most one seat gains alone %.3f%% | per seat", sum / P0 * 100, g / P0 * 100); for (int p = 0; p < N; p++) printf(" %.3f", (br[p] - ev[p]) / P0 * 100); printf(" | %.0f s so far\n", omp_get_wtime() - t00); fflush(stdout);
+            if (getenv("NT_WHERE") && rd_ == rounds) { int wp = 0; for (int p = 1; p < N; p++) if (br[p] - ev[p] > br[wp] - ev[wp]) wp = p;
+                WG = calloc(nn, sizeof(double)); WS = calloc((size_t)nn * MAXA, sizeof(double)); WB = calloc((size_t)nn * MAXA, sizeof(double)); double **rc = fresh(); double b[nh[wp]], z[nh[wp]], w1[nh[wp]], w2[nh[wp]]; combos(wp, 0, rc, w1, w2, z); double zs = 0; for (int h = 0; h < nh[wp]; h++) zs += hw[wp][h] * z[h];
+                walk(0, wp, rc, SD, SD, BR, 0, 0, b); printf("  where seat %d gains (turn decisions of that seat, largest first):\n", wp + 1);
+                for (int k = 0; k < 6; k++) { int bi = -1; for (int i = 0; i < nn; i++) if (WG[i] > 0 && (bi < 0 || WG[i] > WG[bi])) bi = i; if (bi < 0) break; const Node *q = &nodes[bi]; double tot = 0; for (int a = 0; a < q->na; a++) tot += WS[bi * MAXA + a];
+                    printf("    node %d: gain %.3f%% of pot | pot %.0f, put in so far", bi, WG[bi] / zs / P0 * 100, q->pot); for (int p = 0; p < N; p++) printf(" %.0f", q->inv[p]); printf(" | still in mask %d | plays now", q->inmask); for (int a = 0; a < q->na; a++) printf(" %.0f%%", tot > 0 ? WS[bi * MAXA + a] / tot * 100 : 0); printf(" | best reply"); for (int a = 0; a < q->na; a++) printf(" %.0f%%", tot > 0 ? WB[bi * MAXA + a] / tot * 100 : 0); printf("\n"); WG[bi] = 0; }
+                WG = 0; } }
         return 0; }
     double evF[MAXN], evD[MAXN], evS[MAXN]; double *hvF[MAXN], *hvD[MAXN], *hvS[MAXN]; for (int p = 0; p < N; p++) { hvF[p] = malloc(nh[p] * sizeof(double)); hvD[p] = malloc(nh[p] * sizeof(double)); hvS[p] = malloc(nh[p] * sizeof(double)); }
     float *R = calloc(total, sizeof(float)), *SF = calloc(total, sizeof(float));

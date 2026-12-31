@@ -1,0 +1,20 @@
+players 3 | turn decisions 63 | river starts 61 | river decisions 1002 x 13 cards | memory 0 MB a table
+light: turn tables 0 MB each, river scratch 0.0 MB each, nothing else kept but values at 61 river starts
+round 0, turn alone: 600 steps in 246 s (0.41 s a step)
+  round 0: rivers solved one at a time (793 solves, 85 s) | values 33.81 18.35 48.25 (% of pot, sum 100.4) | most one seat gains alone 1.431% | per seat 1.137 0.934 1.431 | 331 s so far
+round 1, turn alone: 600 steps in 241 s (0.40 s a step)
+  turn strategy moved 0.0561 a hand-action on average before blending
+  round 1: rivers solved one at a time (793 solves, 83 s) | values 33.85 18.27 48.30 (% of pot, sum 100.4) | most one seat gains alone 1.071% | per seat 0.584 0.860 1.071 | 654 s so far
+round 2, turn alone: 600 steps in 246 s (0.41 s a step)
+  turn strategy moved 0.0452 a hand-action on average before blending
+  round 2: rivers solved one at a time (793 solves, 85 s) | values 33.91 18.22 48.33 (% of pot, sum 100.5) | most one seat gains alone 0.994% | per seat 0.458 0.994 0.772 | 985 s so far
+round 3, turn alone: 600 steps in 250 s (0.42 s a step)
+  turn strategy moved 0.0364 a hand-action on average before blending
+  round 3: rivers solved one at a time (793 solves, 85 s) | values 33.94 18.22 48.30 (% of pot, sum 100.5) | most one seat gains alone 0.916% | per seat 0.395 0.916 0.763 | 1321 s so far
+  where seat 2 gains (turn decisions of that seat, largest first):
+    node 1: gain 0.648% of pot | pot 30, put in so far 0 0 0 | still in mask 7 | plays now 96% 1% 3% | best reply 88% 6% 6%
+    node 606: gain 0.064% of pot | pot 52, put in so far 0 0 22 | still in mask 6 | plays now 86% 9% 5% | best reply 73% 23% 5%
+    node 207: gain 0.060% of pot | pot 50, put in so far 10 0 10 | still in mask 7 | plays now 87% 3% 10% | best reply 77% 11% 13%
+    node 648: gain 0.032% of pot | pot 75, put in so far 22 0 22 | still in mask 7 | plays now 91% 1% 7% | best reply 92% 8% 0%
+    node 153: gain 0.020% of pot | pot 40, put in so far 0 0 10 | still in mask 6 | plays now 75% 17% 8% | best reply 73% 21% 6%
+    node 2195: gain 0.019% of pot | pot 52, put in so far 22 0 0 | still in mask 7 | plays now 88% 5% 7% | best reply 65% 29% 6%

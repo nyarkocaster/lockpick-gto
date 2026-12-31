@@ -1,0 +1,12 @@
+players 6 | turn decisions 192 | river starts 187 | river decisions 57234 x 13 cards | memory 0 MB a table
+light: turn tables 0 MB each, river scratch 2.7 MB each, nothing else kept but values at 187 river starts
+round 0, turn alone: 120 steps in 575 s (4.79 s a step)
+  round 0: rivers solved one at a time (2431 solves, 10883 s) | values 11.80 13.56 23.84 12.20 14.40 26.36 (% of pot, sum 102.2) | most one seat gains alone 3.935% | per seat 1.174 2.060 2.176 1.971 3.935 1.398 | 11458 s so far
+round 1, turn alone: 120 steps in 654 s (5.45 s a step)
+  round 1: rivers solved one at a time (2431 solves, 10802 s) | values 11.85 13.31 23.78 12.39 14.47 26.34 (% of pot, sum 102.1) | most one seat gains alone 1.399% | per seat 0.889 1.076 1.343 1.399 1.023 1.383 | 22914 s so far
+round 2, turn alone: 120 steps in 645 s (5.38 s a step)
+  round 2: rivers solved one at a time (2431 solves, 11343 s) | values 11.88 13.19 23.82 12.56 14.34 26.30 (% of pot, sum 102.1) | most one seat gains alone 1.336% | per seat 0.677 0.949 1.336 0.967 0.560 1.269 | 34902 s so far
+round 3, turn alone: 120 steps in 581 s (4.84 s a step)
+  round 3: rivers solved one at a time (2431 solves, 12250 s) | values 11.87 13.13 23.78 12.63 14.30 26.46 (% of pot, sum 102.2) | most one seat gains alone 2.026% | per seat 0.902 1.066 2.026 1.036 0.811 1.138 | 47732 s so far
+round 4, turn alone: 120 steps in 578 s (4.82 s a step)
+  round 4: rivers solved one at a time (2431 solves, 11713 s) | values 11.99 13.04 23.89 12.67 14.20 26.30 (% of pot, sum 102.1) | most one seat gains alone 1.437% | per seat 0.541 0.738 1.437 0.953 0.621 0.821 | 60023 s so far
