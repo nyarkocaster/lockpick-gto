@@ -403,7 +403,7 @@ int main(int argc, char **argv) {
         if (total > RBASE) { fprintf(stderr, "turn tables too large for the light layout\n"); return 1; }
         long sz = RBASE + rmax; printf("light: turn tables %.0f MB each, river scratch %.1f MB each, nothing else kept but values at %d river starts\n", total * 4.0 / 1e6, rmax * 4.0 / 1e6, ch); fflush(stdout);
         float *R = calloc(sz, sizeof(float)), *SD = calloc(sz, sizeof(float)), *SPREV = 0; SCR = calloc(sz, sizeof(float)); SCS = calloc(sz, sizeof(float));
-        CV = calloc((size_t)nn * MAXN, sizeof(float *)); CB = calloc((size_t)nn * MAXN, sizeof(float *)); DELTA = calloc((size_t)nn * MAXN, sizeof(float *)); OSTEPS = steps;
+        CV = calloc((size_t)nn * MAXN, sizeof(float *)); CB = calloc((size_t)nn * MAXN, sizeof(float *)); DELTA = calloc((size_t)nn * MAXN, sizeof(float *)); OSTEPS = getenv("NT_OSTEPS") ? atoi(getenv("NT_OSTEPS")) : steps;
         int rounds = getenv("NT_ROUNDS") ? atoi(getenv("NT_ROUNDS")) : 0; if (getenv("NT_DAMP")) DAMP = atof(getenv("NT_DAMP")); double t00 = omp_get_wtime();
         for (int rd_ = 0; rd_ <= rounds; rd_++) {
             memset(R, 0, total * sizeof(float)); memset(SD, 0, total * sizeof(float)); DL = 1; LEAFMODE = NET && !getenv("NT_NONET") ? 1 : 2; char buf[100]; snprintf(buf, 100, "round %d, turn alone", rd_); train(R, SD, steps, buf); DL = 0;
