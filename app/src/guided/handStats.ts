@@ -26,13 +26,18 @@ export interface PlayerStats {
   /** bets and raises after the flop, and calls after the flop */
   aggr: number; calls: number;
 }
-export interface SessionStats { players: PlayerStats[]; hands: number; unread: number }
+export interface SessionStats {
+  players: PlayerStats[]; hands: number; unread: number;
+  /** hands read, by how many players were dealt in (before any `only` filter) */
+  tables: Record<number, number>;
+}
 
 const blank = (name: string): PlayerStats => ({ name, hero: false, hands: 0, vpip: [0, 0], pfr: [0, 0], threeBet: [0, 0], foldTo3: [0, 0], sawFlop: [0, 0], cbet: [0, 0], foldToCbet: [0, 0], showdown: [0, 0], aggr: 0, calls: 0 });
 const ACT = /^(.+?):?\s+(folds|checks|calls|raises|bets|is all-?in|all-?in)\b/i;
 
-export function sessionStats(text: string): SessionStats {
-  const by = new Map<string, PlayerStats>(); let hands = 0, unread = 0;
+/** `only`: count just the hands with that many players dealt in (the table sizes are still reported for all). */
+export function sessionStats(text: string, only?: (players: number) => boolean): SessionStats {
+  const by = new Map<string, PlayerStats>(); let hands = 0, unread = 0; const tables: Record<number, number> = {};
   const heroCount = new Map<string, number>();
   for (const part of splitHands(text)) {
     let lines: string[];
@@ -46,6 +51,12 @@ export function sessionStats(text: string): SessionStats {
     }
     if (names.length < 2) { unread++; continue; }
     const nameOf = (raw: string) => names.find((n) => n === raw) ?? names.find((n) => raw.startsWith(n));
+    tables[names.length] = (tables[names.length] ?? 0) + 1;
+    if (only && !only(names.length)) {
+      // still learn whose hands these are, so "you" is the same player whatever the filter
+      for (const l of lines.slice(holeAt)) { const d = l.match(/^Dealt to (.+?)\s*\[/i); if (d) { const h = nameOf(d[1]); if (h) heroCount.set(h, (heroCount.get(h) ?? 0) + 1); break; } }
+      continue;
+    }
     hands++;
     const st = new Map(names.map((n) => { let s = by.get(n); if (!s) { s = blank(n); by.set(n, s); } s.hands++; return [n, s] as const; }));
     const folded = new Set<string>(), saw = new Set<string>();
@@ -96,5 +107,5 @@ export function sessionStats(text: string): SessionStats {
   const players = [...by.values()].sort((a, b) => b.hands - a.hands || a.name.localeCompare(b.name));
   for (const p of players) p.hero = p.name === hero;
   players.sort((a, b) => Number(b.hero) - Number(a.hero));
-  return { players, hands, unread };
+  return { players, hands, unread, tables };
 }

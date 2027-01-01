@@ -149,3 +149,32 @@ export function poolReadings(p: PoolHabits): PoolReading[] {
     return { ...base, verdict: "close" as Verdict, habit: null, text: `Folded ${pc(folds)} of the time (${f.folds} of ${n}), against ${pc(need)} for a bluff to break even. With this many bets the true share could be anywhere from ${pc(low)} to ${pc(high)}, which includes the break-even figure, so nothing clear to act on.` };
   });
 }
+
+
+/** A habit read off a count, ready to solve against: one effect on one street, with a strength taken from the count. */
+export interface MeasuredHabit {
+  /** shown wherever the habit is named, e.g. "Folds too easily, river"; kept short for the result page's tab */
+  label: string;
+  street: PoolStreet; effect: "fold_more" | "fold_less"; strength: number;
+  /** where it came from, in words: whose play, how many bets, the two figures */
+  source: string;
+}
+/** The weakest and strongest habit a count is turned into. */
+export const MEASURED_MIN = 0.05, MEASURED_MAX = 0.9;
+
+/** The habit a clear reading stands for. Balanced play is taken to fold about as often as makes a bluff break even
+ *  (true on the river for bets of one size; rougher earlier). "Folds too much" turns a share of the calls and raises
+ *  into folds, so the share that takes folding from `need` to `folds` is (folds - need) / (1 - need). "Calls too much"
+ *  turns a share of the folds into calls: 1 - folds / need. `whose` names the players counted. */
+export function habitFromReading(rd: PoolReading, whose: string): MeasuredHabit | null {
+  if (rd.verdict !== "folds_more" && rd.verdict !== "folds_less") return null;
+  const more = rd.verdict === "folds_more";
+  const raw = more ? (rd.folds - rd.need) / Math.max(1e-9, 1 - rd.need) : 1 - rd.folds / Math.max(1e-9, rd.need);
+  const strength = Math.round(Math.min(MEASURED_MAX, Math.max(MEASURED_MIN, raw)) * 100) / 100;
+  const made = Math.round(rd.folds * rd.n);
+  return {
+    label: `${more ? "Folds too easily" : "Calls too much"}, ${rd.street}`,
+    street: rd.street, effect: more ? "fold_more" : "fold_less", strength,
+    source: `${whose} folded ${pc(rd.folds)} of the time facing a ${rd.street} bet (${made} of ${rd.n}), where a bluff breaks even at ${pc(rd.need)}. Solved as: ${pc(strength)} of their ${more ? "calls and raises on the " + rd.street + " become folds" : "folds on the " + rd.street + " become calls"}.`,
+  };
+}

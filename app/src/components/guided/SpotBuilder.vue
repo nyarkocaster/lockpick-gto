@@ -203,7 +203,7 @@
             <p v-if="leakError" class="text-sm font-bold text-danger mt-1" role="alert">{{ leakError }}</p>
           </div>
           <details :key="hhSource.length" class="mt-3 rounded-lg border border-rule px-3 py-2" @toggle="($event.target as HTMLDetailsElement).open && loadStats()">
-            <summary class="cursor-pointer text-sm font-bold">How each player played in this session (statistics and habits)</summary>
+            <summary class="cursor-pointer text-sm font-bold">How each player played in this session (statistics, a check on your own figures, and habits)</summary>
             <div v-if="stats" class="mt-2">
               <p class="hint">Counted from the actions in all {{ stats.hands }} hands that could be read{{ stats.unread ? ` (${stats.unread} could not)` : "" }}, including hands that ended before the flop. Each figure shows how often it happened out of the times it could have. Figures from fewer than about 20 chances say little. Winnings are not counted.</p>
               <div class="overflow-x-auto mt-2 max-h-96">
@@ -223,7 +223,9 @@
                 </table>
               </div>
               <button v-if="stats.players.length > statsShown" class="btn-quiet mt-2" @click="statsShown += 50">Show more players ({{ stats.players.length - statsShown }} left)</button>
-              <PoolHabits :text="hhSource" />
+              <StatCheck :text="hhSource" />
+              <PoolHabits :text="hhSource" @solve="usePoolHabit" />
+              <p v-if="poolHabit" class="mt-2 text-sm" data-pool-set><b>Set: {{ poolHabit.label }}.</b> {{ poolHabitWhere }} <button class="btn-quiet !py-0.5 ml-1" @click="poolHabit = null">Remove</button></p>
             </div>
           </details>
         </div>
@@ -486,13 +488,17 @@
             <h2 class="step-title"><span class="step-num">5</span>Extras <span class="font-body font-normal text-muted text-base">(optional)</span></h2>
             <div class="flex flex-wrap items-end gap-5 mt-3">
               <label class="field"><span>Exploit a habit</span>
-                <select v-model="exploitSeat" class="input w-72">
+                <select v-model="exploitSeat" class="input" :class="poolHabit ? 'w-96' : 'w-72'">
                   <option value="">No: just the balanced strategy</option>
-                  <option v-for="p in opponentsInSpot" :key="p.seat" :value="p.seat">{{ p.name }}: {{ profileLabel(p.type) }}</option>
+                  <option v-for="p in opponentsInSpot" :key="p.seat" :value="p.seat">{{ p.name }}: {{ poolHabit ? poolHabit.label + " (from your hands)" : profileLabel(p.type) }}</option>
                 </select>
               </label>
-              <p class="hint max-w-[60ch] pb-1">
+              <p v-if="!poolHabit" class="hint max-w-[60ch] pb-1">
                 Solves the hand twice: balanced play first, then your best counter when that opponent plays their type's habits on every street. Pick a player type other than “Solid regular” in step 2 to choose the habit.
+              </p>
+              <p v-else class="hint max-w-[60ch] pb-1" data-pool-habit>
+                <b class="text-ink">From your hands: {{ poolHabit.label }}.</b> {{ poolHabit.source }} Solves the hand twice: balanced play first, then your best counter. The count says how often they fold, not with which hands, so the solve decides which hands change.
+                <button class="btn-quiet !py-0.5 ml-1" @click="poolHabit = null">Use the player type instead</button>
               </p>
             </div>
             <template v-if="true">
@@ -749,6 +755,8 @@ import { summarise, toBb, type LeakHand, type ReviewOutcome } from "../../guided
 import { splitHands } from "../../guided/handFormats";
 import HandWriter from "./HandWriter.vue";
 import PoolHabits from "./PoolHabits.vue";
+import StatCheck from "./StatCheck.vue";
+import type { MeasuredHabit } from "../../guided/pool";
 import HandGuide from "./HandGuide.vue";
 import type { ReviewStep } from "../../guided/api";
 import { useStore } from "../../store";
@@ -772,7 +780,7 @@ const props = defineProps<{
   /** solves one hand out of sight and prices its decisions, for the leak finder */
   review2: (p: Solve2) => Promise<ReviewOutcome>; review3: (p: Solve3) => Promise<ReviewOutcome>;
 }>();
-export interface Solve2 { /** open the result early (within 1% of the pot) and go on sharpening it; for a solve started by hand, not the queue or the leak finder */ early?: boolean; /** open Practice at the costliest reviewed decision once the solve is done */ practiceWorst?: boolean; /** a heads-up hand's plays before the flop, for pricing them from a solved chart */ pre?: PreLine; autoSizes?: boolean; res: ScenarioResult; format: "live" | "hu"; chips?: number; board: number[]; profile: string | null; heroHand?: string; overrides: Record<string, unknown>;
+export interface Solve2 { /** open the result early (within 1% of the pot) and go on sharpening it; for a solve started by hand, not the queue or the leak finder */ early?: boolean; /** open Practice at the costliest reviewed decision once the solve is done */ practiceWorst?: boolean; /** a heads-up hand's plays before the flop, for pricing them from a solved chart */ pre?: PreLine; autoSizes?: boolean; res: ScenarioResult; format: "live" | "hu"; chips?: number; board: number[]; profile: string | null; /** with profile "measured": a habit read off the loaded hands */ measured?: MeasuredHabit; heroHand?: string; overrides: Record<string, unknown>;
   /** from a pasted hand history: what happened after the flop, for the hand review (amounts in the solve's chips) */
   line?: ReviewStep[] }
 /** One step of a played hand for the three-player review: `who` is the player's place in the solve. */
@@ -782,7 +790,7 @@ export interface Solve3 {
   /** the big blind, in the same money as `pot`: no opening bet is smaller */
   minBet?: number;
   format: "cash" | "tourney"; names: string[]; ranges: string[]; hero: number; pot: number; stacks: number[]; board: number[];
-  rakePct: number; rakeCap: number; habitSeat: number; profile: string | null; sizingId: string; own?: { flop: string; turn: string; bet: string; raise: string; max: number }; accuracyPct?: number; laterId: string;
+  rakePct: number; rakeCap: number; habitSeat: number; profile: string | null; measured?: MeasuredHabit; sizingId: string; own?: { flop: string; turn: string; bet: string; raise: string; max: number }; accuracyPct?: number; laterId: string;
   /** the cards of a pasted hand, tracked on the result */
   heroHand?: string;
   /** the pasted hand's play after the flop, for the review: `who` is the index in `names`, amounts in the setup's units */
@@ -1018,7 +1026,22 @@ function randomBoard(kind: string) {
 
 // extras
 const exploitSeat = ref("");
-watch(() => opponentsInSpot.value.map((p) => p.seat).join(","), () => { if (!opponentsInSpot.value.some((p) => p.seat === exploitSeat.value)) exploitSeat.value = ""; });
+// a habit read off the loaded hands ("Solve against this" under the session's counts). While it is set it stands in
+// for the player type's habits, for whichever opponent is picked in step 5.
+const poolHabit = ref<MeasuredHabit | null>(null);
+function usePoolHabit(h: MeasuredHabit) {
+  poolHabit.value = h;
+  if (!exploitSeat.value && opponentsInSpot.value.length) exploitSeat.value = opponentsInSpot.value[0].seat;
+}
+const poolHabitWhere = computed(() => {
+  const who = opponentsInSpot.value.find((p) => p.seat === exploitSeat.value);
+  return who ? `The next solve is run twice: balanced, then against ${who.name} with this habit. Change who in step 5.` : "Study a hand from the list above, or build a spot; the habit is then offered in step 5 (Extras).";
+});
+watch(() => opponentsInSpot.value.map((p) => p.seat).join(","), () => {
+  if (!opponentsInSpot.value.some((p) => p.seat === exploitSeat.value)) exploitSeat.value = "";
+  // a habit taken from the hands is waiting for an opponent: give it to the first one
+  if (poolHabit.value && !exploitSeat.value && opponentsInSpot.value.length) exploitSeat.value = opponentsInSpot.value[0].seat;
+});
 const sizes = reactive({ pfrFlop: "33%, 66%", callerFlop: "33%", turn: "75%", river: "75%", raise: "3x", riverShove: false });
 // what the old Classic solver tab had and this page did not: lead sizes, hand-made tree changes, folded players' cards
 /** Chips per big blind for tournament spots. It was 10, which rounded a pot with an ante in it (2.25 bb became 2.3). */
@@ -1104,7 +1127,8 @@ const problem = computed(() => {
 function payload(): { two?: Solve2; three?: Solve3 } {
   const ps = spot.value.players; const tourney = table.game === "tourney";
   const hab = ps.find((p) => p.seat === exploitSeat.value);
-  const profile = hab ? PLAYER_TYPES.find((t) => t.id === hab.type)?.profile ?? "loose_rec" : null;
+  const measured = hab && poolHabit.value ? { measured: { ...poolHabit.value } } : {};
+  const profile = hab ? (poolHabit.value ? "measured" : PLAYER_TYPES.find((t) => t.id === hab.type)?.profile ?? "loose_rec") : null;
   const left = spot.value.left.length ? ` (${spot.value.left.map((p) => p.name).join(" and ")} left out; their chips stay in the pot.)` : "";
   if (ps.length === 2) {
     const k = tourney ? TOURNEY_CHIPS : 1; // tournament amounts go to the two-player screen in hundredths of a big blind
@@ -1115,14 +1139,14 @@ function payload(): { two?: Solve2; three?: Solve3 } {
         stack: Math.max(1, Math.round(Math.min(oop.behind, ip.behind) * k)), pfrIsOop: oop.raisedLast,
         description: pre.value.story + left, oopName: oop.name, ipName: ip.name,
       },
-      format: tourney ? "hu" : "live", chips: k, board: [...board.value], profile, heroHand: heroHand.value, ...(practiceNext ? { practiceWorst: true } : {}), ...(preLine() ? { pre: preLine()! } : {}), line: board.value.length === 3 ? reviewLine(oop.seat, ip.seat, k) : undefined, autoSizes: autoSizes.value,
+      format: tourney ? "hu" : "live", chips: k, board: [...board.value], profile, ...measured, heroHand: heroHand.value, ...(practiceNext ? { practiceWorst: true } : {}), ...(preLine() ? { pre: preLine()! } : {}), line: board.value.length === 3 ? reviewLine(oop.seat, ip.seat, k) : undefined, autoSizes: autoSizes.value,
       overrides: { oop_flop_bet: oop.raisedLast ? sizes.pfrFlop : sizes.callerFlop, ip_flop_bet: oop.raisedLast ? sizes.callerFlop : sizes.pfrFlop, turn_bet: sizes.turn, river_bet: sizes.river, raise: sizes.raise, river_raise: sizes.riverShove ? "a" : "", accuracy_pct: accuracyPct.value, min_bet: Math.max(1, Math.round(table.bb * k)), ...advOverrides(),
         ...(icmActive.value && icmOthers.value.length && numList(icmPayouts.value).length ? { icm: { payouts: numList(icmPayouts.value), oop_stack: Math.round(oop.behind * k), ip_stack: Math.round(ip.behind * k), others: icmOthers.value.map((x) => Math.round(x * k)), ...bountyPart.value } } : {}) },
     } };
   }
   return { three: {
     format: table.game, minBet: table.bb, names: ps.map((p) => p.name), ranges: ps.map((p) => edits[p.seat]), hero: ps.findIndex((p) => p.hero), pot: pre.value.pot, stacks: ps.map((p) => p.behind),
-    board: [...board.value], rakePct: tourney ? 0 : rakePct.value, rakeCap: tourney ? 0 : rakeCap.value, habitSeat: hab ? ps.indexOf(hab) : -1, profile, sizingId: sizing3.value, ...(sizing3.value === "own" ? { own: { ...own3, max: Math.max(1, Math.min(6, Number(own3.max) || 3)) } } : {}), ...(Number(acc3.value) > 0 ? { accuracyPct: Number(acc3.value) } : {}), laterId: later3.value === "own" ? `t${board.value.length === 3 ? ownTurn.value : 0}r${ownRiver.value}` : later3.value,
+    board: [...board.value], rakePct: tourney ? 0 : rakePct.value, rakeCap: tourney ? 0 : rakeCap.value, habitSeat: hab ? ps.indexOf(hab) : -1, profile, ...measured, sizingId: sizing3.value, ...(sizing3.value === "own" ? { own: { ...own3, max: Math.max(1, Math.min(6, Number(own3.max) || 3)) } } : {}), ...(Number(acc3.value) > 0 ? { accuracyPct: Number(acc3.value) } : {}), laterId: later3.value === "own" ? `t${board.value.length === 3 ? ownTurn.value : 0}r${ownRiver.value}` : later3.value,
     ...(heroHand.value ? { heroHand: heroHand.value } : {}),
     ...(board.value.length === 3 && reviewLine3(ps.map((p) => p.seat)) ? { line: reviewLine3(ps.map((p) => p.seat)) } : {}),
     ...(icmActive.value && icmOthers.value.length && numList(icmPayouts.value).length ? { icm: { payouts: numList(icmPayouts.value), others: [...icmOthers.value], ...bountyPart.value } } : {}),

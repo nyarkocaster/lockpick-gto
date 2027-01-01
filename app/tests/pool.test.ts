@@ -74,3 +74,16 @@ const [lo, hi] = likelyRange(26, 40);
 ok(lo > 0.49 && lo < 0.5 && hi > 0.77 && hi < 0.79, "likely range " + lo + " " + hi);
 ok(likelyRange(0, 0)[1] === 1, "nothing seen");
 console.log(process.exitCode ? "pool habits: FAILED" : "pool habits: all checks passed");
+
+// a clear reading becomes a habit to solve against, with a strength taken from the count
+import { habitFromReading, MEASURED_MAX, MEASURED_MIN } from "../src/guided/pool";
+let mh = habitFromReading(poolReadings(poolHabits(session(40, 26)))[2], "Your opponents")!;
+// folds 65% where a third is needed: (0.65 - 1/3) / (1 - 1/3) = 0.475 of the calls become folds
+ok(mh.effect === "fold_more" && mh.street === "river" && Math.abs(mh.strength - 0.475) < 0.006 && mh.label === "Folds too easily, river", "folds more as a habit: " + JSON.stringify(mh));
+ok(/26 of 40/.test(mh.source) && /65%/.test(mh.source) && /33%/.test(mh.source) && /4[78]%/.test(mh.source) && mh.source.startsWith("Your opponents folded"), "where it came from: " + mh.source);
+mh = habitFromReading(poolReadings(poolHabits(session(40, 4)))[2], "Bo")!;
+// folds 10% where a third is needed: 1 - 0.1 / (1/3) = 0.7 of the folds become calls
+ok(mh.effect === "fold_less" && near(mh.strength, 0.7) && mh.label === "Calls too much, river" && mh.source.startsWith("Bo folded"), "folds less as a habit: " + JSON.stringify(mh));
+ok(habitFromReading(poolReadings(poolHabits(session(40, 15)))[2], "x") === null && habitFromReading(poolReadings(poolHabits(session(10, 10)))[2], "x") === null, "no habit from an unclear or small count");
+mh = habitFromReading(poolReadings(poolHabits(session(60, 60)))[2], "x")!;
+ok(mh.strength === MEASURED_MAX && MEASURED_MIN === 0.05, "the strength is capped: " + mh.strength);

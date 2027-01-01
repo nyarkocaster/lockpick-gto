@@ -580,6 +580,7 @@ import { formatRange, rangePercent } from "../../guided/rangeTools";
 import { drawChart, copyPicture, savePicture } from "../../guided/chartPicture";
 import * as api2 from "../../guided/api";
 import { memory, refreshMemory, releaseSolve, startMemoryWatch, gb, fit, slowText, noFitText } from "../../guided/memory";
+import type { MeasuredHabit } from "../../guided/pool";
 import { RANGES, PROFILES, LEAKS, RANK_CHARS, SUIT_CHARS, SUIT_SYMBOL, SUIT_COLOR, cardStr } from "../../guided/data";
 import { actionColors } from "../../guided/coach";
 import ActionKey from "./ActionKey.vue";
@@ -697,6 +698,8 @@ const habitSeat = ref(-1);
 const removedLines = ref<string[]>([]);
 const addedSizes = ref<string[]>([]);
 const profileId = ref("station");
+/** a habit read off the user's own hands (profile "measured"): one effect on one street, with its own strength */
+const measured = ref<MeasuredHabit | null>(null);
 const combos = ref<number[]>([0, 0, 0]);
 const estimate = ref<api.Estimate3 | null>(null);
 const estimateError = ref("");
@@ -742,6 +745,7 @@ const icm = ref<{ payouts: number[]; others: number[]; bounties?: number[]; boun
 const bountySpec = (i: { bounties?: number[]; bounty_paid_pct?: number; bounty_added_pct?: number } | null | undefined) => (i?.bounties?.length === 3 ? { icm_bounties: i.bounties, icm_bounty_paid_pct: i.bounty_paid_pct ?? 100, icm_bounty_added_pct: i.bounty_added_pct ?? 0 } : {});
 const leaks = computed<api.Leak3[]>(() => {
   if (habitSeat.value < 0 || habitSeat.value === hero.value) return [];
+  if (profileId.value === "measured" && measured.value) return [{ player: habitSeat.value, street: measured.value.street, effect: measured.value.effect, strength: measured.value.strength }];
   const prof = PROFILES.find((p) => p.id === profileId.value);
   if (!prof) return [];
   return Object.entries(prof.leaks).flatMap(([id, strength]) => {
@@ -819,7 +823,7 @@ const progressPct = computed(() => {
   const byIter = progress.value[2] ? progress.value[1] / progress.value[2] : 0;
   return Math.round(100 * Math.max(byAccuracy, byIter));
 });
-type Custom3 = { /** open the result early and go on sharpening it (a plain solve started by hand) */ early?: boolean; minBet?: number; format: "cash" | "tourney"; names: string[]; ranges: string[]; hero: number; pot: number; stacks: number[]; board: number[]; rakePct: number; rakeCap: number; habitSeat: number; profile: string | null; sizingId: string; own?: Own3; accuracyPct?: number; laterId: string; icm?: { payouts: number[]; others: number[]; bounties?: number[]; bounty_paid_pct?: number; bounty_added_pct?: number }; /** bets and raises left out of the tree (the simpler tree) */ removed?: string[]; /** sizes added at single decisions, as Spec3.added_sizes takes them */ added?: string[]; /** the line to show once solved */ goto?: number[]; /** the cards of a pasted hand, tracked on the result */ heroHand?: string; /** the pasted hand's play after the flop, in the setup's units, for the review */ line?: api.Review3Step[] };
+type Custom3 = { /** open the result early and go on sharpening it (a plain solve started by hand) */ early?: boolean; minBet?: number; format: "cash" | "tourney"; names: string[]; ranges: string[]; hero: number; pot: number; stacks: number[]; board: number[]; rakePct: number; rakeCap: number; habitSeat: number; profile: string | null; /** with profile "measured": a habit read off the user's own hands */ measured?: MeasuredHabit; sizingId: string; own?: Own3; accuracyPct?: number; laterId: string; icm?: { payouts: number[]; others: number[]; bounties?: number[]; bounty_paid_pct?: number; bounty_added_pct?: number }; /** bets and raises left out of the tree (the simpler tree) */ removed?: string[]; /** sizes added at single decisions, as Spec3.added_sizes takes them */ added?: string[]; /** the line to show once solved */ goto?: number[]; /** the cards of a pasted hand, tracked on the result */ heroHand?: string; /** the pasted hand's play after the flop, in the setup's units, for the review */ line?: api.Review3Step[] };
 /** Size and time of a spot from the spot builder, without touching what is on this screen. */
 async function previewCustom(p: Custom3): Promise<{ text: string; problem: string; slow?: string; mb?: number }> {
   const sz = sizingFor(p.sizingId, p.own);
@@ -865,7 +869,8 @@ async function applyCustom(p: Custom3) {
   board.value = [...p.board]; rakePct.value = p.rakePct; rakeCap.value = p.rakeCap;
   removedLines.value = [...(p.removed ?? [])]; addedSizes.value = [...(p.added ?? [])];
   habitSeat.value = p.habitSeat; icm.value = p.icm && p.format === "tourney" ? { ...p.icm, payouts: [...p.icm.payouts], others: [...p.icm.others] } : null;
-  if (p.profile && PROFILES.some((x) => x.id === p.profile)) profileId.value = p.profile;
+  measured.value = p.profile === "measured" ? p.measured ?? null : null;
+  if (measured.value) profileId.value = "measured"; else if (p.profile && PROFILES.some((x) => x.id === p.profile)) profileId.value = p.profile; else if (profileId.value === "measured") profileId.value = "station";
   await nextTick();
   ownSizes.value = p.own ? { ...p.own } : null; ownAccuracy.value = p.accuracyPct ?? 0;
   sizingId.value = p.sizingId;

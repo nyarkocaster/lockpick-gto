@@ -658,6 +658,7 @@ import type { Aside } from "./DiffView.vue";
 import AdjustQuiz from "./AdjustQuiz.vue";
 import { facingBet as priceOfCall, facingWords, engine2 } from "../../guided/practice";
 import NotebookDrawer from "./NotebookDrawer.vue";
+import type { MeasuredHabit } from "../../guided/pool";
 import { verbOf, type ReviewOutcome } from "../../guided/leaks";
 import { notebook, addNote } from "../../guided/notebook";
 import CardReport, { type CardRow } from "./CardReport.vue";
@@ -687,6 +688,8 @@ const sizingId = ref("simple");
 const accuracyId = ref("study");
 const exploitOn = ref(false);
 const profileId = ref("loose_rec");
+/** a habit read off the user's own hands (profile "measured"): one effect on one street, with its own strength */
+const measured = ref<MeasuredHabit | null>(null);
 const leakOn = reactive<Record<string, boolean>>({});
 const leakStrength = reactive<Record<string, number>>({});
 LEAKS.forEach((l) => { leakOn[l.id] = false; leakStrength[l.id] = 0.6; });
@@ -743,7 +746,7 @@ const tight = computed(() => props.narrow || showBeside.value);
 const wide = computed(() => wideNow.value && !tight.value);
 const newSpot = () => emit("new"); // the result stays open in its tab
 watch(step, (v) => { if (v === "setup" && custom.value) emit("new"); });
-type Custom2 = { /** open the result early and go on sharpening it (a plain solve started by hand) */ early?: boolean; practiceWorst?: boolean; pre?: PreLine; res: ScenarioResult; format: "live" | "hu"; board: number[]; profile: string | null; overrides: Record<string, unknown>; heroHand?: string; line?: api.ReviewStep[]; autoSizes?: boolean; /** chips per big blind for "hu" spots; 10 when missing (spots saved before 0.13.13) */ chips?: number; /** the decision to open the result at (actions and cards from the start) */ goto?: number[] };
+type Custom2 = { /** open the result early and go on sharpening it (a plain solve started by hand) */ early?: boolean; practiceWorst?: boolean; pre?: PreLine; res: ScenarioResult; format: "live" | "hu"; board: number[]; profile: string | null; /** with profile "measured": a habit read off the user's own hands */ measured?: MeasuredHabit; overrides: Record<string, unknown>; heroHand?: string; line?: api.ReviewStep[]; autoSizes?: boolean; /** chips per big blind for "hu" spots; 10 when missing (spots saved before 0.13.13) */ chips?: number; /** the decision to open the result at (actions and cards from the start) */ goto?: number[] };
 /** "Pick the bet sizes for me": a rough first solve tries these sizes (percent of pot) and keeps each player's two most used */
 const SIZES_TRIED = [33, 50, 75, 100, 150];
 const autoSizes = ref(false);
@@ -780,6 +783,7 @@ async function loadCustom(p: Custom2): Promise<{ ok: boolean; error: string }> {
   furtherNote.value = ""; furtherOpen.value = false; roundedAt.value = 0; onePlay.value = ""; rare.value = null; lastPayload = p; manualLocks.value = []; lockStale.value = false; habitOn.value = true; lockNote.value = ""; savedId.value = ""; ls.reset();
   custom.value = { res: p.res, format: p.format }; override.value = p.overrides; board.value = [...p.board];
   autoSizes.value = !!p.autoSizes; picked.value = null;
+  measured.value = p.profile === "measured" ? p.measured ?? null : null;
   if (p.profile) applyProfile(p.profile); else exploitOn.value = false;
   await nextTick();
   oopRangeEdit.value = p.res.oopRange; ipRangeEdit.value = p.res.ipRange;
@@ -941,7 +945,7 @@ const canAgainst = computed(() => { const sum = summary.value; return !!sum && !
 const againstBusy = ref(""); const againstError = ref("");
 async function practiseAgainst(id: string) {
   const prof = PROFILES.find((x) => x.id === id); if (!lastPayload || !prof || againstBusy.value) return;
-  const p: Custom2 = { ...lastPayload, autoSizes: false, profile: id, line: undefined };
+  const p: Custom2 = { ...lastPayload, autoSizes: false, profile: id, measured: undefined, line: undefined };
   againstBusy.value = "Solving against this opponent…"; againstError.value = "";
   const t = window.setInterval(async () => { try { const [ph, it, , ex] = await sapi.studyProgress(); againstBusy.value = `${ph >= 2 ? "Step 2 of 2: the best counter" : "Step 1 of 2: balanced play"}, step ${it}${ex < 1e5 && it ? `, within ${ex.toFixed(2)}%` : ""}`; } catch { /* keep the last reading */ } }, 600);
   try {
@@ -1207,6 +1211,7 @@ async function openSaved(e: api.LibraryEntry): Promise<{ ok: boolean; error: str
     await sapi.libraryOpenTwo(e.id);
     fromFile.value = e.kind === "flop"; chipsPerBb.value = headless ? Number(headless.chips_per_bb) || 100 : p.chips && p.format === "hu" ? p.chips : 10; turnNote.value = null; turnError.value = "";
     lastPayload = p; custom.value = { res: p.res, format: p.format }; override.value = p.overrides; board.value = [...p.board];
+    measured.value = p.profile === "measured" ? p.measured ?? null : null;
     if (p.profile) applyProfile(p.profile); else exploitOn.value = false;
     await nextTick();
     oopRangeEdit.value = p.res.oopRange; ipRangeEdit.value = p.res.ipRange;
@@ -1249,6 +1254,7 @@ const boardCards = computed(() =>
 const applyProfile = (id: string) => {
   exploitOn.value = true;
   // a preset name this version does not know (from a file saved by an older one) falls back to the first preset
+  if (id === "measured" && measured.value) { profileId.value = id; return; }
   if (id !== "custom" && !PROFILES.some((x) => x.id === id)) id = PROFILES[0].id;
   profileId.value = id;
   if (id === "custom") return;
@@ -1259,11 +1265,14 @@ const applyProfile = (id: string) => {
   });
 };
 const leakList = computed<api.Leak[]>(() =>
-  exploitOn.value
+  exploitOn.value && profileId.value === "measured" && measured.value
+    ? [{ player: villIdx.value, street: measured.value.street, effect: measured.value.effect, strength: measured.value.strength }]
+    : exploitOn.value
     ? LEAKS.filter((l) => leakOn[l.id]).map((l) => ({ player: villIdx.value, street: l.street, effect: l.effect, strength: leakStrength[l.id] }))
     : []
 );
 const leakSummary = computed(() => {
+  if (profileId.value === "measured" && measured.value) return measured.value.label;
   if (profileId.value !== "custom") return PROFILES.find((p) => p.id === profileId.value)?.label ?? "";
   return LEAKS.filter((l) => leakOn[l.id]).map((l) => l.label.split(" — ")[0].toLowerCase()).join(", ");
 });

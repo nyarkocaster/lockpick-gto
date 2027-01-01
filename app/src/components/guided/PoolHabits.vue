@@ -45,6 +45,7 @@
         <span class="flex-1" :class="rd.verdict === 'none' || rd.verdict === 'few' ? 'text-muted' : ''">{{ rd.text }}
           <template v-if="rd.habit"> Closest habit in the setup: <b>{{ habitLabel(rd.habit) }}</b>.</template>
         </span>
+        <button v-if="measured(rd)" class="btn-quiet !py-0.5 shrink-0 self-start" :data-pool-solve="rd.street" :title="measured(rd)!.source" @click="emit('solve', measured(rd)!)">Solve against this</button>
       </li>
     </ul>
   </div>
@@ -53,9 +54,10 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { LEAKS } from "../../guided/data";
-import { poolHabits, poolReadings, type Verdict } from "../../guided/pool";
+import { habitFromReading, poolHabits, poolReadings, type MeasuredHabit, type PoolReading, type Verdict } from "../../guided/pool";
 
 const props = defineProps<{ text: string }>();
+const emit = defineEmits<{ (e: "solve", habit: MeasuredHabit): void }>();
 const who = ref("others");
 const pool = computed(() => poolHabits(props.text, who.value));
 const reads = computed(() => poolReadings(pool.value));
@@ -64,5 +66,8 @@ const named = computed(() => pool.value.players.filter((p) => p.decisions > 0).s
 const pc = (x: number) => Math.round(x * 100) + "%";
 const share = (made: number, n: number) => (n ? `${pc(made / n)} ${made}/${n}` : "–");
 const habitLabel = (id: string) => LEAKS.find((l) => l.id === id)?.label ?? id;
+/** whose play the count is of, in words */
+const whose = computed(() => (who.value === "others" ? (pool.value.hero ? "Your opponents" : "The other players") : who.value === "all" ? "All players" : who.value));
+const measured = (rd: PoolReading) => habitFromReading(rd, whose.value);
 const clear = (v: Verdict) => v === "folds_more" || v === "folds_less";
 </script>
