@@ -155,7 +155,7 @@ function check() {
 }
 const shownLevel = (i: number) => Math.max(0, painted.value[i] ?? 0);
 /** with the answer asked for: each square filled by how much of the hand the solve has left */
-function truthStyle(i: number) { const c = q.value?.cells[i]; if (!c?.asked || !score.value || !truth.value) return {}; return { background: `rgb(var(--felt) / ${(0.06 + 0.94 * c.now).toFixed(3)})`, color: c.now >= 0.5 ? "rgb(var(--on-felt))" : "rgb(var(--ink))" }; }
+function truthStyle(i: number) { const c = q.value?.cells[i]; if (!c?.asked || !score.value || !truth.value) return {}; return { "--h": `${Math.round(c.now * 100)}%` }; }
 function tip(i: number) { const c = q.value?.cells[i]; if (!c) return ""; if (!c.asked) return `${name(i)}: ${c.combos > 0 ? "not in the range the spot began with" : "ruled out by the board"}`; return score.value ? `${name(i)}: ${Math.round(c.now * 100)}% of it is left (${Math.round(c.start * 100)}% at the start)` : name(i); }
 
 function onKey(ev: KeyboardEvent) {
@@ -172,7 +172,8 @@ watch(() => [props.hero, props.which], () => { asked.value = 0; sumPct.value = 0
 </script>
 
 <style scoped>
-.rg-wrap { @apply w-full max-w-[52rem] mx-auto; }
+.rg-wrap { @apply w-full max-w-[52rem] mx-auto; --sq-base: 232 229 220; --sq-fill: 154 149 138; }
+[data-rangeguess] { --sq-base: 232 229 220; --sq-fill: 154 149 138; }
 .rg-btn { @apply px-3 py-1.5 border border-rule bg-surface text-sm font-bold hover:border-felt disabled:opacity-50; }
 .rg-go { @apply bg-felt text-onfelt border-felt; }
 .key { @apply inline-block mr-1.5 px-1 border border-rule text-[10px] font-normal text-muted align-middle; }
@@ -180,14 +181,16 @@ watch(() => [props.hero, props.which], () => { asked.value = 0; sumPct.value = 0
 .brush { @apply inline-flex items-center px-2.5 py-1 border-2 border-rule bg-surface text-sm font-bold disabled:opacity-60; }
 .brush-on { @apply border-ink; }
 .brush i { @apply inline-block w-4 h-4 mr-1.5 border border-rule; }
-.brush.lv-2 i { background: rgb(var(--felt)); } .brush.lv-1 i { background: rgb(var(--felt) / 0.38); } .brush.lv-0 i { background: transparent; }
+.brush i { background: linear-gradient(to top, rgb(var(--sq-fill)) var(--h), rgb(var(--sq-base)) var(--h)); }
+.brush.lv-2 i { --h: 100%; } .brush.lv-1 i { --h: 50%; } .brush.lv-0 i { --h: 0%; }
 .rg-grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; max-width: 38rem; user-select: none; touch-action: none; }
 .sq { @apply aspect-[4/3] border border-rule text-[11px] font-bold leading-none flex items-center justify-center; }
 .sq:not(:disabled):hover { @apply border-ink; }
-.sq.lv-2 { background: rgb(var(--felt)); color: rgb(var(--on-felt)); }
-.sq.lv-1 { background: rgb(var(--felt) / 0.38); color: rgb(var(--ink)); }
-.sq.lv-0 { background: rgb(var(--paper)); color: rgb(var(--muted)); }
-.sq-out { @apply opacity-25 bg-transparent font-normal; }
+/* every square that is asked reads the same: dark letters on a pale square, and how much of the hand is held is the
+   height of the fill, as on the result page's charts */
+.sq.lv-2, .sq.lv-1, .sq.lv-0 { color: rgb(var(--g-ink)); background: linear-gradient(to top, rgb(var(--sq-fill)) var(--h), rgb(var(--sq-base)) var(--h)); }
+.sq.lv-2 { --h: 100%; } .sq.lv-1 { --h: 50%; } .sq.lv-0 { --h: 0%; }
+.sq-out { @apply bg-transparent font-normal text-muted opacity-40; }
 .rg-done .sq { cursor: default; }
 .sq-right { box-shadow: inset 0 0 0 2px rgb(var(--g-best)); }
 .sq-near { box-shadow: inset 0 0 0 2px rgb(var(--g-slip)); }

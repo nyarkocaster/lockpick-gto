@@ -114,10 +114,10 @@ function squareStyle(i: number) {
   if (score.value && showChart.value) {
     let at = 0; const stops: string[] = [];
     c.freqs.forEach((f, k) => { if (f > 0.001) { stops.push(`${colors.value[k]} ${at * 100}% ${(at + f) * 100}%`); at += f; } });
-    return { background: `linear-gradient(to right, ${stops.join(", ")})`, color: "#111" };
+    return { background: `linear-gradient(to right, ${stops.join(", ")})` };
   }
   const p = painted.value[i];
-  return p >= 0 ? { background: colors.value[p], color: "#111" } : {};
+  return p >= 0 ? { background: colors.value[p] } : {};
 }
 function squareTitle(i: number) {
   const c = cells.value[i]; if (!c) return "";
@@ -162,9 +162,10 @@ const stop = () => { down.value = false; };
 .brush { @apply px-2.5 py-1 rounded-md border-2 border-rule bg-surface text-sm font-bold disabled:opacity-60; border-left: 0.6rem solid var(--act, theme("colors.rule")); }
 .brush-on { @apply border-ink; border-left-color: var(--act, theme("colors.ink")); }
 .paint-grid { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 2px; max-width: 46rem; user-select: none; touch-action: none; }
-.sq { @apply aspect-[5/4] rounded-sm border border-rule bg-paper text-[11px] font-bold leading-none flex items-center justify-center; }
+/* every square to paint reads the same: dark letters, on a pale square until a play is painted over it */
+.sq { @apply aspect-[5/4] rounded-sm border border-rule text-[11px] font-bold leading-none flex items-center justify-center; background: rgb(232 229 220); color: rgb(var(--g-ink)); }
 .sq:not(:disabled):hover { @apply border-ink; }
-.sq-out { @apply opacity-30 bg-transparent font-normal; }
+.sq-out { @apply opacity-40 font-normal text-muted; background: transparent; }
 .paint-done .sq { cursor: default; }
 .sq-right { box-shadow: inset 0 0 0 2px rgb(var(--g-best)); }
 .sq-wrong { box-shadow: inset 0 0 0 3px rgb(var(--g-mistake)); }
