@@ -152,8 +152,8 @@ const notes = computed(() => {
 .bar { @apply block w-full h-[4px] rounded-sm bg-paper overflow-hidden; }
 .bar > span { @apply block h-full bg-felt; }
 .hint { @apply text-xs text-muted; }
-.v-up { color: #1f9d57; font-weight: 700; }
-.v-down { color: #d9463f; font-weight: 700; }
+.v-up { color: rgb(var(--up)); font-weight: 700; }
+.v-down { color: rgb(var(--down)); font-weight: 700; }
 .btn-quiet { @apply px-3 py-1.5 rounded-lg border border-rule bg-surface text-sm font-bold hover:border-felt; }
 .seg { @apply inline-flex rounded-lg border border-rule overflow-hidden text-xs font-bold; }
 .seg button { @apply px-2.5 py-1 bg-surface; }

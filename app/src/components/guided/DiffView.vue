@@ -212,7 +212,7 @@
                 <b class="w-9 text-left">{{ m.name }}</b>
                 <span class="flex-1 flex flex-col gap-[3px]">
                   <span class="d-track"><span :style="{ width: `${m.a * 100}%`, background: 'rgb(var(--muted))' }"></span></span>
-                  <span class="d-track"><span :style="{ width: `${m.b * 100}%`, background: m.b >= m.a ? '#2e9e6a' : '#d0523f' }"></span></span>
+                  <span class="d-track"><span :style="{ width: `${m.b * 100}%`, background: m.b >= m.a ? 'rgb(var(--g-best))' : 'rgb(var(--g-mistake))' }"></span></span>
                 </span>
                 <span class="w-[5.5rem] text-right tabular-nums text-xs">{{ pc(m.a) }} → {{ pc(m.b) }}</span>
                 <span class="w-[5.75rem] text-right tabular-nums whitespace-nowrap" :class="tone(m.b - m.a)">{{ signed(m.b - m.a) }}</span>
@@ -624,19 +624,15 @@ onMounted(() => { pick.value = choices.value[0]?.key ?? ""; });
 .d-cell-on { outline: 3px solid rgb(var(--mine)); outline-offset: -3px; }
 .d-swatch { @apply inline-block w-3 h-3 rounded-sm; }
 .d-seg { @apply h-full flex items-center justify-center overflow-hidden whitespace-nowrap text-xs font-bold; color: #111; }
-.d-up { color: #5d7748; font-weight: 700; }
-.d-down { color: #a8432c; font-weight: 700; }
-:global(.dark) .d-up { color: #a9bd92; }
-:global(.dark) .d-down { color: #e09272; }
-.d-sw-more { background: rgb(147 166 127); }
-.d-sw-less { background: rgb(176 74 50); }
+.d-up { color: rgb(var(--up)); font-weight: 700; }
+.d-down { color: rgb(var(--down)); font-weight: 700; }
+.d-sw-more { background: rgb(var(--g-best)); }
+.d-sw-less { background: rgb(var(--g-mistake)); }
 .d-num { @apply inline-flex items-center justify-center shrink-0 w-5 h-5 rounded-full bg-felt text-onfelt text-xs font-bold; }
 .d-step { @apply flex gap-2; }
 .d-fit { @apply block mt-0.5 text-xs font-bold; }
-.d-fit-yes { color: #5d7748; }
-.d-fit-no { color: #a8432c; }
-:global(.dark) .d-fit-yes { color: #a9bd92; }
-:global(.dark) .d-fit-no { color: #e09272; }
+.d-fit-yes { color: rgb(var(--up)); }
+.d-fit-no { color: rgb(var(--down)); }
 .d-way { @apply flex gap-2.5 rounded-lg border border-rule p-3 text-sm; }
 .d-way p { @apply mt-1 text-muted; }
 .d-mover { @apply w-full flex items-center gap-2 rounded-md px-1.5 py-1 text-sm hover:bg-paper; }

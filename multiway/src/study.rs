@@ -166,7 +166,10 @@ pub struct IcmSummary3 {
 
 #[derive(Serialize, Default, Clone)]
 pub struct Cell3 { /// combos of this class the board leaves possible
-    pub full: f64, pub weight: f64, pub freqs: Vec<f64>, pub equity: f64, pub ev: f64 }
+    pub full: f64, pub weight: f64, pub freqs: Vec<f64>, pub equity: f64, pub ev: f64,
+    /// combos of this class still in the player's range here (each hand's own reach, before the other players' cards are taken into account)
+    #[serde(default)]
+    pub reach: f64 }
 #[derive(Serialize, Default, Clone)]
 pub struct Bucket3 { pub name: String, pub share: f64, pub freqs: Vec<f64> }
 #[derive(Serialize, Default, Clone)]
@@ -1341,7 +1344,7 @@ pub fn node_view_tracked(game: &Game, history: &[usize], with_ev: bool, track: O
         let fr: Vec<f64> = (0..na).map(|a| s[a * nh + k] as f64).collect();
         let b = if eq[k] >= 0.65 { 0 } else if eq[k] >= 0.35 { 1 } else { 2 };
         let c = &mut grid[gi];
-        c.weight += wt; c.equity += eq[k] as f64 * wt; c.ev += evh[k] as f64 * wt;
+        c.weight += wt; c.reach += r[player][game.hands[player][k] as usize] as f64; c.equity += eq[k] as f64 * wt; c.ev += evh[k] as f64 * wt;
         buckets[b].share += wt;
         for a in 0..na { c.freqs[a] += fr[a] * wt; buckets[b].freqs[a] += fr[a] * wt; v.action_freqs[a] += fr[a] * wt; }
         if wt > 0.0005 { v.combos.push(Combo3 { hand: hand_name(cards), cell: gi, weight: wt, freqs: fr, equity: eq[k] as f64, ev: evh[k] as f64 }); }
@@ -1357,7 +1360,7 @@ pub fn node_view_tracked(game: &Game, history: &[usize], with_ev: bool, track: O
         for (k, &h) in game.hands[p].iter().enumerate() {
             let wt = w[k]; if wt <= 1e-9 { continue; }
             let c = &mut g[grid_index(game.deck.cards[h as usize])];
-            c.weight += wt; c.equity += eq[k] as f64 * wt; c.ev += evh[k] as f64 * wt;
+            c.weight += wt; c.reach += r[p][h as usize] as f64; c.equity += eq[k] as f64 * wt; c.ev += evh[k] as f64 * wt;
         }
         for c in g.iter_mut() { if c.weight > 0.0 { c.equity /= c.weight; c.ev /= c.weight; } }
         v.other_grids.push(OtherGrid3 { player: p, grid: g });

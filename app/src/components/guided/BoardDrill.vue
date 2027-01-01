@@ -164,8 +164,8 @@ watch(() => props.active, (on) => { if (on) void load(); });
 .bd-bar { background: rgb(128 124 114); }
 .bd-me { background: rgb(var(--gold)); box-shadow: 0 0 0 2px rgb(var(--gold)); animation: bd-pop 0.3s ease-out both; }
 .bd-opt { @apply flex items-center gap-2 border-2 border-rule bg-surface px-4 py-2 text-base hover:border-accent disabled:cursor-default; }
-.bd-right { border-color: rgb(147 166 127); background: rgb(147 166 127 / 0.18); }
-.bd-wrong { border-color: rgb(176 74 50); background: rgb(176 74 50 / 0.16); }
+.bd-right { border-color: rgb(var(--g-best)); background: rgb(var(--g-best) / 0.18); }
+.bd-wrong { border-color: rgb(var(--g-mistake)); background: rgb(var(--g-mistake) / 0.16); }
 .key { @apply inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 border border-rule text-[11px] font-bold text-muted; }
 .p-go { @apply inline-flex items-center gap-2 px-4 py-1.5 bg-felt text-onfelt text-sm font-bold; }
 .badge { @apply inline-block px-2 py-0.5 text-sm font-bold; }
@@ -177,8 +177,8 @@ watch(() => props.active, (on) => { if (on) void load(); });
 .bd-tile-hot { border-color: rgb(var(--gold)); }
 .bd-tile-hot b { color: rgb(var(--gold)); }
 .bd-dot { @apply inline-block w-3 h-3 border border-rule; }
-.bd-dot-right { background: rgb(147 166 127); border-color: rgb(147 166 127); }
-.bd-dot-wrong { background: rgb(176 74 50); border-color: rgb(176 74 50); }
+.bd-dot-right { background: rgb(var(--g-best)); border-color: rgb(var(--g-best)); }
+.bd-dot-wrong { background: rgb(var(--g-mistake)); border-color: rgb(var(--g-mistake)); }
 @keyframes bd-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes bd-deal { from { opacity: 0; transform: translateY(-14px) rotate(-4deg); } to { opacity: 1; transform: none; } }
 @keyframes bd-stamp { 0% { transform: scale(1); } 40% { transform: scale(1.06); } 100% { transform: scale(1); } }

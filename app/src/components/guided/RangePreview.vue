@@ -9,7 +9,7 @@
         v-for="(w, i) in weights"
         :key="i"
         class="aspect-square"
-        :style="{ background: w > 0 ? `rgba(14,107,92,${0.25 + 0.75 * w})` : '#fff' }"
+        :style="{ background: w > 0 ? `rgb(var(--felt) / ${0.25 + 0.75 * w})` : 'rgb(var(--paper))' }"
         :title="label(i) + (w > 0 ? ` — played ${Math.round(w * 100)}% of the time` : ' — not played')"
       ></div>
     </div>

@@ -3,11 +3,12 @@
   <div class="practice flex-1 min-h-0 flex flex-col gap-2" data-practice>
     <div class="shrink-0 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-rule bg-surface px-3 py-1.5 text-sm" @change="letGo">
       <b>Practice</b>
-      <span class="seg" role="group" aria-label="Which drill" title="Hands: play hands through the solve, each decision priced. Kinds of hand: what a whole kind of hand does at a decision. Bluffs: which weak hands the solve bets. Prices: what a call has to win, and how much of a range has to continue, at bets this solve makes.">
+      <span class="seg" role="group" aria-label="Which drill" title="Hands: play hands through the solve, each decision priced. Kinds of hand: what a whole kind of hand does at a decision. Bluffs: which weak hands the solve bets. Their range: after the plays of a hand, paint what the other player still holds. Prices: what a call has to win, and how much of a range has to continue, at bets this solve makes.">
         <button :class="drill === 'hands' ? 'seg-on' : ''" data-drill="hands" @click="drill = 'hands'">Hands</button>
         <button :class="drill === 'kind' ? 'seg-on' : ''" data-drill="kind" @click="drill = 'kind'">Kinds of hand</button>
         <button :class="drill === 'bluff' ? 'seg-on' : ''" data-drill="bluff" @click="drill = 'bluff'">Pick the bluffs</button>
         <button :class="drill === 'price' ? 'seg-on' : ''" data-drill="price" @click="drill = 'price'">Prices</button>
+        <button :class="drill === 'range' ? 'seg-on' : ''" data-drill="range" @click="drill = 'range'">Their range</button>
       </span>
       <label class="flex items-center gap-1">Play as
         <select v-model.number="hero" class="p-input" aria-label="Which player to play" :disabled="midHand && drill === 'hands'">
@@ -81,7 +82,8 @@
     </div>
 
     <p v-if="basis" class="shrink-0 text-xs text-muted px-1" data-basis>{{ basis }}</p>
-    <RangeDrill v-if="drill !== 'hands'" :mode="drill" :engine="engine" :which="foe" :hero="hero" :names="nm" :fmt="fmt" :narrow="narrow" :can-show="canShow && !beside" :active="active" @show="(h) => $emit('show', h)" />
+    <RangeGuess v-if="drill === 'range'" :engine="engine" :which="foe" :hero="hero" :names="nm" :fmt="fmt" :narrow="narrow" :can-show="canShow && !beside" :active="active" @show="(h) => $emit('show', h)" />
+    <RangeDrill v-else-if="drill !== 'hands'" :mode="drill" :engine="engine" :which="foe" :hero="hero" :names="nm" :fmt="fmt" :narrow="narrow" :can-show="canShow && !beside" :active="active" @show="(h) => $emit('show', h)" />
     <div v-else class="flex-1 min-h-0 grid gap-2" :class="narrow ? 'grid-cols-1 grid-rows-[minmax(0,1fr)_auto]' : 'grid-cols-[minmax(0,1fr)_21rem]'">
       <!-- the table, with the decision docked under it so nothing has to be scrolled to -->
       <section class="min-h-0 min-w-0 rounded-xl border border-rule bg-surface flex flex-col overflow-hidden">
@@ -273,6 +275,7 @@ import type { PEngine, PStep } from "../../guided/practice";
 import { actionColors } from "../../guided/coach";
 import { didOf, focusName, logDecision } from "../../guided/progress";
 import RangeDrill from "./RangeDrill.vue";
+import RangeGuess from "./RangeGuess.vue";
 import { facingBet, facingWords, addTo, grade, newTally, GRADES, GRADE_WORD, MIXED, type Graded } from "../../guided/practice";
 
 const props = defineProps<{
@@ -329,7 +332,7 @@ watch(() => props.againstBusy, (b, was) => { if (was && !b) againstPick.value = 
 const store = useStore();
 const hero = ref(props.heroDefault);
 /** hands played through the solve, or one of the two drills on the whole range */
-const drill = ref<"hands" | "kind" | "bluff" | "price">("hands");
+const drill = ref<"hands" | "kind" | "bluff" | "price" | "range">("hands");
 /** which solve the other player plays from, and the grades are made against */
 const foe = ref<"base" | "locked">(props.lockedName ? props.which : "base");
 const adjust = ref({ spots: 0, found: 0 });

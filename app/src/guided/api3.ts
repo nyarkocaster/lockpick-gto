@@ -49,7 +49,7 @@ export interface Summary3 {
   /** share of the prize pool (percent) per player, when solved for prize money */
   icm?: { base_share: number[]; locked_share: number[]; split: number[]; pct_per_chip?: number } | null;
 }
-export interface Cell3 { full: number; weight: number; freqs: number[]; equity: number; ev: number }
+export interface Cell3 { full: number; weight: number; freqs: number[]; equity: number; ev: number; /** combinations of this kind of hand still in the range here */ reach?: number }
 export interface Bucket3 { name: string; share: number; freqs: number[] }
 export interface Combo3 { hand: string; cell: number; weight: number; freqs: number[]; equity: number; ev: number }
 /** One exact hand followed through the result (see Tracked3 in multiway/src/study.rs). */

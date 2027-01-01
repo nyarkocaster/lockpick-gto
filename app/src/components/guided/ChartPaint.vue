@@ -56,7 +56,7 @@
           <span>Left blank</span><span class="text-right font-bold">{{ score.squares - score.painted }}</span>
           <span title="What the wrong squares give up against the chart's best play, for every hundred hands that reach this decision">Given up per 100 hands</span><span class="text-right font-bold" data-paint-cost>{{ score.per100 < 9.95 ? score.per100.toFixed(1) : Math.round(score.per100) }} bb</span>
         </div>
-        <p class="mt-2 text-xs text-muted">On the chart: a green edge is right, a red edge is wrong, a dashed edge was left blank. Hover a square for what the chart does with it.</p>
+        <p class="mt-2 text-xs text-muted">On the chart: a moss edge is right, a rust edge is wrong, a dashed edge was left blank. Hover a square for what the chart does with it.</p>
         <template v-if="score.misses.length">
           <h3 class="mt-3 font-bold">The squares that cost most</h3>
           <ul class="mt-1 space-y-1" data-paint-misses>
@@ -166,7 +166,7 @@ const stop = () => { down.value = false; };
 .sq:not(:disabled):hover { @apply border-ink; }
 .sq-out { @apply opacity-30 bg-transparent font-normal; }
 .paint-done .sq { cursor: default; }
-.sq-right { box-shadow: inset 0 0 0 2px #2f9e5b; }
-.sq-wrong { box-shadow: inset 0 0 0 3px #d64545; }
+.sq-right { box-shadow: inset 0 0 0 2px rgb(var(--g-best)); }
+.sq-wrong { box-shadow: inset 0 0 0 3px rgb(var(--g-mistake)); }
 .sq-blank { @apply border-dashed border-ink; }
 </style>

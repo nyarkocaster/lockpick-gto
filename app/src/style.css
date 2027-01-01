@@ -91,6 +91,8 @@ input.input-error {
   --felt: 38 37 34; --felt-dark: 22 21 19; --felt-hi: 70 68 62; --felt-light: 207 204 195; --on-felt: 240 238 230;
   --gold: 166 124 31; --gold-hi: 201 161 61; --gold-lo: 124 90 16; --accent: 116 84 12; --on-gold: 30 29 27;
   --mine: 201 161 61; --mine-light: 233 221 186;
+  /* a figure that went up or down, and a right or wrong mark: the moss and rust of the grades, dark enough to read as text */
+  --up: 93 119 72; --down: 168 67 44;
   --danger: 164 40 28; --suit-h: 184 28 50; --suit-d: 31 95 191; --suit-c: 30 122 60;
   --table: 58 56 52; --table-edge: 36 35 32; --table-rail: 24 23 21;
 }
@@ -99,6 +101,7 @@ input.input-error {
   --felt: 226 222 211; --felt-dark: 200 196 185; --felt-hi: 240 238 230; --felt-light: 56 54 49; --on-felt: 30 29 27;
   --gold: 214 174 72; --gold-hi: 232 198 110; --gold-lo: 166 124 31; --accent: 222 184 88; --on-gold: 30 29 27;
   --mine: 214 174 72; --mine-light: 58 48 20;
+  --up: 169 189 146; --down: 224 146 114;
   --danger: 255 138 128; --suit-h: 255 107 122; --suit-d: 110 168 255; --suit-c: 95 201 128;
   --table: 52 50 46; --table-edge: 33 32 29; --table-rail: 14 13 12;
   color-scheme: dark;

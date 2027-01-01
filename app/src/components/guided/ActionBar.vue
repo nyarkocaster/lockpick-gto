@@ -38,7 +38,7 @@
           <template v-for="{ step: s, i } in g.steps" :key="i">
             <span class="shrink-0 self-center text-muted" aria-hidden="true">›</span>
             <button class="tile" :title="`Back to ${s.who}'s decision here (${s.text.toLowerCase()} was chosen)`" @click="$emit('goto', i)">
-              <span class="tile-top"><span class="dot" :style="{ background: s.color || '#98A2B3' }"></span>{{ s.who }}</span>
+              <span class="tile-top"><span class="dot" :style="{ background: s.color || 'rgb(var(--muted))' }"></span>{{ s.who }}</span>
               <span class="tile-main">{{ s.text }}</span>
             </button>
           </template>

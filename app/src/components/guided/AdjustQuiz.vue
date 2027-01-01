@@ -119,7 +119,7 @@
             <ul class="mt-1.5 space-y-1">
               <li v-for="m in movers" :key="m.name" class="flex items-center gap-2">
                 <b class="w-9">{{ m.name }}</b>
-                <span class="flex-1 flex flex-col gap-[3px]"><span class="q-track"><span :style="{ width: `${m.a * 100}%`, background: 'rgb(var(--muted))' }"></span></span><span class="q-track"><span :style="{ width: `${m.b * 100}%`, background: m.b >= m.a ? '#2e9e6a' : '#d0523f' }"></span></span></span>
+                <span class="flex-1 flex flex-col gap-[3px]"><span class="q-track"><span :style="{ width: `${m.a * 100}%`, background: 'rgb(var(--muted))' }"></span></span><span class="q-track"><span :style="{ width: `${m.b * 100}%`, background: m.b >= m.a ? 'rgb(var(--g-best))' : 'rgb(var(--g-mistake))' }"></span></span></span>
                 <span class="w-[5.5rem] text-right tabular-nums text-xs">{{ pc(m.a) }} → {{ pc(m.b) }}</span>
               </li>
               <li v-if="!movers.length" class="text-muted">No single hand moves by more than 5 points.</li>
@@ -471,8 +471,8 @@ watch(() => [props.lockedName, src.value, (props.others ?? []).map((o) => o.id).
 .q-seg { @apply h-full flex items-center justify-center overflow-hidden whitespace-nowrap text-xs font-bold; color: #111; }
 .q-track { @apply block h-1.5 rounded bg-rule overflow-hidden; }
 .q-track > span { @apply block h-full; }
-.q-up { color: #2e9e6a; font-weight: 700; }
-.q-down { color: #d0523f; font-weight: 700; }
+.q-up { color: rgb(var(--up)); font-weight: 700; }
+.q-down { color: rgb(var(--down)); font-weight: 700; }
 .q-num { @apply inline-flex items-center justify-center shrink-0 w-5 h-5 rounded-full bg-felt text-onfelt text-xs font-bold; }
 .q-way { @apply flex gap-2.5 rounded-lg border border-rule p-3 text-sm; }
 .q-way p { @apply mt-1 text-muted; }
