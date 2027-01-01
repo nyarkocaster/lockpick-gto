@@ -6,7 +6,7 @@ cd /d "%~dp0"
 set NF=33
 set DIMS=256,128,512,256
 set HH=256
-set TRAIN=../manyway_self/self_w[0-5].bin
-set TEST=self:../manyway_self/self_w6.bin,old:test33/old.bin
+set TRAIN=../manyway_self/self_w*[0-5].bin
+set TEST=self:../manyway_self/self_w16.bin,old:test33/old.bin
 set LR=5e-4
 venv312\Scripts\python.exe train.py self33 40000 netWide33.bin netSelf33.bin > train_self33_screen.txt 2>&1
