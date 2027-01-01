@@ -1,0 +1,203 @@
+{
+ "v": 1,
+ "id": "flop-facing-bet-oop",
+ "revision": 1,
+ "title": "Out of position on the flop facing a bet: fold about four in ten to the small bet, and raise a fifth",
+ "aliases": [
+  "defending against a continuation bet",
+  "big blind versus cbet",
+  "check raise frequency on the flop"
+ ],
+ "family": "Flop defence out of position",
+ "where": {
+  "players": [
+   "players:2"
+  ],
+  "depth": [
+   "depth:mid"
+  ],
+  "pot": [
+   "pot:raised"
+  ],
+  "seat": [
+   "seat:oop"
+  ],
+  "role": [
+   "role:caller"
+  ],
+  "street": [
+   "street:flop"
+  ],
+  "facing": [
+   "facing:cbet"
+  ]
+ },
+ "about": [
+  "play:fold",
+  "play:call",
+  "play:checkraise",
+  "idea:price"
+ ],
+ "chain": [
+  {
+   "id": "balanced",
+   "kind": "balanced",
+   "from": [],
+   "title": "Against the small bet, continue with six hands in ten and raise one in five",
+   "says": "After checking and facing a bet of a third of the pot, the big blind folds about four hands in ten, calls four and raises two. Against the larger bet it folds about half and hardly raises.",
+   "figures": [
+    {
+     "label": "Folds to the small bet",
+     "value": 40.0,
+     "unit": "pct",
+     "low": 33.1,
+     "high": 50.1
+    },
+    {
+     "label": "Calls the small bet",
+     "value": 38.4,
+     "unit": "pct",
+     "low": 19.2,
+     "high": 50.7
+    },
+    {
+     "label": "Raises the small bet",
+     "value": 21.6,
+     "unit": "pct",
+     "low": 12.8,
+     "high": 35.0
+    },
+    {
+     "label": "Folds to the big bet",
+     "value": 51.8,
+     "unit": "pct",
+     "low": 48.2,
+     "high": 58.4
+    },
+    {
+     "label": "Raises the big bet",
+     "value": 6.6,
+     "unit": "pct",
+     "low": 3.0,
+     "high": 11.3
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "8c5d4d.plib",
+     "board": "4d5d8c",
+     "path": "flop/BB_check/SB_bet0.33",
+     "look": "By type of hand: which hands fold, call and raise."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "8c5d4h.plib",
+     "board": "4h5d8c",
+     "path": "flop/BB_check/SB_bet0.33",
+     "look": "By type of hand: which hands fold, call and raise."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "9c4d2d.plib",
+     "board": "2d4d9c",
+     "path": "flop/BB_check/SB_bet0.33",
+     "look": "By type of hand: which hands fold, call and raise."
+    }
+   ]
+  },
+  {
+   "id": "price",
+   "kind": "reason",
+   "from": [
+    "balanced"
+   ],
+   "title": "It folds more than the price alone would ask",
+   "says": "The small bet needs a fold one time in four, and the big bet three times in seven. The big blind folds more than that to both, because the raiser's range is the stronger one on most flops.",
+   "figures": [
+    {
+     "label": "What the small bet needs",
+     "value": 24.8,
+     "unit": "pct"
+    },
+    {
+     "label": "Folds to the small bet",
+     "value": 40.0,
+     "unit": "pct",
+     "low": 33.1,
+     "high": 50.1
+    },
+    {
+     "label": "What the big bet needs",
+     "value": 42.9,
+     "unit": "pct"
+    },
+    {
+     "label": "Folds to the big bet",
+     "value": 51.8,
+     "unit": "pct",
+     "low": 48.2,
+     "high": 58.4
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "9c6d4h.plib",
+     "board": "4h6d9c",
+     "path": "flop/BB_check/SB_bet0.33",
+     "look": "Fold, call and raise against each size."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "9c7d4d.plib",
+     "board": "4d7d9c",
+     "path": "flop/BB_check/SB_bet0.33",
+     "look": "Fold, call and raise against each size."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "Ac3h3d.plib",
+     "board": "3d3hAc",
+     "path": "flop/BB_check/SB_bet0.33",
+     "look": "Fold, call and raise against each size."
+    }
+   ]
+  }
+ ],
+ "links": [],
+ "sample": {
+  "spot": "20 bb heads-up with an ante: the small blind raises, the big blind calls; the big blind checks the flop",
+  "flops": 50,
+  "decisions": 50,
+  "accuracy": 0.3,
+  "limits": [
+   "Read from the library pack as it stands; nothing was solved for this rule.",
+   "One decision on each flop.",
+   "One menu of bet sizes: a third of the pot and three quarters.",
+   "Hands are grouped by their chance to win on the flop: weak (under a third), middling (a third to half), good (half to two thirds), strong (over two thirds).",
+   "The larger bet is used on 32 of the flops."
+  ],
+  "made": "2027-01-01",
+  "engine": "Lockpick GTO 0.16.0"
+ },
+ "grade": "fair",
+ "at": {
+  "street": "flop",
+  "before": [],
+  "decision": "oop_facing_bet"
+ },
+ "open": [
+  {
+   "ask": "How does stack depth change it?",
+   "note": "Every flop in this pack is at 20 bb.",
+   "state": "not_solved"
+  }
+ ]
+}

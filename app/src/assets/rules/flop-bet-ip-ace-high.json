@@ -1,0 +1,128 @@
+{
+ "v": 1,
+ "id": "flop-bet-ip-ace-high",
+ "revision": 1,
+ "title": "On ace-high flops, bet nearly everything",
+ "aliases": [
+  "range bet on ace high boards"
+ ],
+ "family": "Flop betting in position",
+ "where": {
+  "players": [
+   "players:2"
+  ],
+  "depth": [
+   "depth:mid"
+  ],
+  "pot": [
+   "pot:raised"
+  ],
+  "seat": [
+   "seat:ip"
+  ],
+  "role": [
+   "role:raiser"
+  ],
+  "street": [
+   "street:flop"
+  ],
+  "facing": [
+   "facing:check"
+  ],
+  "flop": [
+   "flop:ace_high"
+  ]
+ },
+ "about": [
+  "play:cbet",
+  "size:small",
+  "idea:range_advantage"
+ ],
+ "chain": [
+  {
+   "id": "balanced",
+   "kind": "balanced",
+   "from": [],
+   "title": "On an ace-high flop, bet nearly every hand",
+   "says": "When the flop's highest card is an ace, almost the whole range bets, still mostly small. On other flops about six hands in ten bet.",
+   "figures": [
+    {
+     "label": "Hands that bet on ace-high flops",
+     "value": 94.5,
+     "unit": "pct",
+     "low": 88.6,
+     "high": 100.0
+    },
+    {
+     "label": "Hands that bet on other flops",
+     "value": 61.5,
+     "unit": "pct",
+     "low": 50.6,
+     "high": 74.3
+    },
+    {
+     "label": "Bets that are the small size on ace-high flops",
+     "value": 82.2,
+     "unit": "pct",
+     "low": 66.1,
+     "high": 98.7
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "Ac3h3d.plib",
+     "board": "3d3hAc",
+     "path": "flop/BB_check",
+     "look": "Nearly every hand bets."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "Ac5c2c.plib",
+     "board": "2c5cAc",
+     "path": "flop/BB_check",
+     "look": "Nearly every hand bets."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "Ac6d4h.plib",
+     "board": "4h6dAc",
+     "path": "flop/BB_check",
+     "look": "Nearly every hand bets."
+    }
+   ],
+   "over": "balanced"
+  }
+ ],
+ "links": [
+  {
+   "to": "flop-bet-ip-checked-to",
+   "kind": "broader"
+  }
+ ],
+ "sample": {
+  "spot": "20 bb heads-up with an ante: the small blind raises, the big blind calls; the big blind checks the flop",
+  "flops": 12,
+  "decisions": 12,
+  "accuracy": 0.3,
+  "limits": [
+   "Read from the library pack as it stands; nothing was solved for this rule.",
+   "One decision on each flop.",
+   "One menu of bet sizes: a third of the pot and three quarters.",
+   "Hands are grouped by their chance to win on the flop: weak (under a third), middling (a third to half), good (half to two thirds), strong (over two thirds)."
+  ],
+  "made": "2027-01-01",
+  "engine": "Lockpick GTO 0.16.0"
+ },
+ "grade": "fair",
+ "parent": "flop-bet-ip-checked-to",
+ "asks": "Which flops change it?",
+ "at": {
+  "street": "flop",
+  "before": [],
+  "decision": "ip_checked_to"
+ }
+}

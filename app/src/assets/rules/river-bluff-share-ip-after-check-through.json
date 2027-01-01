@@ -1,0 +1,160 @@
+{
+ "v": 1,
+ "id": "river-bluff-share-ip-after-check-through",
+ "revision": 1,
+ "title": "How many hands with nothing bluff: it depends on how many you hold, not on the board",
+ "aliases": [
+  "bluff frequency by board",
+  "value to bluff ratio"
+ ],
+ "family": "River betting in position",
+ "where": {
+  "players": [
+   "players:2"
+  ],
+  "depth": [
+   "depth:mid"
+  ],
+  "pot": [
+   "pot:raised"
+  ],
+  "seat": [
+   "seat:ip"
+  ],
+  "role": [
+   "role:raiser"
+  ],
+  "street": [
+   "street:river"
+  ],
+  "facing": [
+   "facing:check"
+  ],
+  "line": [
+   "line:checked_through",
+   "line:flop_bet_called"
+  ]
+ },
+ "about": [
+  "play:bluff",
+  "hand:air",
+  "idea:price",
+  "idea:polar"
+ ],
+ "chain": [
+  {
+   "id": "balanced",
+   "kind": "balanced",
+   "from": [],
+   "title": "Bluffs stay about a quarter of the bets; what changes is how many hands with nothing you hold",
+   "says": "The share of hopeless hands that bet swings widely from board to board. The share of bets that are bluffs hardly moves. With few hopeless hands nearly all of them bet; with many, only a few do.",
+   "figures": [
+    {
+     "label": "Hands with nothing, as a share of all bets",
+     "value": 25.7,
+     "unit": "pct",
+     "low": 17.3,
+     "high": 32.5
+    },
+    {
+     "label": "When under a quarter of the range has nothing: those hands bet",
+     "value": 67.9,
+     "unit": "pct",
+     "low": 35.7,
+     "high": 100.0
+    },
+    {
+     "label": "When a quarter to 40% has nothing: those hands bet",
+     "value": 36.1,
+     "unit": "pct",
+     "low": 26.9,
+     "high": 46.9
+    },
+    {
+     "label": "When over 40% has nothing: those hands bet",
+     "value": 19.8,
+     "unit": "pct",
+     "low": 11.9,
+     "high": 27.0
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "5c4c2c.plib",
+     "board": "2c4c5cKh2s",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=Kh/BB_check/SB_check/river=2s/BB_check",
+     "look": "Few hopeless hands: nearly all of them bet."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "6c5d2h.plib",
+     "board": "2h5d6c3hJh",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=3h/BB_check/SB_check/river=Jh/BB_check",
+     "look": "Few hopeless hands: nearly all of them bet."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "5c4c2c.plib",
+     "board": "2c4c5c5d6s",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=5d/BB_check/SB_check/river=6s/BB_check",
+     "look": "Many hopeless hands: only a few of them bet."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "7c5c2c.plib",
+     "board": "2c5c7c4hJd",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=4h/BB_check/SB_check/river=Jd/BB_check",
+     "look": "Many hopeless hands: only a few of them bet."
+    }
+   ],
+   "over": "balanced"
+  }
+ ],
+ "links": [
+  {
+   "to": "river-bluff-ip-after-check-through",
+   "kind": "broader"
+  }
+ ],
+ "sample": {
+  "spot": "20 bb heads-up with an ante: the small blind raises, the big blind calls; the flop goes check, bet, call; the turn checks through; the big blind checks the river",
+  "flops": 50,
+  "decisions": 1200,
+  "accuracy": 0.15,
+  "limits": [
+   "Balanced play only, solved from the turn with the ranges the stored flop strategy leaves.",
+   "Three turn cards on each flop and eight river cards on each turn, picked at random; every decision counts the same.",
+   "Decisions on the same flop are not independent, so the number of flops is the honest size of the sample.",
+   "One menu of bet sizes: half the pot and the pot.",
+   "Hands are grouped by their chance to win at this decision: nothing (under 10%), weak made hands (10 to 33%), middling (33 to 67%), strong (67 to 90%), best (over 90%).",
+   "Hands are read as the 169 kinds of starting hand, so missed flush draws and exact blocking cards are not told apart."
+  ],
+  "made": "2027-01-01",
+  "engine": "Lockpick GTO 0.16.0"
+ },
+ "grade": "fair",
+ "parent": "river-bluff-ip-after-check-through",
+ "asks": "Which boards change it?",
+ "at": {
+  "street": "river",
+  "before": [
+   "ip_bet_called",
+   "checked_through"
+  ],
+  "decision": "ip_checked_to"
+ },
+ "tried": [
+  "The kind of river card: 43% of hands bet on a card that changes little, 41% when it pairs the board, 41% on a third card of a suit, 46% on a card above the board"
+ ],
+ "open": [
+  {
+   "ask": "Does a fourth card of a suit change it?",
+   "note": "Perhaps. Bluffs fall to 12% of bets, on 45 decisions. Too few to say.",
+   "state": "thin"
+  }
+ ]
+}

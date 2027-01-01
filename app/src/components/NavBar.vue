@@ -67,12 +67,13 @@ import { reportOpen } from "../guided/report";
 const store = useStore();
 
 // ---- the page tabs
-type IconName = "study" | "result" | "library" | "practice" | "tools" | "about";
+type IconName = "study" | "result" | "library" | "practice" | "rules" | "tools" | "about";
 const TABS: { id: string; label: string; icon: IconName; on: () => boolean; go: () => void }[] = [
   { id: "builder", label: "Study a spot", icon: "study", on: () => store.navView === "builder", go: () => (store.navView = "builder") },
   { id: "result", label: "Result", icon: "result", on: () => store.navView === "guided" || store.navView === "threeway", go: () => { if (store.lastResult) store.navView = store.lastResult; } },
   { id: "library", label: "Library", icon: "library", on: () => store.navView === "library", go: () => (store.navView = "library") },
   { id: "practice", label: "Practice", icon: "practice", on: () => store.navView === "practice", go: () => (store.navView = "practice") },
+  { id: "rules", label: "Rules", icon: "rules", on: () => store.navView === "rules", go: () => (store.navView = "rules") },
   { id: "pushfold", label: "Tools", icon: "tools", on: () => store.navView === "pushfold", go: () => (store.navView = "pushfold") },
   { id: "about", label: "About", icon: "about", on: () => store.navView === "about", go: () => (store.navView = "about") },
 ];

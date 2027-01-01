@@ -1,0 +1,279 @@
+{
+ "v": 1,
+ "id": "river-size-ip-after-check-through",
+ "revision": 1,
+ "title": "What size to bet on the river after the turn checks through",
+ "aliases": [
+  "river bet sizing after check check",
+  "half pot or pot on the river"
+ ],
+ "family": "River betting in position",
+ "where": {
+  "players": [
+   "players:2"
+  ],
+  "depth": [
+   "depth:mid"
+  ],
+  "pot": [
+   "pot:raised"
+  ],
+  "seat": [
+   "seat:ip"
+  ],
+  "role": [
+   "role:raiser"
+  ],
+  "street": [
+   "street:river"
+  ],
+  "facing": [
+   "facing:check"
+  ],
+  "line": [
+   "line:checked_through",
+   "line:flop_bet_called"
+  ]
+ },
+ "about": [
+  "play:bet",
+  "play:value",
+  "play:bluff",
+  "size:medium",
+  "size:large",
+  "idea:polar",
+  "idea:price"
+ ],
+ "chain": [
+  {
+   "id": "balanced",
+   "kind": "balanced",
+   "from": [],
+   "title": "Half the pot is the usual size; the pot is for the very best hands and the bluffs that go with them",
+   "says": "Most bets here are half the pot. The hands that bet the pot most are the ones that almost always win, and a matching share of hands with nothing. Hands that are strong but not the best mostly take the smaller size.",
+   "figures": [
+    {
+     "label": "Bets that are half the pot",
+     "value": 62.0,
+     "unit": "pct",
+     "low": 17.6,
+     "high": 91.0
+    },
+    {
+     "label": "Best hands (over 90% to win): share of their bets that are the pot",
+     "value": 60.4,
+     "unit": "pct",
+     "low": 21.3,
+     "high": 99.4
+    },
+    {
+     "label": "Strong hands below that: share of their bets that are the pot",
+     "value": 24.8,
+     "unit": "pct",
+     "low": 4.0,
+     "high": 61.5
+    },
+    {
+     "label": "Hands with nothing: share of their bets that are the pot",
+     "value": 43.0,
+     "unit": "pct",
+     "low": 11.4,
+     "high": 86.7
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "5c4c2c.plib",
+     "board": "2c4c5cKh2s",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=Kh/BB_check/SB_check/river=2s/BB_check",
+     "look": "By type of hand: which hands take the pot and which take half."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "6c5d2h.plib",
+     "board": "2h5d6c3hJh",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=3h/BB_check/SB_check/river=Jh/BB_check",
+     "look": "By type of hand: which hands take the pot and which take half."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "7c4h4d.plib",
+     "board": "4d4h7cKhKd",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=Kh/BB_check/SB_check/river=Kd/BB_check",
+     "look": "By type of hand: which hands take the pot and which take half."
+    }
+   ],
+   "over": "balanced"
+  },
+  {
+   "id": "price",
+   "kind": "reason",
+   "from": [
+    "balanced"
+   ],
+   "title": "Each size carries the share of bluffs its price allows",
+   "says": "A bet of half the pot lays the caller three to one, which supports one weak hand in four bets. A bet of the pot lays two to one, which supports one in three. The solves sit on those numbers on almost every board.",
+   "figures": [
+    {
+     "label": "Hands under a third to win, as a share of half-pot bets",
+     "value": 25.1,
+     "unit": "pct",
+     "low": 23.4,
+     "high": 26.8
+    },
+    {
+     "label": "What the price of half the pot allows",
+     "value": 25.0,
+     "unit": "pct"
+    },
+    {
+     "label": "Hands under a third to win, as a share of pot bets",
+     "value": 33.6,
+     "unit": "pct",
+     "low": 31.4,
+     "high": 38.4
+    },
+    {
+     "label": "What the price of the pot allows",
+     "value": 33.3,
+     "unit": "pct"
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "6c5d2h.plib",
+     "board": "2h5d6c3cAd",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=3c/BB_check/SB_check/river=Ad/BB_check",
+     "look": "The big blind's answer to each size."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "7c4h4d.plib",
+     "board": "4d4h7cKhKd",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=Kh/BB_check/SB_check/river=Kd/BB_check",
+     "look": "The big blind's answer to each size."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "7c5c2c.plib",
+     "board": "2c5c7c7h5h",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=7h/BB_check/SB_check/river=5h/BB_check",
+     "look": "The big blind's answer to each size."
+    }
+   ],
+   "over": "price"
+  },
+  {
+   "id": "folder",
+   "kind": "exploit",
+   "from": [
+    "price"
+   ],
+   "title": "Against the folder, half the pot becomes nearly the only size",
+   "says": "When the big blind folds rivers too often, the cheaper bet already wins the pot often enough, so there is little reason to risk the larger one.",
+   "figures": [
+    {
+     "label": "Bets that are half the pot",
+     "value": 87.0,
+     "unit": "pct",
+     "low": 49.53,
+     "high": 100.0,
+     "balanced": 62.95
+    }
+   ],
+   "source": {
+    "kind": "measured",
+    "note": "From the first pilot: 300 decisions on the same 50 flops."
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "8c3d3c.plib",
+     "board": "3c3d8c2cAd",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=2c/BB_check/SB_check/river=Ad/BB_check",
+     "look": "The same decision against the folder: every kind of hand bets.",
+     "habit": {
+      "id": "folds_too_much",
+      "strength": 0.25,
+      "street": "river"
+     }
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "Kc6d3h.plib",
+     "board": "3h6dKc5h6h",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=5h/BB_check/SB_check/river=6h/BB_check",
+     "look": "The same decision against the folder: every kind of hand bets.",
+     "habit": {
+      "id": "folds_too_much",
+      "strength": 0.25,
+      "street": "river"
+     }
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "Jc6d3c.plib",
+     "board": "3c6dJc2d4c",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=2d/BB_check/SB_check/river=4c/BB_check",
+     "look": "The same decision against the folder: every kind of hand bets.",
+     "habit": {
+      "id": "folds_too_much",
+      "strength": 0.25,
+      "street": "river"
+     }
+    }
+   ],
+   "over": "bluff_all",
+   "opponent": "opponent:pool"
+  }
+ ],
+ "links": [
+  {
+   "to": "river-bluff-ip-after-check-through",
+   "kind": "broader"
+  }
+ ],
+ "sample": {
+  "spot": "20 bb heads-up with an ante: the small blind raises, the big blind calls; the flop goes check, bet, call; the turn checks through; the big blind checks the river",
+  "flops": 50,
+  "decisions": 1200,
+  "accuracy": 0.15,
+  "limits": [
+   "Balanced play only, solved from the turn with the ranges the stored flop strategy leaves.",
+   "Three turn cards on each flop and eight river cards on each turn, picked at random; every decision counts the same.",
+   "Decisions on the same flop are not independent, so the number of flops is the honest size of the sample.",
+   "One menu of bet sizes: half the pot and the pot.",
+   "Hands are grouped by their chance to win at this decision: nothing (under 10%), weak made hands (10 to 33%), middling (33 to 67%), strong (67 to 90%), best (over 90%).",
+   "Hands are read as the 169 kinds of starting hand, so missed flush draws and exact blocking cards are not told apart.",
+   "The figure against the folder is from the first pilot (300 decisions)."
+  ],
+  "made": "2027-01-01",
+  "engine": "Lockpick GTO 0.16.0"
+ },
+ "grade": "fair",
+ "parent": "river-bluff-ip-after-check-through",
+ "asks": "What size?",
+ "at": {
+  "street": "river",
+  "before": [
+   "ip_bet_called",
+   "checked_through"
+  ],
+  "decision": "ip_checked_to"
+ },
+ "open": [
+  {
+   "ask": "Do flops of one suit change the size?",
+   "note": "Perhaps. On the 4 such flops the pot is only a quarter of bets. Too few flops to say.",
+   "state": "thin"
+  }
+ ]
+}

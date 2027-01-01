@@ -510,5 +510,20 @@
   "made": "2026-12-21",
   "engine": "Lockpick GTO 0.16.0"
  },
- "grade": "fair"
+ "grade": "fair",
+ "at": {
+  "street": "river",
+  "before": [
+   "ip_bet_called",
+   "checked_through"
+  ],
+  "decision": "ip_checked_to"
+ },
+ "open": [
+  {
+   "ask": "How does stack depth change it?",
+   "note": "Every solve behind this rule starts at 20 bb. A first answer, from the stack left on the river, is under What size.",
+   "state": "not_solved"
+  }
+ ]
 }

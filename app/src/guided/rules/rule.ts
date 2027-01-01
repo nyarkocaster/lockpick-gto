@@ -49,7 +49,13 @@ export interface Bubble {
   /** for a tendency: which habit (a "tendency:" term) and how strong it was taken to be */ tendency?: { term: string; strength: number; street: string };
   source: Source;
   showings: Showing[];
+  /** in a narrower rule: the bubble of the rule above that this one builds on (its id there). Shown in its place. */ over?: string;
 }
+
+/** Where a rule sits on the spot map (map.ts): the street, how each earlier street ended, and the decision. */
+export interface SpotAt { street: "flop" | "turn" | "river"; before: string[]; decision: string }
+/** A question a rule leaves open that has no narrower rule yet, and why: not solved, or too few flops to say. */
+export interface OpenQuestion { ask: string; note: string; state: "not_solved" | "thin" }
 
 export interface Sample {
   /** what was solved: "20 bb heads-up, small blind raises, big blind calls" */ spot: string;
@@ -70,6 +76,10 @@ export interface Rule {
   links: { to: string; kind: "broader" | "narrower" | "same_spot" | "opposite" | "see_also" }[];
   sample: Sample;
   /** how far to trust it: "firm" (large sample, holds in nine spots of ten), "fair", "thin" */ grade: "firm" | "fair" | "thin";
+  /** its place on the spot map. A narrower rule carries the place of the rule it is built on. */ at?: SpotAt;
+  /** a narrower rule: the rule it is built on, and the question of that rule it answers ("What size?") */ parent?: string; asks?: string;
+  /** questions it leaves open that no narrower rule answers yet */ open?: OpenQuestion[];
+  /** splits of the solves that were tried and changed too little to earn a rule of their own, in words */ tried?: string[];
 }
 
 /** What is wrong with a rule's data, in words; empty when it is sound. Run on every rule before it ships. */

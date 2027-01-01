@@ -1,0 +1,214 @@
+{
+ "v": 1,
+ "id": "river-which-bluffs-ip-after-check-through",
+ "revision": 1,
+ "title": "Which hands with nothing bluff the river after the turn checks through",
+ "aliases": [
+  "which hands to bluff with on the river",
+  "bluff candidates"
+ ],
+ "family": "River betting in position",
+ "where": {
+  "players": [
+   "players:2"
+  ],
+  "depth": [
+   "depth:mid"
+  ],
+  "pot": [
+   "pot:raised"
+  ],
+  "seat": [
+   "seat:ip"
+  ],
+  "role": [
+   "role:raiser"
+  ],
+  "street": [
+   "street:river"
+  ],
+  "facing": [
+   "facing:check"
+  ],
+  "line": [
+   "line:checked_through",
+   "line:flop_bet_called"
+  ]
+ },
+ "about": [
+  "play:bluff",
+  "play:check",
+  "hand:air",
+  "hand:ace_high",
+  "idea:showdown_value"
+ ],
+ "chain": [
+  {
+   "id": "balanced",
+   "kind": "balanced",
+   "from": [],
+   "title": "The lowest hands bluff; hands that sometimes win a showdown mostly check",
+   "says": "Among hands that almost never win, the ones with no high card bet about half the time. Ace high, king or queen high and small pairs bet far less, because they still win now and then by checking.",
+   "figures": [
+    {
+     "label": "Jack high or lower: bets",
+     "value": 51.2,
+     "unit": "pct",
+     "low": 20.6,
+     "high": 96.9
+    },
+    {
+     "label": "Ace high: bets",
+     "value": 26.9,
+     "unit": "pct",
+     "low": 0.0,
+     "high": 72.5
+    },
+    {
+     "label": "King or queen high: bets",
+     "value": 23.8,
+     "unit": "pct",
+     "low": 0.1,
+     "high": 62.5
+    },
+    {
+     "label": "A pair that cannot win: bets",
+     "value": 16.6,
+     "unit": "pct",
+     "low": 0.0,
+     "high": 43.4
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "7c5c2c.plib",
+     "board": "2c5c7c8hTd",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=8h/BB_check/SB_check/river=Td/BB_check",
+     "look": "By type of hand, among the hands with nothing: which bet and which check."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "8c3d3c.plib",
+     "board": "3c3d8cKs8h",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=Ks/BB_check/SB_check/river=8h/BB_check",
+     "look": "By type of hand, among the hands with nothing: which bet and which check."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "8c5d4d.plib",
+     "board": "4d5d8c6dKh",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=6d/BB_check/SB_check/river=Kh/BB_check",
+     "look": "By type of hand, among the hands with nothing: which bet and which check."
+    }
+   ],
+   "over": "balanced"
+  },
+  {
+   "id": "showdown",
+   "kind": "reason",
+   "from": [
+    "balanced"
+   ],
+   "title": "A hand that wins some showdowns gives that up by betting",
+   "says": "Checking is worth nothing to the lowest hands, so betting costs them nothing. The better of the hopeless hands still collect a little by checking.",
+   "figures": [
+    {
+     "label": "What checking is worth to jack high or lower",
+     "value": 0.06,
+     "unit": "bb",
+     "low": 0.0,
+     "high": 0.25
+    },
+    {
+     "label": "What checking is worth to ace high",
+     "value": 0.23,
+     "unit": "bb",
+     "low": 0.0,
+     "high": 0.64
+    },
+    {
+     "label": "What checking is worth to king or queen high",
+     "value": 0.19,
+     "unit": "bb",
+     "low": 0.0,
+     "high": 0.52
+    },
+    {
+     "label": "What checking is worth to a pair that cannot win",
+     "value": 0.32,
+     "unit": "bb",
+     "low": 0.01,
+     "high": 0.65
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "8c5d4d.plib",
+     "board": "4d5d8c6dKh",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=6d/BB_check/SB_check/river=Kh/BB_check",
+     "look": "What each kind of hopeless hand is worth by checking and by betting."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "8c5d4h.plib",
+     "board": "4h5d8c4d2h",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=4d/BB_check/SB_check/river=2h/BB_check",
+     "look": "What each kind of hopeless hand is worth by checking and by betting."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "9c4d2d.plib",
+     "board": "2d4d9c7d5d",
+     "path": "flop/BB_check/SB_bet0.33/BB_call/turn=7d/BB_check/SB_check/river=5d/BB_check",
+     "look": "What each kind of hopeless hand is worth by checking and by betting."
+    }
+   ],
+   "over": "showdown"
+  }
+ ],
+ "links": [
+  {
+   "to": "river-bluff-ip-after-check-through",
+   "kind": "broader"
+  }
+ ],
+ "sample": {
+  "spot": "20 bb heads-up with an ante: the small blind raises, the big blind calls; the flop goes check, bet, call; the turn checks through; the big blind checks the river",
+  "flops": 50,
+  "decisions": 1200,
+  "accuracy": 0.15,
+  "limits": [
+   "Balanced play only, solved from the turn with the ranges the stored flop strategy leaves.",
+   "Three turn cards on each flop and eight river cards on each turn, picked at random; every decision counts the same.",
+   "Decisions on the same flop are not independent, so the number of flops is the honest size of the sample.",
+   "One menu of bet sizes: half the pot and the pot.",
+   "Hands are grouped by their chance to win at this decision: nothing (under 10%), weak made hands (10 to 33%), middling (33 to 67%), strong (67 to 90%), best (over 90%).",
+   "Hands are read as the 169 kinds of starting hand, so missed flush draws and exact blocking cards are not told apart."
+  ],
+  "made": "2027-01-01",
+  "engine": "Lockpick GTO 0.16.0"
+ },
+ "grade": "fair",
+ "parent": "river-bluff-ip-after-check-through",
+ "asks": "Which hands with nothing become the bluffs?",
+ "at": {
+  "street": "river",
+  "before": [
+   "ip_bet_called",
+   "checked_through"
+  ],
+  "decision": "ip_checked_to"
+ },
+ "tried": [
+  "A missed straight draw: bets 48% against 42% without one",
+  "Suited against offsuit: 49% against 42%"
+ ]
+}

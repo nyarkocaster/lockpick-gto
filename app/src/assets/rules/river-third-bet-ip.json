@@ -410,5 +410,13 @@
   "made": "2026-12-21",
   "engine": "Lockpick GTO 0.16.0"
  },
- "grade": "fair"
+ "grade": "fair",
+ "at": {
+  "street": "river",
+  "before": [
+   "ip_bet_called",
+   "ip_bet_called"
+  ],
+  "decision": "ip_checked_to"
+ }
 }

@@ -1,0 +1,134 @@
+{
+ "v": 1,
+ "id": "flop-facing-bet-oop-paired",
+ "revision": 1,
+ "title": "On paired flops, raise the small bet far more",
+ "aliases": [
+  "check raising paired boards"
+ ],
+ "family": "Flop defence out of position",
+ "where": {
+  "players": [
+   "players:2"
+  ],
+  "depth": [
+   "depth:mid"
+  ],
+  "pot": [
+   "pot:raised"
+  ],
+  "seat": [
+   "seat:oop"
+  ],
+  "role": [
+   "role:caller"
+  ],
+  "street": [
+   "street:flop"
+  ],
+  "facing": [
+   "facing:cbet"
+  ],
+  "flop": [
+   "flop:paired"
+  ]
+ },
+ "about": [
+  "play:checkraise",
+  "play:bluffraise"
+ ],
+ "chain": [
+  {
+   "id": "balanced",
+   "kind": "balanced",
+   "from": [],
+   "title": "On a paired flop, raise the small bet about one time in three",
+   "says": "On paired flops the big blind raises the small bet about twice as often as elsewhere, and calls less.",
+   "figures": [
+    {
+     "label": "Raises the small bet on paired flops",
+     "value": 34.7,
+     "unit": "pct",
+     "low": 22.3,
+     "high": 40.5
+    },
+    {
+     "label": "Raises it on flops with no pair",
+     "value": 19.1,
+     "unit": "pct",
+     "low": 12.6,
+     "high": 27.3
+    },
+    {
+     "label": "Calls it on paired flops",
+     "value": 15.2,
+     "unit": "pct",
+     "low": 0.7,
+     "high": 34.1
+    },
+    {
+     "label": "Folds to it on paired flops",
+     "value": 50.0,
+     "unit": "pct",
+     "low": 43.6,
+     "high": 65.2
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "7c4h4d.plib",
+     "board": "4d4h7c",
+     "path": "flop/BB_check/SB_bet0.33",
+     "look": "By type of hand: which hands raise."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "8c3d3c.plib",
+     "board": "3c3d8c",
+     "path": "flop/BB_check/SB_bet0.33",
+     "look": "By type of hand: which hands raise."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "Ac3h3d.plib",
+     "board": "3d3hAc",
+     "path": "flop/BB_check/SB_bet0.33",
+     "look": "By type of hand: which hands raise."
+    }
+   ],
+   "over": "balanced"
+  }
+ ],
+ "links": [
+  {
+   "to": "flop-facing-bet-oop",
+   "kind": "broader"
+  }
+ ],
+ "sample": {
+  "spot": "20 bb heads-up with an ante: the small blind raises, the big blind calls; the big blind checks the flop",
+  "flops": 8,
+  "decisions": 8,
+  "accuracy": 0.3,
+  "limits": [
+   "Read from the library pack as it stands; nothing was solved for this rule.",
+   "One decision on each flop.",
+   "One menu of bet sizes: a third of the pot and three quarters.",
+   "Hands are grouped by their chance to win on the flop: weak (under a third), middling (a third to half), good (half to two thirds), strong (over two thirds)."
+  ],
+  "made": "2027-01-01",
+  "engine": "Lockpick GTO 0.16.0"
+ },
+ "grade": "thin",
+ "parent": "flop-facing-bet-oop",
+ "asks": "Which flops change it?",
+ "at": {
+  "street": "flop",
+  "before": [],
+  "decision": "oop_facing_bet"
+ }
+}

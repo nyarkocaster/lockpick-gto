@@ -1,0 +1,127 @@
+{
+ "v": 1,
+ "id": "flop-bet-ip-paired",
+ "revision": 1,
+ "title": "On paired flops, use only the small size",
+ "aliases": [
+  "cbet size on paired boards"
+ ],
+ "family": "Flop betting in position",
+ "where": {
+  "players": [
+   "players:2"
+  ],
+  "depth": [
+   "depth:mid"
+  ],
+  "pot": [
+   "pot:raised"
+  ],
+  "seat": [
+   "seat:ip"
+  ],
+  "role": [
+   "role:raiser"
+  ],
+  "street": [
+   "street:flop"
+  ],
+  "facing": [
+   "facing:check"
+  ],
+  "flop": [
+   "flop:paired"
+  ]
+ },
+ "about": [
+  "play:cbet",
+  "size:small"
+ ],
+ "chain": [
+  {
+   "id": "balanced",
+   "kind": "balanced",
+   "from": [],
+   "title": "On a paired flop, every bet is the small size",
+   "says": "About as many hands bet on a paired flop as on any other, but the big size all but disappears.",
+   "figures": [
+    {
+     "label": "Bets that are the small size on paired flops",
+     "value": 99.1,
+     "unit": "pct",
+     "low": 93.5,
+     "high": 100.0
+    },
+    {
+     "label": "The same on flops with no pair",
+     "value": 74.6,
+     "unit": "pct",
+     "low": 45.7,
+     "high": 99.4
+    },
+    {
+     "label": "Hands that bet on paired flops",
+     "value": 70.0,
+     "unit": "pct",
+     "low": 50.7,
+     "high": 100.0
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "7c4h4d.plib",
+     "board": "4d4h7c",
+     "path": "flop/BB_check",
+     "look": "The big size is hardly used."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "8c3d3c.plib",
+     "board": "3c3d8c",
+     "path": "flop/BB_check",
+     "look": "The big size is hardly used."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "Ac3h3d.plib",
+     "board": "3d3hAc",
+     "path": "flop/BB_check",
+     "look": "The big size is hardly used."
+    }
+   ],
+   "over": "balanced"
+  }
+ ],
+ "links": [
+  {
+   "to": "flop-bet-ip-checked-to",
+   "kind": "broader"
+  }
+ ],
+ "sample": {
+  "spot": "20 bb heads-up with an ante: the small blind raises, the big blind calls; the big blind checks the flop",
+  "flops": 8,
+  "decisions": 8,
+  "accuracy": 0.3,
+  "limits": [
+   "Read from the library pack as it stands; nothing was solved for this rule.",
+   "One decision on each flop.",
+   "One menu of bet sizes: a third of the pot and three quarters.",
+   "Hands are grouped by their chance to win on the flop: weak (under a third), middling (a third to half), good (half to two thirds), strong (over two thirds)."
+  ],
+  "made": "2027-01-01",
+  "engine": "Lockpick GTO 0.16.0"
+ },
+ "grade": "thin",
+ "parent": "flop-bet-ip-checked-to",
+ "asks": "Which flops change it?",
+ "at": {
+  "street": "flop",
+  "before": [],
+  "decision": "ip_checked_to"
+ }
+}

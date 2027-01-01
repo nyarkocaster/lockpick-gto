@@ -37,6 +37,10 @@
       <PracticeHub />
     </div>
 
+    <div v-show="store.navView === 'rules'" style="height: calc(100% - 2.5rem)">
+      <RulesPage />
+    </div>
+
     <div v-show="store.navView === 'pushfold'" style="height: calc(100% - 2.5rem)">
       <PushFold />
     </div>
@@ -66,6 +70,7 @@ import GuidedStudy from "./guided/GuidedStudy.vue";
 import ThreeWayRiver from "./guided/ThreeWayRiver.vue";
 import PushFold from "./guided/PushFold.vue";
 import PracticeHub from "./guided/PracticeHub.vue";
+import RulesPage from "./guided/RulesPage.vue";
 import Library from "./guided/Library.vue";
 import type { LibraryEntry } from "../guided/api";
 import SpotBuilder, { type Solve2, type Solve3 } from "./guided/SpotBuilder.vue";

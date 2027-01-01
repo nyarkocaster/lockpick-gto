@@ -1,0 +1,158 @@
+{
+ "v": 1,
+ "id": "river-size-short-stack-ip-after-check-through",
+ "revision": 1,
+ "title": "With the stack under twice the pot on the river, the big size takes over",
+ "aliases": [
+  "river sizing with a short stack",
+  "low stack to pot ratio river"
+ ],
+ "family": "River betting in position",
+ "where": {
+  "players": [
+   "players:2"
+  ],
+  "depth": [
+   "depth:short"
+  ],
+  "pot": [
+   "pot:raised"
+  ],
+  "seat": [
+   "seat:ip"
+  ],
+  "role": [
+   "role:raiser"
+  ],
+  "street": [
+   "street:river"
+  ],
+  "facing": [
+   "facing:check"
+  ],
+  "line": [
+   "line:checked_through",
+   "line:flop_bet_called"
+  ]
+ },
+ "about": [
+  "play:bet",
+  "size:large",
+  "size:allin",
+  "idea:polar"
+ ],
+ "chain": [
+  {
+   "id": "balanced",
+   "kind": "balanced",
+   "from": [],
+   "title": "With the stack under twice the pot, most bets are the big size",
+   "says": "After a larger flop bet the pot is bigger and the stack behind is smaller. Every kind of hand that bets then takes the big size far more, and fewer hands bet at all.",
+   "figures": [
+    {
+     "label": "Bets that are the big size, stack under twice the pot",
+     "value": 73.3,
+     "unit": "pct",
+     "low": 50.9,
+     "high": 95.6
+    },
+    {
+     "label": "The same with a deeper stack",
+     "value": 30.3,
+     "unit": "pct",
+     "low": 7.7,
+     "high": 60.0
+    },
+    {
+     "label": "Best hands: share of their bets that are the big size",
+     "value": 83.5,
+     "unit": "pct",
+     "low": 64.3,
+     "high": 99.9
+    },
+    {
+     "label": "Strong hands below that",
+     "value": 53.5,
+     "unit": "pct",
+     "low": 15.9,
+     "high": 89.8
+    },
+    {
+     "label": "Hands with nothing",
+     "value": 79.0,
+     "unit": "pct",
+     "low": 59.5,
+     "high": 97.3
+    },
+    {
+     "label": "Hands that bet at all",
+     "value": 33.7,
+     "unit": "pct",
+     "low": 23.4,
+     "high": 43.0
+    }
+   ],
+   "source": {
+    "kind": "measured"
+   },
+   "showings": [
+    {
+     "pack": "hu20a_raise",
+     "file": "9c6d4h.plib",
+     "board": "4h6d9c8dAc",
+     "path": "flop/BB_check/SB_bet0.75/BB_call/turn=8d/BB_check/SB_check/river=Ac/BB_check",
+     "look": "By type of hand: nearly every bet is the big size."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "AcJdTh.plib",
+     "board": "ThJdAcJsQs",
+     "path": "flop/BB_check/SB_bet0.75/BB_call/turn=Js/BB_check/SB_check/river=Qs/BB_check",
+     "look": "By type of hand: nearly every bet is the big size."
+    },
+    {
+     "pack": "hu20a_raise",
+     "file": "Jc8d5c.plib",
+     "board": "5c8dJcJdTc",
+     "path": "flop/BB_check/SB_bet0.75/BB_call/turn=Jd/BB_check/SB_check/river=Tc/BB_check",
+     "look": "By type of hand: nearly every bet is the big size."
+    }
+   ],
+   "over": "balanced"
+  }
+ ],
+ "links": [
+  {
+   "to": "river-size-ip-after-check-through",
+   "kind": "broader"
+  }
+ ],
+ "sample": {
+  "spot": "20 bb heads-up with an ante: the small blind raises, the big blind calls; the flop goes check, bet, call; the turn checks through; the big blind checks the river",
+  "flops": 9,
+  "decisions": 216,
+  "accuracy": 0.15,
+  "limits": [
+   "Balanced play only, solved from the turn with the ranges the stored flop strategy leaves.",
+   "Three turn cards on each flop and eight river cards on each turn, picked at random; every decision counts the same.",
+   "Decisions on the same flop are not independent, so the number of flops is the honest size of the sample.",
+   "One menu of bet sizes: half the pot and the pot.",
+   "Hands are grouped by their chance to win at this decision: nothing (under 10%), weak made hands (10 to 33%), middling (33 to 67%), strong (67 to 90%), best (over 90%).",
+   "Hands are read as the 169 kinds of starting hand, so missed flush draws and exact blocking cards are not told apart.",
+   "All at 20 bb: the stack is short here only because the flop bet was the larger size. Other starting stacks are not solved."
+  ],
+  "made": "2027-01-01",
+  "engine": "Lockpick GTO 0.16.0"
+ },
+ "grade": "thin",
+ "parent": "river-size-ip-after-check-through",
+ "asks": "How does the stack change it?",
+ "at": {
+  "street": "river",
+  "before": [
+   "ip_bet_called",
+   "checked_through"
+  ],
+  "decision": "ip_checked_to"
+ }
+}

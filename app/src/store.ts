@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
 import { sanitizeBetString } from "./utils";
 
-export type NavView = "builder" | "library" | "guided" | "threeway" | "pushfold" | "practice" | "about" | "solver" | "results";
+export type NavView = "builder" | "library" | "guided" | "threeway" | "pushfold" | "practice" | "rules" | "about" | "solver" | "results";
 
 export type SideView =
   | "oop-range"

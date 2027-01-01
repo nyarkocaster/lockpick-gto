@@ -134,7 +134,8 @@ export function rank(rules: Rule[], asked: Asked, opts: { strict?: boolean; limi
     if ((clash && strict) || total <= 0.05 || (!because.length && txt === 0)) continue;
     hits.push({ rule: r, score: Math.round(total * 1000) / 1000, because, silent: silent.map(labelOf) });
   }
-  hits.sort((a, b) => b.score - a.score || gradeRank(b.rule) - gradeRank(a.rule) || a.rule.title.localeCompare(b.rule.title));
+  // at the same score, the rule on the spot comes before the narrower rules built on it
+  hits.sort((a, b) => b.score - a.score || (a.rule.parent ? 1 : 0) - (b.rule.parent ? 1 : 0) || gradeRank(b.rule) - gradeRank(a.rule) || a.rule.title.localeCompare(b.rule.title));
   return opts.limit ? hits.slice(0, opts.limit) : hits;
 }
 const gradeRank = (r: Rule) => ({ firm: 3, fair: 2, thin: 1 })[r.grade] ?? 0;
