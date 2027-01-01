@@ -210,6 +210,13 @@
                     <LockSetList class="mt-2 rounded-lg border border-rule px-2.5 py-2" :sets="setRows" :cur="curSet" :shown="which === 'locked'" :busy="setsBusy || tied" :can-add="!setsFull" :note="setsNote" :who="players[heroSolved]?.name ?? 'you'" :fmt="money1" @pick="pickSet" @add="newSet" @remove="removeSet" @duplicate="copySet" @rename="renameSet" />
                     <h4 class="font-bold mt-3">Add a lock at this decision{{ currentSet && currentSet.kind === 'locks' ? ` to “${currentSet.name}”` : ", in a new set" }}</h4>
                     <p class="hint">No limit to the number of locks in a set. Where two locks at the same decision cover the same hand, the one added later decides.</p>
+                    <div class="mt-2 flex flex-wrap items-center gap-2" data-typedlock>
+                      <input v-model="typedText" class="input flex-1 min-w-[16rem] !py-1" placeholder="Type it: always bet two pair · never raise · check top pair 70%" aria-label="The lock in words" @keyup.enter="readTyped" />
+                      <button class="btn-quiet" :disabled="!typedText.trim()" data-typedlock-read @click="readTyped">Read</button>
+                    </div>
+                    <p v-if="typedSays" class="mt-1 text-sm" role="status" data-typedlock-says>Read as: <b>{{ typedSays }}</b>. The hands and the percentages below are set from it; check them, then “Add this lock”.</p>
+                    <p v-else-if="typedProblem" class="mt-1 text-xs text-danger font-bold" role="alert" data-typedlock-problem>{{ typedProblem }}</p>
+                    <p v-else class="hint">Words it reads: always, never, a percentage, half; bet, raise, check, call, fold, all-in, small, big; and the kinds of hand listed under “By type of hand” (sets, two pair, top pair, draws, air…), with “or better”. Or set it by hand below.</p>
                     <div class="seg mt-2" role="group" aria-label="Which hands the lock covers">
                       <button :class="lockScope === 'all' ? 'seg-on' : ''" @click="lockScope = 'all'">Every hand</button>
                       <button :class="lockScope === 'cell' ? 'seg-on' : ''" :disabled="selected === null" :title="selected === null ? 'Click a square in the chart first' : ''" @click="lockScope = 'cell'">Only {{ selected !== null ? cellName(selected) : "the square I click" }}</button>
@@ -268,6 +275,17 @@
                     <button class="btn-quiet" :disabled="!!newSize.problem || !!sizeBusy" title="Solves again in this tab: the result on screen is replaced by the one with the extra size. Save it to the library first if you want to keep it." @click="solveWithSize(true)">Solve here, replacing this result</button>
                   </div>
                   <p v-if="sizeError" class="mt-1 text-xs text-danger font-bold" role="alert">{{ sizeError }}</p>
+                </div>
+              </details>
+              <details v-if="fromHere" class="mt-2 rounded-lg border border-rule px-3 py-2" data-fromhere>
+                <summary class="cursor-pointer text-sm font-bold">Solve again from the {{ node.street }}, with the hands that get here</summary>
+                <div class="mt-2 text-sm">
+                  <p class="hint">Starts a new spot on this {{ node.street }}: the board as it stands, the pot and stacks as they are, and for each player exactly the hands this solve brings here, each as often as it arrives.{{ fromHere.folded.some(Boolean) ? ` ${players[fromHere.folded.indexOf(true)].name} has folded by now: the new spot is between the other two, with the folded hands counted as cards that are out.` : "" }} A spot that starts later is far smaller, so every card to come can be dealt and the accuracy can be tighter. It opens in a new tab with the same bet sizes.</p>
+                  <div class="mt-2 flex items-center gap-3">
+                    <button class="btn-quiet" :disabled="!!fromHereBusy" data-fromhere-go @click="solveFromHere">{{ fromHereBusy || "Solve from here in a new tab" }}</button>
+                    <span class="text-xs text-muted">Pot {{ money(fromHere.pot) }}.</span>
+                  </div>
+                  <p v-if="fromHereError" class="mt-1 text-xs text-danger font-bold" role="alert">{{ fromHereError }}</p>
                 </div>
               </details>
               </div>
@@ -581,6 +599,7 @@ import { drawChart, copyPicture, savePicture } from "../../guided/chartPicture";
 import * as api2 from "../../guided/api";
 import { memory, refreshMemory, releaseSolve, startMemoryWatch, gb, fit, slowText, noFitText } from "../../guided/memory";
 import type { MeasuredHabit } from "../../guided/pool";
+import { lockPercents, readLock } from "../../guided/typedLock";
 import { RANGES, PROFILES, LEAKS, RANK_CHARS, SUIT_CHARS, SUIT_SYMBOL, SUIT_COLOR, cardStr } from "../../guided/data";
 import { actionColors } from "../../guided/coach";
 import ActionKey from "./ActionKey.vue";
@@ -758,6 +777,8 @@ const detail = computed(() => ownDetail(detailId.value) ?? detailOptions.value.f
 // its stakes from Study a spot, and one typed in here without stakes has no minimum.
 const builderMinBet = ref(0);
 const minBet = computed(() => (format.value === "tourney" ? 1 : builderMinBet.value));
+/** players who have folded before the spot starts (a spot started from a later street of another solve) */
+const foldedSeats = ref<boolean[]>([false, false, false]);
 const spec = computed<api.Spec3>(() => {
   const s = sizingFor(sizingId.value, ownSizes.value);
   return {
@@ -770,6 +791,7 @@ const spec = computed<api.Spec3>(() => {
     ...(icm.value ? { icm_payouts: icm.value.payouts, icm_others: icm.value.others.map((x) => x * scale.value), ...bountySpec(icm.value) } : {}),
     ...(removedLines.value.length ? { removed_lines: removedLines.value } : {}),
     ...(addedSizes.value.length ? { added_sizes: addedSizes.value } : {}),
+    ...(foldedSeats.value.some(Boolean) ? { folded: [...foldedSeats.value] } : {}),
   };
 });
 const problem = computed(() => {
@@ -823,7 +845,7 @@ const progressPct = computed(() => {
   const byIter = progress.value[2] ? progress.value[1] / progress.value[2] : 0;
   return Math.round(100 * Math.max(byAccuracy, byIter));
 });
-type Custom3 = { /** open the result early and go on sharpening it (a plain solve started by hand) */ early?: boolean; minBet?: number; format: "cash" | "tourney"; names: string[]; ranges: string[]; hero: number; pot: number; stacks: number[]; board: number[]; rakePct: number; rakeCap: number; habitSeat: number; profile: string | null; /** with profile "measured": a habit read off the user's own hands */ measured?: MeasuredHabit; sizingId: string; own?: Own3; accuracyPct?: number; laterId: string; icm?: { payouts: number[]; others: number[]; bounties?: number[]; bounty_paid_pct?: number; bounty_added_pct?: number }; /** bets and raises left out of the tree (the simpler tree) */ removed?: string[]; /** sizes added at single decisions, as Spec3.added_sizes takes them */ added?: string[]; /** the line to show once solved */ goto?: number[]; /** the cards of a pasted hand, tracked on the result */ heroHand?: string; /** the pasted hand's play after the flop, in the setup's units, for the review */ line?: api.Review3Step[] };
+type Custom3 = { /** open the result early and go on sharpening it (a plain solve started by hand) */ early?: boolean; minBet?: number; format: "cash" | "tourney"; names: string[]; ranges: string[]; hero: number; pot: number; stacks: number[]; board: number[]; rakePct: number; rakeCap: number; habitSeat: number; profile: string | null; /** players who folded before the spot starts */ folded?: boolean[]; /** with profile "measured": a habit read off the user's own hands */ measured?: MeasuredHabit; sizingId: string; own?: Own3; accuracyPct?: number; laterId: string; icm?: { payouts: number[]; others: number[]; bounties?: number[]; bounty_paid_pct?: number; bounty_added_pct?: number }; /** bets and raises left out of the tree (the simpler tree) */ removed?: string[]; /** sizes added at single decisions, as Spec3.added_sizes takes them */ added?: string[]; /** the line to show once solved */ goto?: number[]; /** the cards of a pasted hand, tracked on the result */ heroHand?: string; /** the pasted hand's play after the flop, in the setup's units, for the review */ line?: api.Review3Step[] };
 /** Size and time of a spot from the spot builder, without touching what is on this screen. */
 async function previewCustom(p: Custom3): Promise<{ text: string; problem: string; slow?: string; mb?: number }> {
   const sz = sizingFor(p.sizingId, p.own);
@@ -863,6 +885,7 @@ async function saveSpot() {
 /** Puts a spot from the spot builder on this screen, ready to solve or to show a stored solve. */
 async function applyCustom(p: Custom3) {
   lastPayload = p; lastPayloadSet.value = true; saveState.value = "";
+  foldedSeats.value = [0, 1, 2].map((i) => !!p.folded?.[i]);
   fromBuilder.value = true; format.value = p.format; builderMinBet.value = p.format === "cash" ? p.minBet ?? 0 : 0;
   p.names.forEach((n, i) => { players[i].name = n; players[i].preset = ""; players[i].range = p.ranges[i]; });
   hero.value = p.hero; pot.value = p.pot; stacks.splice(0, 3, p.stacks[0], p.stacks[1], p.stacks[2]);
@@ -1080,6 +1103,24 @@ const manualLocks = ref<api.ManualLock3[]>([]);
 const lockOpen = ref(false); const lockScope = ref<"all" | "cell" | "shown">("all"); const lockPct = ref<number[]>([]);
 const lockStale = ref(false); const relocking = ref(false); const lockError = ref("");
 const lockTotal = computed(() => lockPct.value.reduce((a, v) => a + (Number(v) || 0), 0));
+// ---- a lock typed in words: read into a group of hands and a set of percentages, shown before anything is locked
+const typedText = ref(""); const typedSays = ref(""); const typedProblem = ref("");
+onMounted(() => watch(() => (node.value?.actions ?? []).join("|") + "/" + history.value.join("."), () => { typedSays.value = ""; typedProblem.value = ""; }));
+async function readTyped() {
+  const v = node.value; typedSays.value = ""; typedProblem.value = "";
+  if (!v || v.kind !== "player") return;
+  // chips are counted from the start of the spot here; a bet's size is what goes in on this street
+  const r = readLock(typedText.value, v.actions, v.action_amounts.map((x) => Math.max(0, x - (v.street_base ?? 0))), v.pot);
+  if (!r.ok) { typedProblem.value = r.problem; return; }
+  pickedCells.value = new Set(); soloAct.value = null;
+  typePick.value = Object.fromEntries(r.lock.types.map((t) => [t, "show" as const]));
+  await nextTick();
+  if (r.lock.types.length && !shownHands.value) { typePick.value = {}; typedProblem.value = `${players[v.player].name} holds no ${r.lock.types.map((t) => t.toLowerCase()).join(" or ")} at this decision, so there is nothing to lock.`; return; }
+  lockScope.value = r.lock.types.length ? "shown" : "all";
+  await nextTick(); fillLock();
+  lockPct.value = lockPercents(lockPct.value.map((p) => (Number(p) || 0) / 100), r.lock, v.actions);
+  typedSays.value = `${r.lock.says}${shownHands.value && r.lock.types.length ? ` (${shownHands.value.size} exact hands)` : ""}`;
+}
 const hadHabit = ref(false);
 const onePlay = ref(""); // "always check": the one play the solve on screen gives a whole range, when it is that kind of solve
 const lockedLabel = computed(() => currentSet.value ? currentSet.value.name : roundedAt.value ? "Your play, simplified" : onePlay.value ? `Simplified: ${onePlay.value}` : (activeLocks.value.length && !lockStale.value ? (hadHabit.value && solvedHabit.value ? "Vs the habit and your locks" : "With your locks") : `Vs ${players[habitSolved.value].name}'s habit`));
@@ -1605,6 +1646,32 @@ const rarePct = ref(3); const rareAt = computed(() => Math.max(1, Math.min(95, N
 if (props.slot) reportWhile(`result-${props.slot}`, () => (resolving.value ? "Exact turn" : relocking.value ? "Node lock" : furthering.value ? "Solving further" : simplerBusy.value ? "Simpler tree" : ""), () => progressPct.value,
   () => (resolving.value ? "Solving this turn card exactly." : relocking.value ? "Solving again with the locked decisions." : furthering.value ? "Taking this solve closer to balanced play." : "Solving the spot again without the rarely used bets, in a new tab."));
 const canSimpler = computed(() => !!lastPayloadSet.value && !!props.openNew);
+// ---- solve again from a later street: a new spot at the first decision of the turn or river on screen, with the
+// ranges the solve brings there. The engine says whether the point starts a street and what the spot needs.
+const fromHere = ref<api.RangesAt3 | null>(null); const fromHereBusy = ref(""); const fromHereError = ref("");
+let fromHereToken = 0;
+onMounted(() => watch([node, which, summary], async () => {
+  const v = node.value; const token = ++fromHereToken; fromHere.value = null; fromHereError.value = "";
+  if (!v || v.kind !== "player" || !lastPayloadSet.value || !lastPayload || !props.openNew || summary.value?.icm || v.board.length <= lastPayload.board.length) return;
+  // a turn solved on its own from a flop spot (an exact turn) is read from that solve, which this does not reach
+  if (v.exact && lastPayload.board.length === 3) return;
+  const live = [0, 1, 2].filter((i) => !v.folded[i]); if (live.length < 2 || live.some((i) => Math.abs(v.invested[i] - v.invested[live[0]]) > 1e-6)) return;
+  try { const r = await sapi.mwRanges(which.value, [...history.value]); if (token === fromHereToken && r.starts_street && r.behind.some((x, i) => !r.folded[i] && x > 0)) fromHere.value = r; } catch { /* not a point a spot can start from */ }
+}, { immediate: true }));
+async function solveFromHere() {
+  const r = fromHere.value; const v = node.value; if (!r || !v || !lastPayload || !props.openNew || fromHereBusy.value) return;
+  const id = (c: string) => RANK_CHARS.indexOf(c[0]) * 4 + SUIT_CHARS.indexOf(c[1]);
+  const k = solvedScale.value || 1; const street = v.street;
+  const flop = lastPayload.board.slice(0, 3); const later = r.board.map(id).filter((c) => !flop.includes(c));
+  const hero = r.folded[lastPayload.hero] ? r.folded.indexOf(false) : lastPayload.hero;
+  // a folded player's range and stack still have to be something: the hands they folded, and what they had left
+  const p: Custom3 = { ...lastPayload, early: false, ranges: r.ranges.map((x, i) => x || lastPayload!.ranges[i]), hero, pot: r.pot / k, stacks: r.behind.map((x) => Math.max(x / k, r.pot / k / 100, 0.01)), board: [...flop, ...later],
+    folded: [...r.folded], habitSeat: -1, profile: null, measured: undefined, icm: undefined, removed: undefined, added: undefined, goto: undefined, heroHand: undefined, line: undefined };
+  fromHereBusy.value = `Solving from the ${street}…`; fromHereError.value = "";
+  try { const res = await props.openNew(p, `From the ${street}: ${r.board.map((c) => (c[0] === "T" ? "10" : c[0]) + SUIT_SYMBOL[c[1]]).join(" ")} · ${lastPayload.names.filter((_n, i) => !r.folded[i]).join(", ")}`); if (!res.ok) fromHereError.value = res.error || "That solve did not finish."; }
+  catch (e) { fromHereError.value = String((e as Error).message ?? e).replace(/^Error: /, ""); }
+  finally { fromHereBusy.value = ""; }
+}
 const rareLabel = (r: api.RareLine3) => r.label.replace(/(Bet|Raise to|All-in) (\d+)/g, (_m, w: string, n: string) => `${w} ${money(Number(n))}`);
 async function findRare() {
   rareBusy.value = true; rareError.value = ""; rare.value = null;

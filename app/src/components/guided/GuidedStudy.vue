@@ -238,6 +238,13 @@
                     <LockSetList class="mt-2 rounded-lg border border-rule px-2.5 py-2" :sets="setRows" :cur="curSet" :shown="view === 'locked'" :busy="setsBusy || relocking" :can-add="!setsFull && !fromFile" :note="setsNote" :who="heroIdx === 0 ? built.oopName : built.ipName" :fmt="fmt" @pick="pickSet" @add="newSet" @remove="removeSet" @duplicate="copySet" @rename="renameSet" />
                     <h4 class="font-bold mt-3">Add a lock at this decision{{ currentSet && currentSet.kind === 'locks' ? ` to “${currentSet.name}”` : ", in a new set" }}</h4>
                     <p class="hint">No limit to the number of locks in a set. Where two locks at the same decision cover the same hand, the one added later decides.</p>
+                    <div class="mt-2 flex flex-wrap items-center gap-2" data-typedlock>
+                      <input v-model="typedText" class="input flex-1 min-w-[16rem] !py-1" placeholder="Type it: always bet two pair · never raise · check top pair 70%" aria-label="The lock in words" @keyup.enter="readTyped" />
+                      <button class="btn-quiet" :disabled="!typedText.trim()" data-typedlock-read @click="readTyped">Read</button>
+                    </div>
+                    <p v-if="typedSays" class="mt-1 text-sm" role="status" data-typedlock-says>Read as: <b>{{ typedSays }}</b>. The hands and the percentages below are set from it; check them, then “Add this lock”.</p>
+                    <p v-else-if="typedProblem" class="mt-1 text-xs text-danger font-bold" role="alert" data-typedlock-problem>{{ typedProblem }}</p>
+                    <p v-else class="hint">Words it reads: always, never, a percentage, half; bet, raise, check, call, fold, all-in, small, big; and the kinds of hand listed under “By type of hand” (sets, two pair, top pair, draws, air…), with “or better”. Or set it by hand below.</p>
                     <div class="seg mt-2" role="group" aria-label="Which hands the lock covers">
                       <button :class="lockScope === 'all' ? 'seg-on' : ''" @click="lockScope = 'all'">Every hand</button>
                       <button :class="lockScope === 'cell' ? 'seg-on' : ''" :disabled="selectedCell === null" :title="selectedCell === null ? 'Click a square in the chart first' : ''" @click="lockScope = 'cell'">Only {{ selectedCell !== null ? cellName(selectedCell) : "the square I click" }}</button>
@@ -671,6 +678,7 @@ import { facingBet as priceOfCall, facingWords, engine2 } from "../../guided/pra
 import NotebookDrawer from "./NotebookDrawer.vue";
 import type { MeasuredHabit } from "../../guided/pool";
 import { verbOf, type ReviewOutcome } from "../../guided/leaks";
+import { lockPercents, readLock } from "../../guided/typedLock";
 import { notebook, addNote } from "../../guided/notebook";
 import CardReport, { type CardRow } from "./CardReport.vue";
 import PlayingCard from "./PlayingCard.vue";
@@ -893,6 +901,25 @@ const onePlay = ref(""); // "always check": the one play the solve on screen giv
 const otherWord = computed(() => (roundedAt.value || onePlay.value ? "simplified" : manualLocks.value.length ? "locked" : "vs habit"));
 const lockedLabel = computed(() => currentSet.value ? currentSet.value.name : roundedAt.value ? "Your play, simplified" : onePlay.value ? `Simplified: ${onePlay.value}` : (manualLocks.value.length && summary.value?.locked_nodes ? (habitInSolve.value && habitOn.value ? "Vs habit and your locks" : "With your locks") : "Vs " + leakSummary.value.toLowerCase()));
 const lockTotal = computed(() => lockPct.value.reduce((a, v) => a + (Number(v) || 0), 0));
+// ---- a lock typed in words: read into a group of hands and a set of percentages, shown before anything is locked
+const typedText = ref(""); const typedSays = ref(""); const typedProblem = ref("");
+onMounted(() => watch(() => (node.value?.actions ?? []).join("|") + "/" + history.value.join("."), () => { typedSays.value = ""; typedProblem.value = ""; }));
+async function readTyped() {
+  const v = node.value; typedSays.value = ""; typedProblem.value = "";
+  if (!v || v.kind !== "player") return;
+  const r = readLock(typedText.value, v.actions, v.action_amounts, v.pot);
+  if (!r.ok) { typedProblem.value = r.problem; return; }
+  // the group of hands: the kinds named, through the same picker as "By type of hand"; nothing else narrows it
+  pickedCells.value = new Set(); soloAct.value = null;
+  typePick.value = Object.fromEntries(r.lock.types.map((t) => [t, "show" as const]));
+  await nextTick();
+  if (r.lock.types.length && !shownHands.value) { typePick.value = {}; typedProblem.value = `${actorName.value} holds no ${r.lock.types.map((t) => t.toLowerCase()).join(" or ")} at this decision, so there is nothing to lock.`; return; }
+  lockScope.value = r.lock.types.length ? "shown" : "all";
+  await nextTick(); fillLock();
+  // what those hands do now, then the change asked for
+  lockPct.value = lockPercents(lockPct.value.map((p) => (Number(p) || 0) / 100), r.lock, v.actions);
+  typedSays.value = `${r.lock.says}${shownHands.value && r.lock.types.length ? ` (${shownHands.value.size} exact hands)` : ""}`;
+}
 function fillLock() {
   const v = node.value; if (!v || v.kind !== "player") return;
   if (lockScope.value === "cell" && selectedCell.value === null) lockScope.value = "all";

@@ -28,6 +28,8 @@ export interface Spec3 {
   flop_bet_sizes: string; flop_max_raises: number; turn_bet_sizes: string; turn_max_raises: number; turn_cards: number; river_cards: number; bet_sizes: string; raise_sizes: string; max_raises: number; allin_spr: number; threads: number;
   accuracy_pct: number; max_iter: number; leaks: Leak3[];
   stacks?: [number, number, number] | null; rake_rate?: number; rake_cap?: number;
+  /** players who folded before the spot starts (their chips are in the pot, their hands are dead cards) */
+  folded?: boolean[];
   /** play for tournament prize money: prizes (first place first) and the stacks of players not in the hand, in the spot's chips */
   icm_payouts?: number[]; icm_others?: number[]; icm_bounties?: number[]; icm_bounty_paid_pct?: number; icm_bounty_added_pct?: number;
   /** bets and raises left out of the tree, as mwRare lists them */
@@ -74,6 +76,9 @@ export const mwCancel = () => call<void>("mw_cancel");
 export interface Estimate3 { nodes: number; memory_mb: number; combos: number[]; secs_per_iter: number; turn: boolean; start: number }
 export const mwEstimate = (spec: Spec3) => call<Estimate3>("mw_estimate", { spec });
 /** `hand` follows one exact hand of one player, e.g. { player: 1, hand: "AsKd" }; the answer comes back in `tracked`. */
+/** what a new spot starting at a point of the solve needs (see `ranges_at3` in the engine) */
+export interface RangesAt3 { ranges: [string, string, string]; folded: boolean[]; pot: number; behind: number[]; board: string[]; starts_street: boolean }
+export const mwRanges = (which: "base" | "locked", history: number[]) => call<RangesAt3>("mw_ranges", { which, history });
 export const mwNode = (which: "base" | "locked", history: number[], ev = true, hand?: { player: number; hand: string } | null) =>
   call<NodeView3>("mw_node", { which, history, ev, ...(hand && hand.hand ? { handPlayer: hand.player, hand: hand.hand } : {}) });
 /** One thing that happened in a hand being reviewed. `who` is the player's number in the solve; `to` is the player's total on that street, in the solve's chips. */

@@ -34,6 +34,12 @@ pub fn mw_node(state: tauri::State<Slots3>, slot: Option<u32>, which: String, hi
     state.node_with_hand(slot, which == "locked", &history, ev, hand_player.unwrap_or(0), hand.as_deref().unwrap_or(""))
 }
 
+/// The ranges, pot and stacks at a point of the solve, for starting a new spot there.
+#[tauri::command(async)]
+pub fn mw_ranges(state: tauri::State<Slots3>, slot: Option<u32>, which: String, history: Vec<usize>) -> Result<RangesAt3, String> {
+    state.ranges(slot, which == "locked", &history)
+}
+
 /// A played hand priced decision by decision against the solve in a slot.
 #[tauri::command(async)]
 pub fn mw_review(state: tauri::State<Slots3>, slot: Option<u32>, which: String, hero: usize, hand: String, steps: Vec<Review3Step>) -> Result<Review3, String> {

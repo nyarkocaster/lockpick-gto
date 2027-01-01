@@ -886,6 +886,46 @@ pub fn relock3_full(st: &State3, locks: &[ManualLock3], prog: &Progress3, use_ha
     Ok((lg, sum))
 }
 
+/// What a new spot starting at a point of the solve needs: each player's hands there as range text ("AhKd:0.53,...",
+/// each hand set against the player's most likely one; a player who has folded keeps the hands they folded, which
+/// still matter as dead cards), who has folded, the pot, what each player has left, the board, and whether the point
+/// is the first decision of a street (the only place a new spot can start: nobody has bet).
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct RangesAt3 { pub ranges: [String; 3], pub folded: [bool; 3], pub pot: f64, pub behind: [f64; 3], pub board: Vec<String>, pub starts_street: bool }
+
+pub fn ranges_at3(game: &Game, history: &[usize]) -> Result<RangesAt3, String> {
+    let (id, r) = reach_at(game, history)?;
+    let node = &game.nodes[id];
+    if node.kind != Kind::Decision { return Err("A new spot starts at a decision.".into()); }
+    // the step before this point: a card dealt means the street starts here
+    let mut at = 0usize; let mut last_was_card = false;
+    for &a in history {
+        let n = &game.nodes[at];
+        match n.kind {
+            Kind::Chance => { let k = n.cards.iter().position(|&c| c as usize == a).ok_or("that card is not part of this solve")?; at = n.children[k]; last_was_card = true; }
+            _ => { at = n.children[a]; last_was_card = false; }
+        }
+    }
+    let board = game.board_at(node.dealt);
+    let mut out = RangesAt3 { folded: node.folded, pot: game.cfg.pot + node.invested.iter().sum::<f64>(), board: board.iter().map(|&c| card_str(c)).collect(), starts_street: last_was_card, ..Default::default() };
+    for p in 0..3 {
+        out.behind[p] = (game.stacks[p] - node.invested[p]).max(0.0);
+        let live = |h: u16| { let c = game.deck.cards[h as usize]; !board.contains(&c.0) && !board.contains(&c.1) };
+        let top = game.hands[p].iter().filter(|&&h| live(h)).map(|&h| r[p][h as usize]).fold(0.0f32, f32::max);
+        if top <= 0.0 { if node.folded[p] { continue; } return Err("One of the players has no hands left at this point: the solve never plays this line.".into()); }
+        let mut parts: Vec<String> = vec![];
+        for &h in &game.hands[p] {
+            let rel = r[p][h as usize] / top;
+            if !live(h) || rel < 0.001 { continue; }
+            let c = game.deck.cards[h as usize]; let (hi, lo) = if c.0 > c.1 { (c.0, c.1) } else { (c.1, c.0) };
+            let hand = format!("{}{}", card_str(hi), card_str(lo));
+            parts.push(if rel > 0.9995 { hand } else { format!("{hand}:{:.3}", rel) });
+        }
+        out.ranges[p] = parts.join(",");
+    }
+    Ok(out)
+}
+
 /// After a flop solve: solves the turn and river exactly (every river card) for one flop line and
 /// any turn card, starting from the ranges that reach it. Works when a player has already folded.
 pub fn resolve_turn(st: &State3, for_locked: bool, history: &[usize], card: u8, prog: &Progress3) -> Result<Sub, String> {
@@ -1370,6 +1410,11 @@ impl Slots3 {
         let track = if hand.trim().is_empty() { None } else { Some((player, parse_hand(hand)?)) };
         self.awake(slot)?.read().unwrap().view_tracked(locked, history, ev, track)
     }
+    /// The ranges, pot and stacks at a point of the solve, for starting a new spot there (see `ranges_at3`).
+    pub fn ranges(&self, slot: Option<u32>, locked: bool, history: &[usize]) -> Result<RangesAt3, String> {
+        let st = self.awake(slot)?; let st = st.read().unwrap();
+        ranges_at3(st.pick(locked)?, history)
+    }
     /// After a flop solve: solves one turn card exactly from the ranges that reach it.
     pub fn resolve(&self, slot: Option<u32>, locked: bool, history: &[usize], card: u8, prog: &Progress3) -> Summary3 {
         let fail = |e: String| { prog.phase.store(5, Ordering::Relaxed); Summary3 { error: Some(e), ..Default::default() } };
@@ -1663,6 +1708,47 @@ mod tests {
     /// The followed hand reports the same numbers as that hand's row in the full list, at its own
     /// decision; away from its decision it has a value and no frequencies; cards on the board,
     /// hands outside the range and bad text are told apart.
+    /// The ranges read back at a point of the solve: the start gives back what was set up; a turn spot followed to a
+    /// river gives ranges without the river card; a player who folds is marked and keeps the hands they folded.
+    #[test]
+    fn the_ranges_at_a_point_start_a_new_spot() {
+        let spec = Spec3 {
+            ranges: ["QQ,JJ,AKs".into(), "TT,99,AQs".into(), "AA,KK,76s".into()],
+            board: "Kh9s6d4c".into(), pot: 30.0, stack: 60.0, bet_sizes: "66%".into(), raise_sizes: "60%".into(), max_raises: 1, allin_spr: 1.0, threads: 1,
+            accuracy_pct: 0.0, max_iter: 40, ..Default::default()
+        };
+        let st = solve3(&spec, &Progress3::default()).unwrap();
+        let g = st.pick(false).unwrap();
+        let count = |t: &str| t.split(',').filter(|x| !x.is_empty()).count();
+        let root = ranges_at3(g, &[]).unwrap();
+        assert!(!root.starts_street && root.folded == [false; 3] && (root.pot - 30.0).abs() < 1e-9 && root.behind == [60.0; 3] && root.board.len() == 4);
+        // QQ 6, JJ 6, AKs 3 (the king of hearts is on the board)
+        assert_eq!(count(&root.ranges[0]), 15, "{}", root.ranges[0]);
+        assert!(!root.ranges[0].contains(':') && !root.ranges[0].contains("Kh"), "{}", root.ranges[0]);
+        // everyone checks (the check is the first play at each decision), then a river card
+        let mut h: Vec<usize> = vec![]; let mut id = 0usize;
+        while g.nodes[id].kind == Kind::Decision { assert!(matches!(g.nodes[id].actions[0], Action::Check)); h.push(0); id = g.nodes[id].children[0]; }
+        assert_eq!(g.nodes[id].kind, Kind::Chance);
+        let card = g.nodes[id].cards[0]; h.push(card as usize);
+        let river = ranges_at3(g, &h).unwrap();
+        assert!(river.starts_street && river.board.len() == 5 && (river.pot - 30.0).abs() < 1e-9 && river.folded == [false; 3]);
+        let name = card_str(card);
+        for p in 0..3 { assert!(!river.ranges[p].is_empty() && !river.ranges[p].contains(&name), "the river card is in nobody's hand: {}", river.ranges[p]); }
+        // one step on, the point no longer starts a street
+        let mut h2 = h.clone(); h2.push(0);
+        assert!(!ranges_at3(g, &h2).unwrap().starts_street);
+        // a line where someone folds: first player bets, second folds; at the third player's decision the second is marked
+        let bet = g.nodes[0].actions.iter().position(|a| matches!(a, Action::Bet(_))).unwrap();
+        let n1 = g.nodes[0].children[bet];
+        let fold = g.nodes[n1].actions.iter().position(|a| matches!(a, Action::Fold)).unwrap();
+        let facing = ranges_at3(g, &[bet, fold]).unwrap();
+        assert_eq!(facing.folded, [false, true, false]);
+        assert!(facing.pot > 30.0 && facing.behind[0] < 60.0 && facing.behind[1] == 60.0);
+        // a spot with that player folded from the start solves
+        let again = Spec3 { ranges: [facing.ranges[0].clone(), if facing.ranges[1].is_empty() { "TT".into() } else { facing.ranges[1].clone() }, facing.ranges[2].clone()], folded: [false, true, false], pot: 40.0, max_iter: 10, ..spec.clone() };
+        assert!(solve3(&again, &Progress3::default()).is_ok());
+    }
+
     #[test]
     fn a_followed_hand_matches_its_row_in_the_full_list() {
         let spec = Spec3 {

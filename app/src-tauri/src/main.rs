@@ -76,6 +76,7 @@ fn main() {
             mw_estimate,
             mw_solve,
             mw_node,
+            mw_ranges,
             mw_rare,
             mw_review,
             mw_drill_deal,
