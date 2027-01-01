@@ -1035,13 +1035,11 @@ pub fn review3(game: &Game, hero: usize, hand: &str, steps: &[Review3Step]) -> R
             "check" => (find(&|a| matches!(a, Action::Check)), None),
             "call" => (find(&|a| matches!(a, Action::Call)), None),
             _ => {
-                let mut best: Option<(usize, f64)> = None;
-                for (i, a) in acts.iter().enumerate() {
-                    let amt = match a { Action::Bet(x) | Action::Raise(x) | Action::AllIn(x) => *x, _ => continue };
-                    let d = (amt - target).abs();
-                    if best.map_or(true, |b| d < b.1) { best = Some((i, d)); }
-                }
-                match best {
+                let cands: Vec<(usize, f64)> = acts.iter().enumerate().filter_map(|(i, a)| match a { Action::Bet(x) | Action::Raise(x) | Action::AllIn(x) => Some((i, *x)), _ => None }).collect();
+                // chips are counted from the start of the spot: the amount to call is the most anyone has in
+                let level = node.invested.iter().cloned().fold(0.0, f64::max);
+                let pot_after_call = game.cfg.pot + node.invested.iter().sum::<f64>() + (level - node.invested[player]).max(0.0);
+                match stand_in_size(&cands, target, level, pot_after_call) {
                     Some((i, d)) => (Some(i), if d > 0.5 + 0.02 * st.to.abs() { Some(format!("{} to {}", if st.verb == "raise" { "raise" } else { "bet" }, st.to)) } else { None }),
                     None => (None, None),
                 }
@@ -1607,8 +1605,59 @@ impl State3 {
     }
 }
 
+/// Which of the solve's bet sizes stands for a bet of another size. Sizes are compared as shares of the pot (for a
+/// raise: the amount above the call, over the pot once the call is in). A size between two of the solve's goes to the
+/// smaller one when (B - x)(1 + A) / ((B - A)(1 + x)) is a half or more, and to the larger otherwise: the
+/// pseudo-harmonic mapping of Ganzfried and Sandholm (2013), which places the dividing line where a player facing the
+/// bet is equally far from both sizes in what the bet offers them, rather than halfway in chips. `cands`: the place
+/// of each bet or raise among the actions, and its amount; `level`: the amount to call, in the same count of chips;
+/// `pot_after_call`: the pot with that call in. Returns the place chosen and how far its amount is from `x`.
+pub fn stand_in_size(cands: &[(usize, f64)], x: f64, level: f64, pot_after_call: f64) -> Option<(usize, f64)> {
+    let mut c: Vec<(usize, f64)> = cands.to_vec();
+    c.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+    let (first, last) = (*c.first()?, *c.last()?);
+    let pick = |p: (usize, f64)| Some((p.0, (p.1 - x).abs()));
+    if x <= first.1 { return pick(first); }
+    if x >= last.1 { return pick(last); }
+    let share = |amt: f64| ((amt - level) / pot_after_call.max(1e-9)).max(0.0);
+    for w in c.windows(2) {
+        let (lo, hi) = (w[0], w[1]);
+        if x > hi.1 { continue; }
+        let (a, b, s) = (share(lo.1), share(hi.1), share(x));
+        if b - a <= 1e-12 { return pick(lo); }
+        let to_smaller = (b - s) * (1.0 + a) / ((b - a) * (1.0 + s));
+        return pick(if to_smaller >= 0.5 { lo } else { hi });
+    }
+    pick(last)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_bet_between_two_sizes_goes_to_the_one_it_plays_like() {
+        // pot 100, sizes a third and the whole pot: the line is at (A + B + 2AB) / (A + B + 2) = 0.6 of the pot, not at 0.665
+        let sizes = [(1usize, 33.0), (2usize, 100.0), (3usize, 400.0)];
+        assert_eq!(stand_in_size(&sizes, 55.0, 0.0, 100.0).unwrap().0, 1);
+        assert_eq!(stand_in_size(&sizes, 59.0, 0.0, 100.0).unwrap().0, 1);
+        assert_eq!(stand_in_size(&sizes, 62.0, 0.0, 100.0).unwrap().0, 2, "nearer the small size in chips, but plays like the pot-sized bet");
+        assert_eq!(stand_in_size(&sizes, 66.0, 0.0, 100.0).unwrap().0, 2);
+        // between the pot and four times the pot the line is at (1 + 4 + 8) / (1 + 4 + 2) = 1.857 of the pot, far below the chip midpoint of 2.5
+        assert_eq!(stand_in_size(&sizes, 180.0, 0.0, 100.0).unwrap().0, 2);
+        assert_eq!(stand_in_size(&sizes, 190.0, 0.0, 100.0).unwrap().0, 3);
+        // below the smallest and above the largest there is only one neighbour; an exact size is itself
+        assert_eq!(stand_in_size(&sizes, 10.0, 0.0, 100.0).unwrap(), (1, 23.0));
+        assert_eq!(stand_in_size(&sizes, 900.0, 0.0, 100.0).unwrap().0, 3);
+        assert_eq!(stand_in_size(&sizes, 100.0, 0.0, 100.0).unwrap(), (2, 0.0));
+        assert!(stand_in_size(&[], 50.0, 0.0, 100.0).is_none());
+        // a raise: facing 50 into a pot that is 200 once called, raises to 150 and to 350 are a half and one and a half
+        // of that pot; the line is at (0.5 + 1.5 + 1.5) / 4 = 0.875, a raise to 225
+        let raises = [(2usize, 150.0), (3usize, 350.0)];
+        assert_eq!(stand_in_size(&raises, 220.0, 50.0, 200.0).unwrap().0, 2);
+        assert_eq!(stand_in_size(&raises, 230.0, 50.0, 200.0).unwrap().0, 3);
+        // the order the sizes are given in does not matter
+        assert_eq!(stand_in_size(&[(3, 350.0), (2, 150.0)], 230.0, 50.0, 200.0).unwrap().0, 3);
+    }
+
     use super::*;
 
     /// The followed hand reports the same numbers as that hand's row in the full list, at its own

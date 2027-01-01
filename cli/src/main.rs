@@ -1082,3 +1082,38 @@ fn main() {
         Err(e) => { println!("{}", json!({"ok": false, "error": e})); std::process::exit(1); }
     }
 }
+
+#[cfg(test)]
+mod review_tests {
+    use super::*;
+    use study_core::{review, ReviewStep};
+
+    /// A river spot with bets of half the pot and the whole pot (12 bb in the pot: 600 and 1,200 chips). A hand history
+    /// with a bet between the two is reviewed as the size it plays like: the line is at (0.5 + 1 + 1) / 3.5 = 71.4% of
+    /// the pot (857 chips), not at the chip midpoint (900).
+    #[test]
+    fn a_bet_of_another_size_is_reviewed_as_the_size_it_plays_like() {
+        let raw = json!({"players": ["SB", "BB"], "effective_stack_bb": 100, "pot_bb": 12, "board": "Qh8c3h5d2s",
+            "ranges": {"SB": "QQ,88,33,AQs-A9s,KQs,QJs,QTs,AQo,KQo,QJo,A8s,98s,JTs,T9s,76s,65s", "BB": "Q9s,Q8s,Q7s,Q9o,KQo:0.5,A8s,K8s,98s,87s,A3s,TT,99,77,66,A5s,A4s,64s,54s"},
+            "bet_tree": {"river": {"bet": [0.5, 1.0], "raise": [3]}}, "target_exploitability_pct": 0.5, "max_seconds": 30});
+        let spot = parse_spot(&raw).unwrap();
+        let mut game = build(&spot).unwrap();
+        game.allocate_memory(false);
+        run(&mut game, &spot, 30.0, "test");
+        let act = |who: usize, verb: &str, to: f64| ReviewStep { kind: "action".into(), who, verb: verb.into(), to, card: String::new() };
+        let amount = |r: &study_core::ReviewRow| r.amounts[r.chosen];
+        // the big blind checks, the small blind (last to act, player 1) bets
+        for (bet, want, named) in [(600.0, 600, false), (840.0, 600, true), (880.0, 1200, true), (1200.0, 1200, false), (300.0, 600, true), (5000.0, 1200, true)] {
+            let r = review(&mut game, 1, "AhQd", &[act(0, "check", 0.0), act(1, "bet", bet)]).unwrap();
+            assert!(r.stopped.is_none(), "{:?}", r.stopped);
+            let row = &r.rows[1];
+            assert!(row.hero && amount(row) == want, "a bet of {bet} should be reviewed as {want}, got {} ({:?})", amount(row), row.actions);
+            assert_eq!(row.played_as.is_some(), named, "a bet of {bet}: played_as {:?}", row.played_as);
+            assert!(row.evs.len() == row.actions.len() && row.loss >= 0.0);
+        }
+        // a raise over the half-pot bet: the solve has one raise size, so any raise is reviewed as it
+        let r = review(&mut game, 0, "Qs9s", &[act(0, "check", 0.0), act(1, "bet", 600.0), act(0, "raise", 2500.0)]).unwrap();
+        assert!(r.stopped.is_none(), "{:?}", r.stopped);
+        assert!(r.rows[2].hero && matches!(r.rows[2].actions[r.rows[2].chosen].to_lowercase().as_str(), s if s.contains("raise") || s.contains("all")), "{:?}", r.rows[2].actions);
+    }
+}
