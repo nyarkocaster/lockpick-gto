@@ -3,9 +3,11 @@
   <div class="h-full overflow-hidden bg-paper text-ink font-body">
     <div class="h-full mx-auto px-6 pt-4 pb-3 flex flex-col max-w-[1560px]">
       <div class="shrink-0 flex items-center justify-between gap-4 flex-wrap">
-        <h1 class="font-display font-extrabold text-2xl leading-tight tracking-tight">{{ mode === "charts" ? "Practice the preflop charts" : mode === "boards" ? "Read the board" : mode === "progress" ? "Your progress in practice" : "Practice a solved spot" }}</h1>
+        <h1 class="font-display font-extrabold text-2xl leading-tight tracking-tight">{{ mode === "charts" ? "Practice the preflop charts" : mode === "paint" ? "Paint a preflop chart from memory" : mode === "deal" ? "Play a hand from the deal, heads-up" : mode === "boards" ? "Read the board" : mode === "progress" ? "Your progress in practice" : "Practice a solved spot" }}</h1>
         <div class="flex gap-1.5" role="tablist">
           <button class="pill" :class="mode === 'charts' ? 'pill-on' : ''" role="tab" :aria-selected="mode === 'charts'" @click="mode = 'charts'">Preflop charts</button>
+          <button class="pill" :class="mode === 'paint' ? 'pill-on' : ''" role="tab" :aria-selected="mode === 'paint'" data-paint-tab @click="mode = 'paint'">Paint a chart</button>
+          <button class="pill" :class="mode === 'deal' ? 'pill-on' : ''" role="tab" :aria-selected="mode === 'deal'" data-deal-tab @click="mode = 'deal'">A hand from the deal</button>
           <button class="pill" :class="mode === 'spots' ? 'pill-on' : ''" role="tab" :aria-selected="mode === 'spots'" @click="mode = 'spots'">Solved spots</button>
           <button class="pill" :class="mode === 'boards' ? 'pill-on' : ''" role="tab" :aria-selected="mode === 'boards'" data-boards-tab @click="mode = 'boards'">Read the board</button>
           <button class="pill" :class="mode === 'progress' ? 'pill-on' : ''" role="tab" :aria-selected="mode === 'progress'" data-progress-tab @click="mode = 'progress'">Progress</button>
@@ -13,6 +15,8 @@
       </div>
       <div class="flex-1 min-h-0 mt-2">
         <ChartDrill v-if="mode === 'charts'" />
+        <ChartPaint v-else-if="mode === 'paint'" />
+        <DealDrill v-else-if="mode === 'deal'" />
         <ProgressPanel v-else-if="mode === 'progress'" />
         <BoardDrill v-else-if="mode === 'boards'" :active="store.navView === 'practice'" />
         <div v-else class="h-full overflow-y-auto" data-practicehub>
@@ -69,11 +73,15 @@ import { SUIT_SYMBOL, showBoard } from "../../guided/data";
 import { dayKey, daysDone, markDone, pickOfDay, streak } from "../../guided/spotOfDay";
 import { useStore } from "../../store";
 import ChartDrill from "./ChartDrill.vue";
+import ChartPaint from "./ChartPaint.vue";
+import DealDrill from "./DealDrill.vue";
 import ProgressPanel from "./ProgressPanel.vue";
 import BoardDrill from "./BoardDrill.vue";
 
 const store = useStore();
-const mode = ref<"charts" | "spots" | "boards" | "progress">("charts");
+const mode = ref<"charts" | "paint" | "deal" | "spots" | "boards" | "progress">("charts");
+// a hand from the deal coming back from its flop asks for its own page
+watch(() => store.practicePage, (p) => { if (p === "deal") { mode.value = "deal"; store.practicePage = ""; } }, { immediate: true });
 const open = computed(() => store.tabs.filter((t) => t.ready));
 // ---- the spot of the day: one flop of the installed packs, picked by the date
 const packs = ref<api.Pack[]>([]); const packsRead = ref(false); const extra = ref(0); const done = ref<string[]>(daysDone());

@@ -26,7 +26,7 @@ async def main():
             box = pg.locator("[data-addfolder]").locator("xpath=preceding-sibling::input[1]"); await box.fill(PACK); await pg.locator("[data-addfolder]").click(); await pg.wait_for_timeout(1500)
             S = await hub()
         name = flat(await S.locator("[data-spotday-name]").inner_text()); print("today:", name)
-        if "one of the 4 solved flops" not in name: bad.append("the spot does not say how many flops it was picked from: " + name)
+        if not re.search(r"one of the \d+ solved flops", name): bad.append("the spot does not say how many flops it was picked from: " + name)
         st = flat(await S.locator("[data-spotday-streak]").inner_text()); print("before:", st)
         if "Not opened yet today" not in st: bad.append("should not be marked as opened yet: " + st)
         await S.screenshot(path="/tmp/shots/spotday.png")

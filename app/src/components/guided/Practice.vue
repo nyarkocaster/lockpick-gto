@@ -86,7 +86,7 @@
       <!-- the table, with the decision docked under it so nothing has to be scrolled to -->
       <section class="min-h-0 min-w-0 rounded-xl border border-rule bg-surface flex flex-col overflow-hidden">
         <div ref="stageEl" class="stage flex-1 min-h-0 overflow-y-auto">
-          <div v-if="error" class="m-3 rounded-lg border border-danger px-3 py-2 text-sm" role="alert">{{ error }} <button class="underline font-bold" @click="deal">Deal another hand</button></div>
+          <div v-if="error" class="m-3 rounded-lg border border-danger px-3 py-2 text-sm" role="alert">{{ error }} <button class="underline font-bold" @click="nextHand">{{ fromDeal ? "Back to the deal" : "Deal another hand" }}</button></div>
           <div v-if="cur" class="min-h-full flex flex-col items-center justify-center gap-1 px-3 py-3">
             <div class="text-center leading-tight">
               <div v-if="rotate && spotName" class="text-sm font-bold" data-spot>{{ spotName }}</div>
@@ -161,7 +161,7 @@
               <span class="text-sm">{{ shown.g.why }}</span>
               <span class="ml-auto flex gap-2">
                 <button v-if="canShow && !beside" class="p-btn" @click="$emit('show', shown.history)">Open this decision in the result</button>
-                <button v-if="paused" class="p-btn p-go" data-continue @click="resume">{{ over ? "Next hand" : "Carry on" }} <span class="key">Enter</span></button>
+                <button v-if="paused" class="p-btn p-go" data-continue @click="resume">{{ over ? (fromDeal ? "Next hand from the deal" : "Next hand") : "Carry on" }} <span class="key">Enter</span></button>
               </span>
             </div>
             <!-- while play goes on the answer is one line; the numbers show when play has stopped for it -->
@@ -192,7 +192,7 @@
           <div v-if="over" class="rounded-lg border border-rule px-3 py-2 text-sm" :class="shown ? 'mt-2' : ''" data-over>
             <div class="flex items-center gap-3 flex-wrap">
               <span><b>{{ endText }}</b> This hand: {{ handLoss > 0 ? `gave up ${cost(handLoss)}` : "nothing given up" }} over {{ handRows.length }} decision{{ handRows.length === 1 ? "" : "s" }}.</span>
-              <button v-if="!paused || !shown" class="p-btn p-go ml-auto" data-next @click="deal">Next hand <span class="key">Enter</span></button>
+              <button v-if="!paused || !shown" class="p-btn p-go ml-auto" data-next @click="nextHand">{{ fromDeal ? "Next hand from the deal" : "Next hand" }} <span class="key">Enter</span></button>
             </div>
             <span v-if="cur.note" class="block text-muted">{{ cur.note }}</span>
             <ul v-if="stopOn === 'end' && handRows.length" class="mt-1 space-y-0.5">
@@ -347,6 +347,18 @@ const rotate = ref(false);
 /** the hand dealt every time; empty: hands come as the solve holds them */
 const fixed = ref(props.initHand && props.initHand.length === 4 ? props.initHand : "");
 const fixedIn = ref(fixed.value);
+/** a hand from the deal that has reached its flop: this one hand is played, in the seat it was dealt to, and the
+ *  end of it goes back to the deal for the next one */
+const fromDeal = ref(false);
+if (store.dealHand && props.names.length === 2) {
+  const d = store.dealHand; store.dealHand = null; fromDeal.value = true;
+  // heads-up the big blind acts first after the flop (player 0) and the button last (player 1)
+  hero.value = d.seat === "SB" ? 1 : 0; fixed.value = d.hand; fixedIn.value = d.hand;
+}
+function nextHand() {
+  if (!fromDeal.value) return deal();
+  store.practicePage = "deal"; store.dealBack += 1; store.navView = "practice";
+}
 function setFixed() {
   const h = fixedIn.value.length === 4 ? fixedIn.value[0].toUpperCase() + fixedIn.value[1].toLowerCase() + fixedIn.value[2].toUpperCase() + fixedIn.value[3].toLowerCase() : "";
   if (fixedIn.value && !h) return;
@@ -597,7 +609,7 @@ let pending: number[] | null = null;
 let startMid = false;
 async function resume() {
   if (!paused.value) return;
-  if (over.value) { paused.value = false; return deal(); }
+  if (over.value) { paused.value = false; return nextHand(); }
   const next = pending; pending = null; paused.value = false;
   if (!next) return;
   busy.value = true; shown.value = null;
@@ -656,7 +668,7 @@ function onKey(ev: KeyboardEvent) {
   if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
   if (ev.key === "Enter" || ev.key === " ") {
     ev.preventDefault();
-    if (paused.value) void resume(); else if (over.value || error.value) void deal();
+    if (paused.value) void resume(); else if (over.value || error.value) void nextHand();
     return;
   }
   const n = Number(ev.key);

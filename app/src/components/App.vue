@@ -212,8 +212,14 @@ watch(() => store.navView, () => {
 watch(() => store.askOpenFlop, async (ask) => {
   if (!ask) return; store.askOpenFlop = null;
   try {
+    // a hand from the deal: the flop it played last time has done its work, so its tab goes before the new one opens
+    if (ask.deal && store.dealTab && store.tabs.some((t) => t.id === store.dealTab)) closeTab(store.dealTab);
     const e = await libraryPackEntry(ask.pack, ask.file); const r = await open2(e);
-    if (r.ok) { showResult("guided"); if (ask.practice) { await nextTick(); store.askPractice = store.shown[store.focusWin] ?? store.activeTab; } }
+    if (r.ok) {
+      showResult("guided"); const id = store.shown[store.focusWin] ?? store.activeTab;
+      if (ask.deal) store.dealTab = id;
+      if (ask.practice) { await nextTick(); store.askPractice = id; }
+    } else if (ask.deal) { store.dealHand = null; }
   } catch { /* the flop stays where it was */ }
 });
 // the Practice page asks for Practice on one of the open results

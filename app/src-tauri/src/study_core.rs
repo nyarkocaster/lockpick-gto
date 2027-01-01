@@ -2304,6 +2304,14 @@ pub struct Pack {
     /// what the spot is, when the sweep's spot file said (stack, the play before the flop, the bet sizes)
     pub title: String, pub detail: String,
     pub players: Vec<String>, pub flops: Vec<PackFlop>,
+    /// for a pack made from a preflop chart: the stack and ante of the chart and the play before the flop, written as
+    /// the chart writes its lines ("SB raise 2 > BB call"); 0 and empty otherwise
+    #[serde(default)]
+    pub stack_bb: f64,
+    #[serde(default)]
+    pub ante_bb: f64,
+    #[serde(default)]
+    pub preflop_line: String,
     /// false when the folder has gone (an unplugged drive, a moved folder)
     pub found: bool,
 }
@@ -2332,6 +2340,7 @@ fn read_pack(path: &str) -> Pack {
             if let Some(m) = key.get("made_from") {
                 let stack = n(m.get("stack_bb")); let ante = n(m.get("ante_bb_each"));
                 let line = s(m, "preflop_line");
+                pack.stack_bb = stack; pack.ante_bb = ante; pack.preflop_line = line.clone();
                 if stack > 0.0 && !line.is_empty() { pack.title = format!("{stack} bb {}, {}", if ante > 0.0 { "with an ante" } else { "no ante" }, line.replace(" > ", ", ")); }
                 pack.detail = [s(m, "bet_menu"), { let c = s(m, "chart"); if c.is_empty() { c } else { format!("ranges from the chart {c}") } }].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
             }

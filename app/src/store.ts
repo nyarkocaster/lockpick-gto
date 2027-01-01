@@ -210,7 +210,15 @@ export const useStore = defineStore("app", {
     /** a result tab the Practice page asks to open Practice on (0: none) */
     askPractice: 0,
     /** a flop of a library pack asked to be opened as a result (from the board drill) */
-    askOpenFlop: null as { pack: string; file: string; /** open Practice on it once it is on screen */ practice?: boolean } | null,
+    askOpenFlop: null as { pack: string; file: string; /** open Practice on it once it is on screen */ practice?: boolean; /** a hand from the deal going on to its flop: the tab replaces the last one opened this way */ deal?: boolean } | null,
+    /** a hand dealt before the flop that has reached it: Practice plays this one hand in this seat, then goes back to the deal */
+    dealHand: null as { hand: string; seat: "SB" | "BB" } | null,
+    /** counts the hands that came back from the flop, so the deal page deals the next one */
+    dealBack: 0,
+    /** the result tab the last hand from the deal was played on (0: none) */
+    dealTab: 0,
+    /** which page of Practice to show when it is opened next ("" leaves it as it is) */
+    practicePage: "" as string,
     /** a kind of decision Practice is asked to deal, from the weak spots on the Progress page (null: none) */
     practiceFocus: null as { street: string; facing: boolean } | null,
     preflopLine: null as null | { stack: number; ante: number; path: string; button: string; bigBlind: string },
