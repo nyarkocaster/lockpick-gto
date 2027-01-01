@@ -82,6 +82,8 @@ export const SHARPENING = "early look";
 export const studyProgress = () => call<[number, number, number, number]>("study_progress");
 export const studyCancel = () => call<void>("study_cancel");
 export const studyMemory = (spec: StudySpec) => call<[number, number]>("study_memory_estimate", { spec });
+/** the two ranges arriving at a point of the solve, as range text [first to act, last to act], to start a new spot from */
+export const studyRanges = (which: "base" | "locked", history: number[]) => call<[string, string]>("study_ranges", { which, history });
 export const studyNode = (which: "base" | "locked", history: number[]) =>
   call<NodeView>("study_node", { which, history });
 export const cpuThreads = () => call<number>("cpu_threads");

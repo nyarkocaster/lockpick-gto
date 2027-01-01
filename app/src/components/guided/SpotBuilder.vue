@@ -497,7 +497,7 @@
                 Solves the hand twice: balanced play first, then your best counter when that opponent plays their type's habits on every street. Pick a player type other than “Solid regular” in step 2 to choose the habit.
               </p>
               <p v-else class="hint max-w-[60ch] pb-1" data-pool-habit>
-                <b class="text-ink">From your hands: {{ poolHabit.label }}.</b> {{ poolHabit.source }} Solves the hand twice: balanced play first, then your best counter. The count says how often they fold, not with which hands, so the solve decides which hands change.
+                <b class="text-ink">From your hands: {{ poolHabit.label }}.</b> {{ poolHabit.source }} Solves the hand twice: balanced play first, then your best counter. The count says how often they do it, not with which hands, so the solve decides which hands change.
                 <button class="btn-quiet !py-0.5 ml-1" @click="poolHabit = null">Use the player type instead</button>
               </p>
             </div>

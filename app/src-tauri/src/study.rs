@@ -73,6 +73,12 @@ pub fn study_node(
     state.get(slot).lock().unwrap().view(which == "locked", &history)
 }
 
+/// The two ranges arriving at a point of the solve, as range text, for starting a new spot there.
+#[tauri::command]
+pub fn study_ranges(state: tauri::State<Slots>, slot: Option<u32>, which: String, history: Vec<usize>) -> Result<[String; 2], String> {
+    state.get(slot).lock().unwrap().ranges(which == "locked", &history)
+}
+
 /// Sets a played hand against the solve on screen: each of the player's decisions, priced for the exact hand held.
 #[tauri::command(async)]
 pub fn study_review(state: tauri::State<Slots>, slot: Option<u32>, which: String, hero: usize, hand: String, steps: Vec<ReviewStep>) -> Result<Review, String> {

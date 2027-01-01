@@ -300,6 +300,17 @@
                     <p v-if="sizeError" class="mt-1 text-xs text-danger font-bold" role="alert">{{ sizeError }}</p>
                   </div>
                 </details>
+                <details v-if="canFromHere" class="mt-2 rounded-lg border border-rule px-3 py-2" data-fromhere>
+                  <summary class="cursor-pointer text-sm font-bold">Solve again from the {{ streetNow }}, with the hands that get here</summary>
+                  <div class="mt-2 text-sm">
+                    <p class="hint">Starts a new spot on this {{ streetNow }}: the board as it stands, the pot and stacks as they are, and for each player exactly the hands this solve brings here, each as often as it arrives. A spot that starts later is far smaller, so it solves in seconds and can take more bet sizes or a tighter accuracy than the whole hand could. It opens in a new tab with the same bet sizes; change them there under Adjust.{{ view === "locked" ? " The hands are those of the solve against the habit or locks, which is the one on screen." : "" }}</p>
+                    <div class="mt-2 flex items-center gap-3">
+                      <button class="btn-quiet" :disabled="!!fromHereBusy" data-fromhere-go @click="solveFromHere">{{ fromHereBusy || "Solve from here in a new tab" }}</button>
+                      <span class="text-xs text-muted">Pot {{ fmt(node.pot) }}, {{ fmt(node.stack - node.bets[0]) }} behind.</span>
+                    </div>
+                    <p v-if="fromHereError" class="mt-1 text-xs text-danger font-bold" role="alert">{{ fromHereError }}</p>
+                  </div>
+                </details>
               </div>
             <section v-if="node.kind === 'player' && selectedCell !== null && node.grid[selectedCell]" class="panel mt-2" aria-label="The hand picked in the chart">
               <div class="flex items-center justify-between">
@@ -936,6 +947,31 @@ async function solveSimpler() {
   finally { window.clearInterval(t); simplerBusy.value = ""; }
 }
 const toggleSave = () => { if (saveOpen.value) saveOpen.value = false; else openSave(); };
+// ---- solve again from a later street: a new spot that starts at the first decision of the turn or river on screen,
+// with the two ranges the solve brings there. Only where a street begins: nobody has bet and the first player acts.
+const streetNow = computed(() => (node.value?.board.length === 5 ? "river" : node.value?.board.length === 4 ? "turn" : "flop"));
+const canFromHere = computed(() => { const v = node.value; return !!v && !!lastPayload && !!props.openNew && !fromFile.value && !sharpening.value && !summary.value?.icm && v.kind === "player" && v.player === 0 && v.bets[0] === v.bets[1] && v.board.length > board.value.length && v.stack - v.bets[0] > 0; });
+const fromHereBusy = ref(""); const fromHereError = ref("");
+async function solveFromHere() {
+  const v = node.value; if (!v || !lastPayload || fromHereBusy.value) return;
+  fromHereBusy.value = "Reading the hands that get here…"; fromHereError.value = "";
+  let t = 0;
+  try {
+    const [oop, ip] = await sapi.studyRanges(view.value, [...history.value]);
+    const id = (c: string) => RANK_CHARS.indexOf(c[0]) * 4 + SUIT_CHARS.indexOf(c[1]);
+    // the flop in the order the spot was set up with, then the later cards as the solve dealt them
+    const flop = lastPayload.board.slice(0, 3); const later = v.board.map(id).filter((c) => !flop.includes(c));
+    const { tree_edits: _gone, ...overrides } = lastPayload.overrides as Record<string, unknown> & { tree_edits?: unknown };
+    const street = streetNow.value; const line = crumbs.value.filter(Boolean).join(", ");
+    const p: Custom2 = { res: { ...lastPayload.res, oopRange: oop, ipRange: ip, pot: v.pot, stack: v.stack - v.bets[0], description: `${lastPayload.res.description}${line ? ` Then: ${line}.` : ""} Solved again from the ${street}.` },
+      format: lastPayload.format, chips: lastPayload.chips, board: [...flop, ...later], profile: null, overrides, autoSizes: false };
+    fromHereBusy.value = `Solving from the ${street}…`;
+    t = window.setInterval(async () => { try { const [, it, , ex] = await sapi.studyProgress(); fromHereBusy.value = `Solving from the ${street}… step ${it}${ex < 1e5 && it ? `, within ${ex.toFixed(2)}%` : ""}`; } catch { /* keep the last reading */ } }, 600);
+    const r = await props.openNew?.(p, `From the ${street}: ${boardText(v.board)} · ${built.value.description}`);
+    if (r && !r.ok) fromHereError.value = r.error || "That solve did not finish.";
+  } catch (e) { fromHereError.value = String((e as Error).message ?? e).replace(/^Error: /, ""); }
+  finally { if (t) window.clearInterval(t); fromHereBusy.value = ""; }
+}
 // ---- one more size at this decision: the same spot with one line added to its bet tree, solved in a new tab
 const sizeOpen = ref(false); const sizePct = ref(150); const sizeTimes = ref(4); const sizeBusy = ref(""); const sizeError = ref("");
 const facingBet = computed(() => { const v = node.value; return !!v && v.kind === "player" && v.bets[0] !== v.bets[1]; });

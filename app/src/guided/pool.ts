@@ -155,7 +155,7 @@ export function poolReadings(p: PoolHabits): PoolReading[] {
 export interface MeasuredHabit {
   /** shown wherever the habit is named, e.g. "Folds too easily, river"; kept short for the result page's tab */
   label: string;
-  street: PoolStreet; effect: "fold_more" | "fold_less"; strength: number;
+  street: PoolStreet; effect: "fold_more" | "fold_less" | "bet_more" | "bet_less" | "raise_less"; strength: number;
   /** where it came from, in words: whose play, how many bets, the two figures */
   source: string;
 }
@@ -177,4 +177,49 @@ export function habitFromReading(rd: PoolReading, whose: string): MeasuredHabit 
     street: rd.street, effect: more ? "fold_more" : "fold_less", strength,
     source: `${whose} folded ${pc(rd.folds)} of the time facing a ${rd.street} bet (${made} of ${rd.n}), where a bluff breaks even at ${pc(rd.need)}. Solved as: ${pc(strength)} of their ${more ? "calls and raises on the " + rd.street + " become folds" : "folds on the " + rd.street + " become calls"}.`,
   };
+}
+
+// ---- betting when checked to, and raising. There is no break-even figure to set these against, as there is for
+// folding, so the reference is a rule of thumb and is said to be one: across ordinary spots balanced play bets
+// somewhere between a third and two thirds of the time when checked to, and raises a bet somewhere between one time
+// in twenty and one in seven. A reading is given only when the whole range the count allows is outside that.
+export const THUMB_BET: [number, number] = [0.35, 0.65];
+export const THUMB_RAISE: [number, number] = [0.05, 0.15];
+export type OtherKind = "bets_checked_to" | "raises";
+export interface OtherReading {
+  street: PoolStreet; kind: OtherKind; n: number; made: number; share: number; low: number; high: number;
+  verdict: "more" | "less"; text: string; habit: MeasuredHabit | null;
+}
+/** The clear readings only (nothing is returned for a count that is small or inside the rule of thumb). */
+export function otherReadings(p: PoolHabits, whose: string): OtherReading[] {
+  const out: OtherReading[] = [];
+  const clamp = (x: number) => Math.round(Math.min(MEASURED_MAX, Math.max(MEASURED_MIN, x)) * 100) / 100;
+  for (const r of p.rows) {
+    const bet = r.checkedTo, faced = r.faced;
+    if (bet.n >= POOL_FEW) {
+      const share = bet.bets / bet.n; const [low, high] = likelyRange(bet.bets, bet.n); const mid = 0.5;
+      const base = { street: r.street, kind: "bets_checked_to" as OtherKind, n: bet.n, made: bet.bets, share, low, high };
+      const ref = `a rule of thumb for balanced play is ${pc(THUMB_BET[0])} to ${pc(THUMB_BET[1])}, depending on the spot`;
+      if (low > THUMB_BET[1]) {
+        const strength = clamp((share - mid) / (1 - mid));
+        out.push({ ...base, verdict: "more", text: `Bet ${pc(share)} of the time when checked to on the ${r.street} (${bet.bets} of ${bet.n}); ${ref}. Even the low end of what this sample allows (${pc(low)}) is above that: many of these bets are weak, so calling and raising lighter gains.`,
+          habit: { label: `Bets too often when checked to, ${r.street}`, street: r.street, effect: "bet_more", strength, source: `${whose} bet ${pc(share)} of the time when checked to on the ${r.street} (${bet.bets} of ${bet.n}); ${ref}. Solved as: ${pc(strength)} of their checks on the ${r.street} become bets.` } });
+      } else if (high < THUMB_BET[0]) {
+        const strength = clamp(1 - share / mid);
+        out.push({ ...base, verdict: "less", text: `Bet ${pc(share)} of the time when checked to on the ${r.street} (${bet.bets} of ${bet.n}); ${ref}. Even the high end of what this sample allows (${pc(high)}) is below that: their checks hide good hands, and their bets mean more than usual.`,
+          habit: { label: `Rarely bets when checked to, ${r.street}`, street: r.street, effect: "bet_less", strength, source: `${whose} bet ${pc(share)} of the time when checked to on the ${r.street} (${bet.bets} of ${bet.n}); ${ref}. Solved as: ${pc(strength)} of their bets on the ${r.street} become checks.` } });
+      }
+    }
+    if (faced.n >= POOL_FEW) {
+      const share = faced.raises / faced.n; const [low, high] = likelyRange(faced.raises, faced.n);
+      if (high < THUMB_RAISE[0]) {
+        const strength = clamp(1 - share / 0.1);
+        const ref = `a rule of thumb for balanced play is ${pc(THUMB_RAISE[0])} to ${pc(THUMB_RAISE[1])}`;
+        out.push({ street: r.street, kind: "raises", n: faced.n, made: faced.raises, share, low, high, verdict: "less",
+          text: `Raised ${pc(share)} of the ${r.street} bets faced (${faced.raises} of ${faced.n}); ${ref}. Even the high end of what this sample allows (${pc(high)}) is below that: thin bets for value are safer against them, and a raise when it comes is a strong hand.`,
+          habit: { label: `Rarely raises, ${r.street}`, street: r.street, effect: "raise_less", strength, source: `${whose} raised ${pc(share)} of the ${r.street} bets faced (${faced.raises} of ${faced.n}); ${ref}. Solved as: ${pc(strength)} of their raises on the ${r.street} become calls.` } });
+      }
+    }
+  }
+  return out;
 }

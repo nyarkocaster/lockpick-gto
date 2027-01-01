@@ -33,6 +33,7 @@ fn main() {
             study_solve,
             study_pick_sizes,
             study_node,
+            study_ranges,
             study_relock,
             study_shelve,
             study_unshelve,

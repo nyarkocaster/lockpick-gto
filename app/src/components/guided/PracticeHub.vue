@@ -17,6 +17,20 @@
         <BoardDrill v-else-if="mode === 'boards'" :active="store.navView === 'practice'" />
         <div v-else class="h-full overflow-y-auto" data-practicehub>
           <p class="explain text-sm text-muted max-w-[80ch]">Practice deals hands through a solve. You play one seat, the other player plays as the solve does, and every play is graded and priced. It runs on any result: one you have just solved, one from the library, or a hand of your own.</p>
+          <section class="panel mt-3" data-spotday>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div class="min-w-0 flex-1">
+                <h2 class="font-display font-extrabold text-lg">Spot of the day</h2>
+                <p v-if="today" class="mt-0.5 text-sm" data-spotday-name><b>{{ today.pack.title || today.pack.name }}</b> on <span class="tabular-nums font-bold">{{ flopText(today.flop.flop) }}</span><span class="text-muted"> · one of the {{ today.of.toLocaleString() }} solved flops in the packs on this computer</span></p>
+                <p v-else-if="packsRead" class="mt-0.5 text-sm" data-spotday-none>No pack is installed yet. Add one in the Library and a solved spot is picked from it each day.</p>
+                <p class="hint">Picked by today's date from the packs already on this computer, so nothing is fetched and the spot is the same all day. It opens at once, because a pack's flops are already solved.</p>
+              </div>
+              <span v-if="today" class="text-sm text-muted" data-spotday-streak>{{ doneToday ? "Opened today" : "Not opened yet today" }}<template v-if="run > 1"> · {{ run }} days in a row</template></span>
+              <button v-if="today" class="btn-go" data-spotday-go @click="playToday">Practise it</button>
+              <button v-if="today" class="btn-plain" title="A different flop from the packs, for when today's is done" data-spotday-more @click="extra++">Another one</button>
+              <button v-if="!today && packsRead" class="btn-plain" @click="store.navView = 'library'">Open the library</button>
+            </div>
+          </section>
           <div class="mt-3 grid gap-3 grid-cols-3">
             <section class="panel">
               <h2 class="font-display font-extrabold text-lg">A result that is open</h2>
@@ -49,7 +63,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, onMounted, ref, watch } from "vue";
+import * as api from "../../guided/api";
+import { SUIT_SYMBOL, showBoard } from "../../guided/data";
+import { dayKey, daysDone, markDone, pickOfDay, streak } from "../../guided/spotOfDay";
 import { useStore } from "../../store";
 import ChartDrill from "./ChartDrill.vue";
 import ProgressPanel from "./ProgressPanel.vue";
@@ -58,6 +75,20 @@ import BoardDrill from "./BoardDrill.vue";
 const store = useStore();
 const mode = ref<"charts" | "spots" | "boards" | "progress">("charts");
 const open = computed(() => store.tabs.filter((t) => t.ready));
+// ---- the spot of the day: one flop of the installed packs, picked by the date
+const packs = ref<api.Pack[]>([]); const packsRead = ref(false); const extra = ref(0); const done = ref<string[]>(daysDone());
+async function readPacks() { try { packs.value = await api.libraryPacks(); } catch { packs.value = []; } packsRead.value = true; }
+onMounted(readPacks);
+watch(() => store.navView, (v) => { if (v === "practice") { readPacks(); done.value = daysDone(); } });
+const today = computed(() => pickOfDay(packs.value, dayKey(), extra.value));
+const doneToday = computed(() => done.value.includes(dayKey()));
+const run = computed(() => streak(done.value));
+const flopText = (f: string) => showBoard((f.match(/.{2}/g) ?? []) as string[]).map((c) => c[0] + SUIT_SYMBOL[c[1]]).join(" ");
+function playToday() {
+  const t = today.value; if (!t) return;
+  markDone(); done.value = daysDone();
+  store.askOpenFlop = { pack: t.pack.id, file: t.flop.file, practice: true };
+}
 </script>
 
 <style scoped>

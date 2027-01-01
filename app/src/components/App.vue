@@ -211,7 +211,10 @@ watch(() => store.navView, () => {
 // the board drill asks for one flop of a pack to be opened as a result
 watch(() => store.askOpenFlop, async (ask) => {
   if (!ask) return; store.askOpenFlop = null;
-  try { const e = await libraryPackEntry(ask.pack, ask.file); const r = await open2(e); if (r.ok) showResult("guided"); } catch { /* the flop stays where it was */ }
+  try {
+    const e = await libraryPackEntry(ask.pack, ask.file); const r = await open2(e);
+    if (r.ok) { showResult("guided"); if (ask.practice) { await nextTick(); store.askPractice = store.shown[store.focusWin] ?? store.activeTab; } }
+  } catch { /* the flop stays where it was */ }
 });
 // the Practice page asks for Practice on one of the open results
 watch(() => store.askPractice, async (id) => {

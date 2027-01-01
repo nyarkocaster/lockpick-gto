@@ -210,6 +210,11 @@ fn handle(mut req: tiny_http::Request, slots: Arc<Slots>, prog: Arc<StudyProgres
             Ok(serde_json::to_value(v).unwrap())
         }
         "study_range_grid" => Ok(json!(range_grid(args["range"].as_str().unwrap_or(""))?)),
+        "study_ranges" => {
+            let which = args["which"].as_str().unwrap_or("base").to_string();
+            let hist: Vec<usize> = serde_json::from_value(args["history"].clone()).unwrap_or_default();
+            Ok(json!(state.lock().unwrap().ranges(which == "locked", &hist)?))
+        }
         "study_node" => {
             let which = args["which"].as_str().unwrap_or("base").to_string();
             let hist: Vec<usize> = serde_json::from_value(args["history"].clone()).unwrap_or_default();

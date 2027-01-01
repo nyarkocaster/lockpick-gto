@@ -210,7 +210,7 @@ export const useStore = defineStore("app", {
     /** a result tab the Practice page asks to open Practice on (0: none) */
     askPractice: 0,
     /** a flop of a library pack asked to be opened as a result (from the board drill) */
-    askOpenFlop: null as { pack: string; file: string } | null,
+    askOpenFlop: null as { pack: string; file: string; /** open Practice on it once it is on screen */ practice?: boolean } | null,
     /** a kind of decision Practice is asked to deal, from the weak spots on the Progress page (null: none) */
     practiceFocus: null as { street: string; facing: boolean } | null,
     preflopLine: null as null | { stack: number; ante: number; path: string; button: string; bigBlind: string },

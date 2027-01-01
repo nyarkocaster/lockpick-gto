@@ -87,3 +87,42 @@ ok(mh.effect === "fold_less" && near(mh.strength, 0.7) && mh.label === "Calls to
 ok(habitFromReading(poolReadings(poolHabits(session(40, 15)))[2], "x") === null && habitFromReading(poolReadings(poolHabits(session(10, 10)))[2], "x") === null, "no habit from an unclear or small count");
 mh = habitFromReading(poolReadings(poolHabits(session(60, 60)))[2], "x")!;
 ok(mh.strength === MEASURED_MAX && MEASURED_MIN === 0.05, "the strength is capped: " + mh.strength);
+
+
+// betting when checked to, and raising: a reading only when the count is clearly outside the rule of thumb
+import { otherReadings } from "../src/guided/pool";
+const hand2 = (i: number, turn: "bet" | "check", river: "raise" | "call") => `PokerStars Hand #7${i}: Hold'em No Limit ($1/$2 USD) - 2026/01/01 12:00:00 ET
+Table 'T' 2-max Seat #1 is the button
+Seat 1: Bo ($200 in chips)
+Seat 2: Hero ($200 in chips)
+Bo: posts small blind $1
+Hero: posts big blind $2
+*** HOLE CARDS ***
+Dealt to Hero [Ah Kd]
+Bo: raises $2 to $4
+Hero: calls $2
+*** FLOP *** [Ks 7d 2c]
+Hero: checks
+Bo: checks
+*** TURN *** [Ks 7d 2c] [9h]
+Hero: checks
+Bo: ${turn === "bet" ? "bets $4\nHero: calls $4" : "checks"}
+*** RIVER *** [Ks 7d 2c 9h] [3s]
+Hero: bets $8
+Bo: ${river === "raise" ? "raises $16 to $24\nHero: folds" : "calls $8"}
+*** SUMMARY ***
+Board [Ks 7d 2c 9h 3s]`;
+// Bo never bets the flop when checked to (0 of 80), bets the turn 72 of 80, and never raises the river bet (0 of 80:
+// with 40 the range the sample allows still reaches 9%, so nothing would be said)
+let o = otherReadings(poolHabits(Array.from({ length: 80 }, (_, i) => hand2(i, i < 72 ? "bet" : "check", "call")).join("\n\n\n")), "Bo");
+const get = (k: string) => o.find((x) => `${x.street}:${x.kind}:${x.verdict}` === k);
+ok(!!get("flop:bets_checked_to:less") && get("flop:bets_checked_to:less")!.habit!.effect === "bet_less" && get("flop:bets_checked_to:less")!.habit!.strength === 0.9, "never bets the flop when checked to: " + JSON.stringify(o.map((x) => [x.street, x.kind, x.verdict])));
+const tb = get("turn:bets_checked_to:more")!;
+// 90% where about half is usual: (0.9 - 0.5) / 0.5 = 0.8 of the checks become bets
+ok(!!tb && tb.habit!.effect === "bet_more" && near(tb.habit!.strength, 0.8) && tb.habit!.label === "Bets too often when checked to, turn" && /72 of 80/.test(tb.habit!.source) && /rule of thumb/.test(tb.text) && tb.habit!.source.startsWith("Bo bet"), "bets the turn too often: " + JSON.stringify(tb));
+const rr = get("river:raises:less")!;
+ok(!!rr && rr.habit!.effect === "raise_less" && rr.habit!.strength === 0.9 && rr.habit!.label === "Rarely raises, river", "never raises the river: " + JSON.stringify(rr));
+// a count inside the rule of thumb, or a small one, gives nothing
+o = otherReadings(poolHabits(Array.from({ length: 40 }, (_, i) => hand2(i, i < 20 ? "bet" : "check", i < 4 ? "raise" : "call")).join("\n\n\n")), "Bo");
+ok(!o.some((x) => x.street === "turn") && !o.some((x) => x.kind === "raises"), "half the time, and one raise in ten: nothing to say " + JSON.stringify(o.map((x) => [x.street, x.kind])));
+ok(otherReadings(poolHabits(Array.from({ length: 12 }, (_, i) => hand2(i, "bet", "call")).join("\n\n\n")), "Bo").length === 0, "too few");

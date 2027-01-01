@@ -1116,4 +1116,38 @@ mod review_tests {
         assert!(r.stopped.is_none(), "{:?}", r.stopped);
         assert!(r.rows[2].hero && matches!(r.rows[2].actions[r.rows[2].chosen].to_lowercase().as_str(), s if s.contains("raise") || s.contains("all")), "{:?}", r.rows[2].actions);
     }
+
+    /// The hands that arrive at a later point, as range text: the start gives back the ranges set up; after a check
+    /// the checking player holds each hand as often as the solve checks it; board cards are in nobody's range.
+    #[test]
+    fn the_ranges_arriving_at_a_point_read_back_as_range_text() {
+        use study_core::ranges_at;
+        let raw = json!({"players": ["SB", "BB"], "effective_stack_bb": 100, "pot_bb": 10, "board": "2c3d7h8s9c",
+            "ranges": {"SB": "AA,JJ", "BB": "QQ,2h2d:0.5"}, "bet_tree": {"river": {"bet": [1.0], "raise": []}}, "target_exploitability_pct": 0.05, "max_seconds": 30});
+        let spot = parse_spot(&raw).unwrap();
+        let mut game = build(&spot).unwrap();
+        game.allocate_memory(false);
+        run(&mut game, &spot, 30.0, "test");
+        let count = |t: &str| t.split(',').filter(|x| !x.is_empty()).count();
+        let [first, last] = ranges_at(&mut game, &[]).unwrap();
+        assert_eq!(count(&first), 7, "six queens and the one pair of twos named: {first}");
+        assert!(first.contains("2h2d:0.500") && !first.contains("2c"), "{first}");
+        assert_eq!(count(&last), 12, "{last}");
+        assert!(!last.contains(':'), "every hand at full weight at the start: {last}");
+        // after the first player checks (action 0), the last player bets all the aces and half the jacks: at the
+        // point after that bet the jacks are held half as often as the aces
+        let check = 0usize;
+        let bet = game_bet_index(&mut game, &[check]);
+        let [_, bettor] = ranges_at(&mut game, &[check, bet]).unwrap();
+        let jj: Vec<f64> = bettor.split(',').filter(|h| h.starts_with('J')).map(|h| h.split_once(':').map_or(1.0, |x| x.1.parse().unwrap())).collect();
+        assert_eq!(jj.len(), 6, "{bettor}");
+        let mean = jj.iter().sum::<f64>() / 6.0;
+        assert!((mean - 0.5).abs() < 0.03, "jacks arrive about half as often as aces after a pot-sized bet: {mean} ({bettor})");
+        assert!(bettor.split(',').filter(|h| h.starts_with('A')).all(|h| !h.contains(':')), "{bettor}");
+    }
+
+    fn game_bet_index(game: &mut PostFlopGame, history: &[usize]) -> usize {
+        game.back_to_root(); for &a in history { game.play(a); }
+        game.available_actions().iter().position(|a| matches!(a, Action::Bet(_))).unwrap()
+    }
 }

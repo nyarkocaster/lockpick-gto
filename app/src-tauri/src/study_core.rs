@@ -281,6 +281,18 @@ impl StudyState {
         Ok(if locked { self.locked.as_mut().unwrap() } else { self.base.as_mut().unwrap() })
     }
 
+    /// The two ranges arriving at a point of the solve, as range text (see `ranges_at`).
+    pub fn ranges(&mut self, locked: bool, history: &[usize]) -> Result<[String; 2], String> {
+        if let Some(lib) = self.lib.as_mut() {
+            if lib.needs_turn(history)?.is_some() { return Err(TURN_NOT_SOLVED.into()); }
+            lib.show_locked = locked;
+            let r = ranges_at(lib, history);
+            lib.show_locked = false;
+            return r;
+        }
+        ranges_at(self.game(locked)?, history)
+    }
+
     pub fn view(&mut self, locked: bool, history: &[usize]) -> Result<NodeView, String> {
         let key = (locked, history.to_vec());
         if let Some(v) = self.cache.get(&key) {
@@ -1352,6 +1364,33 @@ fn action_label(a: &Action) -> (String, i32) {
         Action::Chance(c) => (card_to_string(*c).unwrap_or_default(), 0),
         _ => ("?".into(), 0),
     }
+}
+
+/// The hands each player still holds at a point of the solve, as range text ("AhKd:0.53,..."), each hand's weight
+/// set against the player's most likely hand. This is what the solve itself says arrives there, ready to start a new
+/// spot from. Hands under a thousandth of the largest are left out.
+pub fn ranges_at<G: Solved>(game: &mut G, history: &[usize]) -> Result<[String; 2], String> {
+    game.back_to_root();
+    game.apply_history(history);
+    if game.is_terminal_node() { return Err("The hand is over at this point.".into()); }
+    let board = game.current_board();
+    let mut out = [String::new(), String::new()];
+    for p in 0..2 {
+        let w = game.weights(p); let cards = game.private_cards(p);
+        let live = |c: (u8, u8)| !board.contains(&c.0) && !board.contains(&c.1);
+        let top = w.iter().zip(&cards).filter(|(_, &c)| live(c)).map(|(&x, _)| x).fold(0.0f32, f32::max);
+        if top <= 0.0 { return Err("One of the players has no hands left at this point.".into()); }
+        let mut parts: Vec<String> = vec![];
+        for (&x, &c) in w.iter().zip(&cards) {
+            let rel = x / top;
+            if !live(c) || rel < 0.001 { continue; }
+            let (hi, lo) = if c.0 > c.1 { (c.0, c.1) } else { (c.1, c.0) };
+            let hand = format!("{}{}", card_to_string(hi).unwrap_or_default(), card_to_string(lo).unwrap_or_default());
+            parts.push(if rel > 0.9995 { hand } else { format!("{hand}:{:.3}", rel) });
+        }
+        out[p] = parts.join(",");
+    }
+    Ok(out)
 }
 
 pub fn node_view<G: Solved>(game: &mut G, history: &[usize]) -> Result<NodeView, String> {

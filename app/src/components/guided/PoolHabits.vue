@@ -48,13 +48,24 @@
         <button v-if="measured(rd)" class="btn-quiet !py-0.5 shrink-0 self-start" :data-pool-solve="rd.street" :title="measured(rd)!.source" @click="emit('solve', measured(rd)!)">Solve against this</button>
       </li>
     </ul>
+    <template v-if="others.length">
+      <h4 class="mt-3 text-sm font-bold">How they bet and raise</h4>
+      <p class="hint mt-1 text-xs">There is no break-even figure for betting or raising, so these are set against a rule of thumb for balanced play, not a solve, and only shown when the count is clearly outside it.</p>
+      <ul class="mt-1 space-y-1 text-xs" data-pool-others>
+        <li v-for="o in others" :key="o.street + o.kind" class="flex gap-2" :data-pool-other="`${o.street}:${o.kind}:${o.verdict}`">
+          <span class="w-10 shrink-0 font-bold capitalize">{{ o.street }}</span>
+          <span class="flex-1">{{ o.text }}</span>
+          <button v-if="o.habit" class="btn-quiet !py-0.5 shrink-0 self-start" :data-pool-solve="`${o.street}:${o.kind}`" :title="o.habit.source" @click="emit('solve', o.habit)">Solve against this</button>
+        </li>
+      </ul>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { LEAKS } from "../../guided/data";
-import { habitFromReading, poolHabits, poolReadings, type MeasuredHabit, type PoolReading, type Verdict } from "../../guided/pool";
+import { habitFromReading, otherReadings, poolHabits, poolReadings, type MeasuredHabit, type PoolReading, type Verdict } from "../../guided/pool";
 
 const props = defineProps<{ text: string }>();
 const emit = defineEmits<{ (e: "solve", habit: MeasuredHabit): void }>();
@@ -69,5 +80,6 @@ const habitLabel = (id: string) => LEAKS.find((l) => l.id === id)?.label ?? id;
 /** whose play the count is of, in words */
 const whose = computed(() => (who.value === "others" ? (pool.value.hero ? "Your opponents" : "The other players") : who.value === "all" ? "All players" : who.value));
 const measured = (rd: PoolReading) => habitFromReading(rd, whose.value);
+const others = computed(() => otherReadings(pool.value, whose.value));
 const clear = (v: Verdict) => v === "folds_more" || v === "folds_less";
 </script>
