@@ -258,16 +258,17 @@ static void leaf(const Node *n, int hero, double **reach, double *out) {
 // write one training record for a river start taken from a finished full solve: v is the hero's value vector on this river card
 #define KREC 64
 static FILE *DUMPF = 0; static double ROOTMASS[MAXN]; static uint64_t dseed = 88172645463325252ULL; static long ndump = 0;
+static double THINMIN = 0.02, HMIN = 0.02;   // record filters: least share of a seat's starting range still in, least weight of a hand in the seat's range
 static void dump(const Node *n, int hero, double **r2, const double *v) {
     if (STK - n->base <= 1e-6) return; int nhh = nh[hero];
-    for (int p = 0; p < N; p++) if (n->inmask >> p & 1) { double m = 0; for (int h = 0; h < nh[p]; h++) m += r2[p][h]; if (m < 0.02 * ROOTMASS[p]) return; }
+    for (int p = 0; p < N; p++) if (n->inmask >> p & 1) { double m = 0; for (int h = 0; h < nh[p]; h++) m += r2[p][h]; if (m < THINMIN * ROOTMASS[p]) return; }
     double win[nhh], lev[nhh], any[nhh]; Desc d; float (*f6)[NF] = malloc(nhh * sizeof(float[NF])); describe(n, hero, r2, &d, win, lev, any, f6);
-    int ok[nhh], no = 0; for (int h = 0; h < nhh; h++) if (any[h] > 0 && d.rmaxh > 0 && r2[hero][h] / d.rmaxh >= 0.02) ok[no++] = h;
+    int ok[nhh], no = 0; for (int h = 0; h < nhh; h++) if (any[h] > 0 && d.rmaxh > 0 && r2[hero][h] / d.rmaxh >= HMIN) ok[no++] = h;
     if (no >= 8) { float rec[4 + MAXN * 43 + KREC * (NF + 2)]; memset(rec, 0, sizeof rec); rec[0] = d.ni; rec[1] = d.hi; rec[2] = d.spr; rec[3] = N;
         for (int a = 0; a < d.ni; a++) memcpy(rec + 4 + a * 43, d.seatv[a], 43 * sizeof(float));
         for (int k = 0; k < KREC && k < no; k++) { dseed ^= dseed << 13; dseed ^= dseed >> 7; dseed ^= dseed << 17; int j = k + (int)(dseed % (uint64_t)(no - k)); int h = ok[j]; ok[j] = ok[k]; ok[k] = h;
             float *x = rec + 4 + MAXN * 43 + k * (NF + 2); for (int i = 0; i < NF; i++) x[i] = f6[h][i];
-            x[NF] = (float)((v[h] / any[h] + n->inv[hero]) / n->pot - f6[h][0]); x[NF + 1] = (float)(r2[hero][h] / d.rmaxh); }
+            x[NF] = (float)((v[h] / any[h] + n->inv[hero]) / n->pot - f6[h][0]); x[NF + 1] = (float)fmax(r2[hero][h] / d.rmaxh, 0.005); }
         fwrite(rec, sizeof(float), sizeof rec / sizeof(float), DUMPF); ndump++; }
     free(f6);
 }
@@ -333,7 +334,7 @@ static void oracle(int id, const float *ST, double **rT, double **rU) {
             for (int p = 0; p < N; p++) for (int h = 0; h < nh[p]; h++) { int dead = hc[p][h][0] == card || hc[p][h][1] == card; aT[p][h] = dead ? 0 : rT[p][h]; aU[p][h] = dead ? 0 : rU[p][h]; }
             if (!showdown_only) { memset(SCR + RBASE, 0, rmax * sizeof(float)); memset(SCS + RBASE, 0, rmax * sizeof(float));
                 for (int t = 1; t <= OSTEPS; t++) for (int hero = 0; hero < N; hero++) if (n->inmask >> hero & 1) { double v[nh[hero]]; walk(n->child[0], hero, aT, SCR, SCS, TRAIN, t, 0, v); } nsolved++; }
-            for (int hero = 0; hero < N; hero++) if (n->inmask >> hero & 1) { int m = nh[hero]; double v[m], b[m]; walk(n->child[0], hero, aU, SCS, SCS, AVG, 0, 0, v); walk(n->child[0], hero, aU, SCS, SCS, BR, 0, 0, b);
+            for (int hero = 0; hero < N; hero++) if (n->inmask >> hero & 1) { int m = nh[hero]; double v[m], b[m]; walk(n->child[0], hero, aU, SCS, SCS, AVG, 0, 0, v); if (DUMPF) dump(n, hero, aU, v); walk(n->child[0], hero, aU, SCS, SCS, BR, 0, 0, b);
                 for (int h = 0; h < m; h++) if (!(hc[hero][h][0] == card || hc[hero][h][1] == card)) { acc[hero][h] += v[h]; accb[hero][h] += b[h]; cnt[hero][h]++; } } }
         use_board(NR);
         for (int hero = 0; hero < N; hero++) if (n->inmask >> hero & 1) { int m = nh[hero]; float **cv = &CV[id * MAXN + hero], **cb = &CB[id * MAXN + hero]; if (!*cv) { *cv = calloc(m, sizeof(float)); *cb = calloc(m, sizeof(float)); }
@@ -405,13 +406,14 @@ int main(int argc, char **argv) {
         float *R = calloc(sz, sizeof(float)), *SD = calloc(sz, sizeof(float)), *SPREV = 0; SCR = calloc(sz, sizeof(float)); SCS = calloc(sz, sizeof(float));
         CV = calloc((size_t)nn * MAXN, sizeof(float *)); CB = calloc((size_t)nn * MAXN, sizeof(float *)); DELTA = calloc((size_t)nn * MAXN, sizeof(float *)); OSTEPS = getenv("NT_OSTEPS") ? atoi(getenv("NT_OSTEPS")) : steps;
         int rounds = getenv("NT_ROUNDS") ? atoi(getenv("NT_ROUNDS")) : 0; if (getenv("NT_DAMP")) DAMP = atof(getenv("NT_DAMP")); double t00 = omp_get_wtime();
+        if (getenv("NT_RECOUT")) { DUMPF = fopen(getenv("NT_RECOUT"), "ab"); for (int p = 0; p < N; p++) { ROOTMASS[p] = 0; for (int h = 0; h < nh[p]; h++) ROOTMASS[p] += hw[p][h]; } if (getenv("NT_THINMIN")) THINMIN = atof(getenv("NT_THINMIN")); if (getenv("NT_HMIN")) HMIN = atof(getenv("NT_HMIN")); }
         for (int rd_ = 0; rd_ <= rounds; rd_++) {
             memset(R, 0, total * sizeof(float)); memset(SD, 0, total * sizeof(float)); DL = 1; LEAFMODE = NET && !getenv("NT_NONET") ? 1 : 2; char buf[100]; snprintf(buf, 100, "round %d, turn alone", rd_); train(R, SD, steps, buf); DL = 0;
             if (getenv("NT_MIX")) { norm_turn(SD); if (rd_ > 0 && SPREV) { double mv = 0; for (long k = 0; k < total; k++) mv += fabs(SD[k] - SPREV[k]); printf("  turn strategy moved %.4f a hand-action on average before blending\n", mv / total); double mw = atof(getenv("NT_MIX")); if (mw < 0) mw = 1.0 / (rd_ + 1) > -mw ? 1.0 / (rd_ + 1) : -mw; mix_turn(SD, SPREV, mw); } if (!SPREV) SPREV = malloc(total * sizeof(float)); memcpy(SPREV, SD, total * sizeof(float)); }
             double **rT = fresh(), **rU = fresh(); double t0 = omp_get_wtime(); nsolved = 0; oracle(0, SD, rT, rU);
             double ev[MAXN], br[MAXN]; evaluate(SD, ev, br, 0); double g = 0, sum = 0; printf("  round %d: rivers solved one at a time (%ld solves, %.0f s) | values", rd_, nsolved, omp_get_wtime() - t0);
             for (int p = 0; p < N; p++) { printf(" %.2f", ev[p] / P0 * 100); sum += ev[p]; if (br[p] - ev[p] > g) g = br[p] - ev[p]; }
-            printf(" (%% of pot, sum %.1f) | most one seat gains alone %.3f%% | per seat", sum / P0 * 100, g / P0 * 100); for (int p = 0; p < N; p++) printf(" %.3f", (br[p] - ev[p]) / P0 * 100); printf(" | %.0f s so far\n", omp_get_wtime() - t00); fflush(stdout);
+            printf(" (%% of pot, sum %.1f) | most one seat gains alone %.3f%% | per seat", sum / P0 * 100, g / P0 * 100); for (int p = 0; p < N; p++) printf(" %.3f", (br[p] - ev[p]) / P0 * 100); printf(" | %.0f s so far\n", omp_get_wtime() - t00); fflush(stdout); if (DUMPF) { fflush(DUMPF); printf("  records written so far %ld\n", ndump); }
             if (getenv("NT_WHERE") && rd_ == rounds) { int wp = 0; for (int p = 1; p < N; p++) if (br[p] - ev[p] > br[wp] - ev[wp]) wp = p;
                 WG = calloc(nn, sizeof(double)); WS = calloc((size_t)nn * MAXA, sizeof(double)); WB = calloc((size_t)nn * MAXA, sizeof(double)); double **rc = fresh(); double b[nh[wp]], z[nh[wp]], w1[nh[wp]], w2[nh[wp]]; combos(wp, 0, rc, w1, w2, z); double zs = 0; for (int h = 0; h < nh[wp]; h++) zs += hw[wp][h] * z[h];
                 walk(0, wp, rc, SD, SD, BR, 0, 0, b); printf("  where seat %d gains (turn decisions of that seat, largest first):\n", wp + 1);
