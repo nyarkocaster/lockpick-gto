@@ -5,6 +5,7 @@ Formerly Pontiac Solver. The command-line program, the Python package and this r
 A free, open-source no-limit hold'em postflop solver with node locking, built for study.
 
 - **Desktop app (Windows, macOS, Linux):** guided heads-up study with opponent habits, three-way pots from the flop, turn or river (different stacks, side pots and rake), push/fold calculators (heads-up, and three-handed for chips or prize money), tournament setup in big blinds with antes, range sliders, and the original advanced solver screens.
+- **How accurate is it?** Checks against answers known without the solver, which anyone can rerun with one command: [docs/ACCURACY.md](docs/ACCURACY.md).
 - **Headless (Linux, Python or command line):** JSON spot in, JSON result out, for two or three players, plus push/fold ranges. See [docs/HEADLESS.md](docs/HEADLESS.md).
 
 ## Download

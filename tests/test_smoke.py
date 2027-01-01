@@ -617,3 +617,26 @@ def test_tutor_guide_is_the_same_everywhere():
     assert "Every figure comes from a tool call" in short and "Study only" in short and "What the tools do" not in short
     shown = subprocess.run([str(pontiac.binary()), "mcp", "--guide"], capture_output=True, text=True).stdout
     assert shown.strip() == whole.strip()
+
+
+def test_three_player_ranges_take_exact_hands():
+    """The three-player engine reads an exact hand such as KhTh in a range, as the two-player engine does."""
+    spot = pontiac.example("three_way_river")
+    spot["ranges"]["BB"] += ",Jd2d,Kd3d:0.5"
+    spot["max_seconds"] = 20; spot["target_exploitability_pct"] = 1.0; spot["detail"] = "combo"
+    r = pontiac.solve(spot)
+    hands = r["nodes"]["river"]["by_combo"]
+    # J2s is not in the range: only the one hand named comes in; K3s is, and the named hand is set to half the others
+    assert "Jd2d" in hands and "Jc2c" not in hands and "Jh2h" not in hands
+    assert 0.4 < hands["Kd3d"]["weight"] / hands["Kc3c"]["weight"] < 0.6
+    bad = dict(spot); bad["ranges"] = dict(spot["ranges"], BB="AhAh")
+    with pytest.raises(pontiac.SolverError): pontiac.solve(bad)
+
+
+def test_accuracy_checks_pass():
+    """checks/accuracy_checks.py: the textbook river game, the two engines against each other, prize money, and the rest."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("accuracy_checks", Path(__file__).parent.parent / "checks" / "accuracy_checks.py")
+    mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
+    res = mod.run_all(str(pontiac.binary()))
+    assert res["ok"], res["problems"]

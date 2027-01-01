@@ -86,12 +86,21 @@ fn rank_of(ch: char) -> Result<u8, String> {
     RANKS.find(ch.to_ascii_uppercase()).map(|x| x as u8).ok_or(format!("bad rank '{ch}'"))
 }
 
-/// Parses ranges like "TT+,88-55,AKs,AQo,A5s+,KJ:0.5". Returns 1326 weights.
+/// Parses ranges like "TT+,88-55,AKs,AQo,A5s+,KJ:0.5,AhKd". Returns 1326 weights.
 pub fn parse_range(deck: &Deck, s: &str) -> Result<Vec<f32>, String> {
     let mut w = vec![0f32; NH];
     for tok in s.split(',') {
         let tok = tok.trim(); if tok.is_empty() { continue; }
         let (body, wt) = match tok.split_once(':') { Some((b, x)) => (b, x.parse::<f32>().map_err(|e| e.to_string())?), None => (tok, 1.0) };
+        // one exact hand, as the two-player engine also takes it: "AhKd"
+        let ch: Vec<char> = body.chars().collect();
+        if ch.len() == 4 && SUITS.contains(ch[1].to_ascii_lowercase()) && SUITS.contains(ch[3].to_ascii_lowercase()) {
+            let card = |r: char, s: char| -> Result<u8, String> { Ok(rank_of(r)? * 4 + SUITS.find(s.to_ascii_lowercase()).unwrap() as u8) };
+            let (a, b) = (card(ch[0], ch[1])?, card(ch[2], ch[3])?);
+            if a == b { return Err(format!("bad range token '{tok}': the same card twice")); }
+            w[deck.idx[a as usize][b as usize] as usize] = wt;
+            continue;
+        }
         let mut add = |hi: u8, lo: u8, kind: char| {
             for s1 in 0..4u8 { for s2 in 0..4u8 {
                 if hi == lo { if s1 >= s2 { continue; } }
